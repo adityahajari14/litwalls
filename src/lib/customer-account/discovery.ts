@@ -14,11 +14,32 @@ let cached: { config: OidcConfig; expiresAt: number } | null = null;
 /** These endpoints don't change at runtime; refetching per-request would be wasteful. */
 const DISCOVERY_TTL_MS = 60 * 60 * 1000;
 
-export function customerAccountShopOrigin() {
+/**
+ * Where Shopify serves this shop's Customer Account endpoints.
+ *
+ * The shop id is a number (68498260142), not a hostname. It used to be put
+ * straight into `https://{shopId}`, so every login request failed on a DNS
+ * lookup and `/account/login` returned 500. Checked against the live store on
+ * 2026-11-25:
+ *
+ * - OIDC discovery: https://shopify.com/authentication/{shopId}/.well-known/openid-configuration
+ *   (the same document is mirrored at https://{store}.myshopify.com/.well-known/openid-configuration)
+ * - GraphQL:        https://shopify.com/{shopId}/account/customer/api/{version}/graphql
+ *   (as listed by https://{store}.myshopify.com/.well-known/customer-account-api)
+ *
+ * A shop id given with an explicit scheme is used as the base for both paths,
+ * so a local mock of the Customer Account API can still run over plain HTTP.
+ */
+function customerAccountBase(): { auth: string; api: string } {
   const { shopId } = customerAccountConfig();
-  // A bare shop id is the normal case. An explicit scheme is honoured so a
-  // local/staging Customer Account API mock can run over plain HTTP.
-  return /^https?:\/\//.test(shopId) ? shopId.replace(/\/$/, "") : `https://${shopId}`;
+  if (/^https?:\/\//.test(shopId)) {
+    const origin = shopId.replace(/\/$/, "");
+    return { auth: origin, api: origin };
+  }
+  return {
+    auth: `https://shopify.com/authentication/${shopId}`,
+    api: `https://shopify.com/${shopId}/account`,
+  };
 }
 
 export async function discoverOidcConfig(): Promise<OidcConfig> {
@@ -26,8 +47,7 @@ export async function discoverOidcConfig(): Promise<OidcConfig> {
     return cached.config;
   }
 
-  const origin = customerAccountShopOrigin();
-  const response = await fetch(`${origin}/.well-known/openid-configuration`, {
+  const response = await fetch(`${customerAccountBase().auth}/.well-known/openid-configuration`, {
     cache: "no-store",
   });
 
@@ -43,5 +63,5 @@ export async function discoverOidcConfig(): Promise<OidcConfig> {
 }
 
 export function customerAccountGraphQLEndpoint(apiVersion: string) {
-  return `${customerAccountShopOrigin()}/customer/api/${apiVersion}/graphql`;
+  return `${customerAccountBase().api}/customer/api/${apiVersion}/graphql`;
 }
