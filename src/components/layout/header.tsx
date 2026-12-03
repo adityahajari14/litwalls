@@ -212,7 +212,7 @@ export function Header({
       <Suspense fallback={null}>
         <SplitViewWatcher onChange={setSplitView} />
       </Suspense>
-      <div className="mx-auto flex h-16 max-w-8xl items-center gap-2 px-4 sm:gap-4 sm:px-6 lg:h-20 lg:px-8 xl:gap-8 2xl:px-12 3xl:max-w-9xl 3xl:px-16">
+      <div className="mx-auto flex h-16 max-w-8xl items-center gap-2 px-4 sm:gap-4 sm:px-6 lg:grid lg:h-20 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:gap-3 xl:gap-8 xl:px-8 2xl:px-12 3xl:max-w-9xl 3xl:px-16">
         <button
           type="button"
           onClick={() => setMenuOpen(true)}
@@ -223,7 +223,7 @@ export function Header({
           <MenuIcon className="size-5" />
         </button>
 
-        <Link href="/" className="shrink-0" aria-label="Litwalls home">
+        <Link href="/" className="shrink-0 lg:justify-self-start" aria-label="Litwalls home">
           {/* Animated, so `unoptimized` is mandatory — next/image would strip
               the animation. That makes the file we commit the file every
               visitor downloads, which is why it is pre-sized to the 240px it
@@ -245,8 +245,8 @@ export function Header({
           />
         </Link>
 
-        <nav aria-label="Main" className="ml-auto hidden lg:block">
-          <ul className="flex items-center gap-4 xl:gap-6 2xl:gap-8">
+        <nav aria-label="Main" className="hidden lg:block">
+          <ul className="flex items-center gap-2.5 xl:gap-5 2xl:gap-8">
             {MAIN_NAV.map((item) => {
               const submenu = submenus[item.href];
               const current = isActive(item.href);
@@ -369,7 +369,7 @@ export function Header({
           </ul>
         </nav>
 
-        <div className="ml-auto flex items-center gap-1 lg:ml-0">
+        <div className="ml-auto flex items-center gap-1 lg:ml-0 lg:justify-self-end">
           <button
             type="button"
             onClick={() => setSearchOpen(true)}

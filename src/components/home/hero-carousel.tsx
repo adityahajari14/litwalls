@@ -3,6 +3,7 @@
 import Image, { getImageProps } from "next/image";
 import Link from "next/link";
 import {
+  useEffect,
   useRef,
   useState,
   type KeyboardEvent,
@@ -13,6 +14,8 @@ import { ArrowRightIcon } from "@/components/icons";
 import { ButtonLink } from "@/components/ui/button";
 
 import styles from "./hero-carousel.module.css";
+
+const ROTATION_DELAY_MS = 7000;
 
 export type HeroSlide = {
   id: string;
@@ -76,13 +79,61 @@ function HeroScene({ slide, active }: { slide: HeroSlide; active: boolean }) {
 
 export function HeroCarousel({ slides }: { slides: HeroSlide[] }) {
   const [selected, setSelected] = useState<number | null>(null);
+  const [paused, setPaused] = useState(false);
+  const [hovered, setHovered] = useState(false);
+  const [inView, setInView] = useState(false);
+  const [announcement, setAnnouncement] = useState("");
   const active = selected ?? 0;
+  const slideCount = slides.length;
   const rootRef = useRef<HTMLElement>(null);
   const touchStart = useRef<{ x: number; y: number } | null>(null);
   const suppressSwipeClick = useRef(false);
 
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root || slideCount < 2) return;
+
+    const observer = new IntersectionObserver(([entry]) => {
+      setInView(entry.intersectionRatio >= 0.25);
+    }, { threshold: 0.25 });
+    observer.observe(root);
+    return () => observer.disconnect();
+  }, [slideCount]);
+
+  useEffect(() => {
+    if (slideCount < 2 || paused || hovered || !inView) return;
+
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let timer = 0;
+
+    function schedule() {
+      window.clearTimeout(timer);
+      if (document.hidden || motion.matches) return;
+
+      timer = window.setTimeout(() => {
+        const activeSlide = rootRef.current?.querySelector('[data-active="true"]');
+        if (touchStart.current || activeSlide?.contains(document.activeElement)) {
+          schedule();
+          return;
+        }
+        setSelected((active + 1) % slideCount);
+        setAnnouncement("");
+      }, ROTATION_DELAY_MS);
+    }
+
+    schedule();
+    document.addEventListener("visibilitychange", schedule);
+    motion.addEventListener("change", schedule);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", schedule);
+      motion.removeEventListener("change", schedule);
+    };
+  }, [active, hovered, inView, paused, slideCount]);
+
   function select(index: number) {
-    const next = (index + slides.length) % slides.length;
+    if (slideCount < 2) return;
+    const next = (index + slideCount) % slideCount;
     if (next === active) return;
 
     // Keep keyboard focus usable when its current slide becomes inert.
@@ -91,6 +142,7 @@ export function HeroCarousel({ slides }: { slides: HeroSlide[] }) {
       root.focus({ preventScroll: true });
     }
     setSelected(next);
+    setAnnouncement(`Slide ${next + 1} of ${slideCount}: ${slides[next].label}`);
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLElement>) {
@@ -98,6 +150,7 @@ export function HeroCarousel({ slides }: { slides: HeroSlide[] }) {
     if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
       if ((event.target as Element).closest("input, textarea, select, [contenteditable]")) return;
       event.preventDefault();
+      setPaused(true);
       select(active + (event.key === "ArrowRight" ? 1 : -1));
     }
   }
@@ -130,6 +183,15 @@ export function HeroCarousel({ slides }: { slides: HeroSlide[] }) {
       aria-roledescription="carousel"
       tabIndex={0}
       onKeyDown={onKeyDown}
+      onFocusCapture={(event) => {
+        if (event.target.matches(":focus-visible")) setPaused(true);
+      }}
+      onPointerEnter={(event) => {
+        if (event.pointerType === "mouse") setHovered(true);
+      }}
+      onPointerLeave={(event) => {
+        if (event.pointerType === "mouse") setHovered(false);
+      }}
       onPointerDown={onPointerDown}
       onPointerUp={onPointerUp}
       onPointerCancel={() => { touchStart.current = null; }}
@@ -142,6 +204,18 @@ export function HeroCarousel({ slides }: { slides: HeroSlide[] }) {
       }}
     >
       <h1 className="sr-only">Posters that make your walls talk</h1>
+      {slideCount > 1 && (
+        <button
+          type="button"
+          className={`${styles.arrow} ${styles.rotation}`}
+          aria-label={paused ? "Play banner rotation" : "Pause banner rotation"}
+          onClick={() => setPaused(!paused)}
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className="size-4" aria-hidden="true">
+            <path d={paused ? "M9 5l11 7-11 7V5Z" : "M9 6v12m6-12v12"} />
+          </svg>
+        </button>
+      )}
       <div className={styles.slides}>
         {slides.map((slide, index) => (
           <div
@@ -244,7 +318,7 @@ export function HeroCarousel({ slides }: { slides: HeroSlide[] }) {
         </button>
       </div>
       <p className="sr-only" aria-live="polite" aria-atomic="true">
-        Slide {active + 1} of {slides.length}: {slides[active].label}
+        {announcement}
       </p>
     </section>
   );

@@ -161,6 +161,17 @@
 
 .arrow:hover { border-color: rgb(255 255 255 / 0.6); background: rgb(17 16 16 / 0.7); }
 
+.rotation {
+  position: absolute;
+  z-index: 3;
+  top: 14px;
+  right: clamp(12px, 1.6vw, 24px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rotation { display: none; }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .slide { transition: opacity 420ms var(--ease-out-soft), visibility 0s linear 420ms; }
   .slide[data-active="true"] { transition-delay: 0s; }
