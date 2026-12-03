@@ -1,0 +1,12 @@
+{
+  "generator": "Built-in image_gen tool",
+  "prompt": "Use case: product-mockup. Create an editorial photograph for the right-hand artwork panel of the About Litwalls page, in landscape 4:3. A small print studio's warm dark walnut work surface, shot from gently oblique above, with a small overlapping stack of substantial unframed matte art prints. Two top prints show the exact shipped storefront artwork sampled from the two attached product references. Reference 1 supplies only the rectangular artwork of the red Ferrari rear, red draped fabric and concrete garage. Reference 2 supplies only the rectangular artwork with a muted olive Totoro figure against blue sky, retaining its original printed lettering and layout. Use the original artwork compositions and colors faithfully. Ignore the home-office settings in both sources. Arrange the Ferrari print slightly clockwise on top near the centre, shifted left enough to leave Totoro's face visible on the second print on the right; keep both subjects inside the central 70 percent of the frame for responsive crops. A couple of plain ivory sheet edges peek underneath, showing thick, finely textured matte paper. Natural late-afternoon side light crosses the desk with warm amber highlights, gently defined shadows and paper grain. Refined art magazine photography, clean and tactile, moody but clearly lit. Paper lies predominantly flat. No people, hands, equipment, wall scenes, frames, glossy reflections, added text, price labels, brand graphics or watermarks. Fill the canvas edge to edge with the scene.",
+  "references": [
+    "public/collections/poster-art/ferrari-f40-03-cars-posters.webp",
+    "public/collections/poster-art/my-neighbor-totoro-03-anime-posters.webp"
+  ],
+  "outputs": [
+    "public/brand/about-print-studio.webp",
+    "public/brand/about-print-studio-mobile.webp"
+  ]
+}

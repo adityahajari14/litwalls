@@ -1,6 +1,9 @@
 export const MAIN_NAV = [
   { label: "All Products", href: "/products" },
+  { label: "Split Posters", href: "/products?format=split" },
   { label: "Collections", href: "/collections" },
+  { label: "Retro Prints", href: "/custom/retro-prints" },
+  { label: "Mini Pocket Prints", href: "/custom/mini-pocket-prints-pack-of-5" },
   { label: "Custom", href: "/custom" },
   { label: "About", href: "/about" },
 ] as const;

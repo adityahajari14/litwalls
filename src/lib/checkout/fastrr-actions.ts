@@ -7,11 +7,18 @@ import {
   fastrrApiConfigured,
 } from "@/lib/checkout/fastrr-api";
 import { fastrrEligibility } from "@/lib/checkout/fastrr-cart";
-import { CART_ATTRIBUTE, returnUrl } from "@/lib/checkout/fastrr-return";
+import {
+  CART_ATTRIBUTE,
+  DISCOUNT_ATTRIBUTE,
+  returnUrl,
+} from "@/lib/checkout/fastrr-return";
+import { giftNeedsPhotos } from "@/lib/offers";
 import {
   applyDiscountCode,
   getCart,
+  removeCartLines,
   removeDiscountCode,
+  syncCartDiscounts,
 } from "@/lib/shopify/cart";
 import { SITE_URL } from "@/lib/site";
 import type { Cart } from "@/lib/shopify/types";
@@ -83,7 +90,17 @@ export async function createFastrrCheckout(
     let cart = await getCart();
     if (!cart) return { ok: false, reason: "empty-cart" };
 
+    // Coupons are entered at checkout. A code still on the cart from before
+    // that (LIT100 typed in the old cart) comes off here, or it would reach
+    // Fastrr inside the fixed discount where it can't be removed.
+    cart = await syncCartDiscounts(cart);
+
     if (claimedCode) cart = await withClaimedCode(cart, claimedCode);
+
+    // The cart asks for the gift's photos before checkout; a shopper who went
+    // on without them has chosen not to have it, and it cannot be printed.
+    const unprintedGift = giftNeedsPhotos(cart);
+    if (unprintedGift) cart = await removeCartLines(cart.id, [unprintedGift.id]);
 
     const eligibility = fastrrEligibility(cart);
     if (!eligibility.eligible) {
@@ -94,7 +111,14 @@ export async function createFastrrCheckout(
       cartData: eligibility.cartData,
       // The order webhook reads the cart back to recover line attributes
       // (custom artwork, the gift marker). Sent twice — see fastrr-return.ts.
-      customAttributes: { [CART_ATTRIBUTE]: cart.id },
+      // The discount names ride along too, for the order: when the savings
+      // travel inside the item prices Fastrr has no coupon to report.
+      customAttributes: {
+        [CART_ATTRIBUTE]: cart.id,
+        ...(eligibility.discountLabel
+          ? { [DISCOUNT_ATTRIBUTE]: eligibility.discountLabel }
+          : {}),
+      },
       redirectUrl: returnUrl(await requestOrigin(), cart.id),
     });
 

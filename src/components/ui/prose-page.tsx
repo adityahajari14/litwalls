@@ -9,30 +9,38 @@ import { Container } from "@/components/ui/container";
  * being restated on every heading and paragraph in seven files.
  */
 export function ProsePage({
+  header,
   title,
   intro,
   updated,
   children,
 }: {
-  title: string;
-  intro?: string;
-  /** Policy pages need a visible last-reviewed date to be worth anything. */
-  updated?: string;
   children: React.ReactNode;
-}) {
+} & (
+  | {
+      header?: never;
+      title: string;
+      intro?: string;
+      /** Policy pages show a last-reviewed date. */
+      updated?: string;
+    }
+  | { header: React.ReactElement; title?: never; intro?: never; updated?: never }
+)) {
   return (
     <Container className="py-12 lg:py-16">
-      <header className="max-w-2xl">
-        <h1 className="font-display text-5xl text-ink-950 sm:text-6xl">
-          {title}
-        </h1>
-        {intro ? (
-          <p className="mt-4 text-lg text-ink-600 text-pretty">{intro}</p>
-        ) : null}
-        {updated ? (
-          <p className="mt-4 text-sm text-ink-500">Last updated {updated}</p>
-        ) : null}
-      </header>
+      {header ?? (
+        <header className="max-w-2xl">
+          <h1 className="font-display text-5xl text-ink-950 sm:text-6xl">
+            {title}
+          </h1>
+          {intro ? (
+            <p className="mt-4 text-lg text-ink-600 text-pretty">{intro}</p>
+          ) : null}
+          {updated ? (
+            <p className="mt-4 text-sm text-ink-500">Last updated {updated}</p>
+          ) : null}
+        </header>
+      )}
 
       <div
         className={[

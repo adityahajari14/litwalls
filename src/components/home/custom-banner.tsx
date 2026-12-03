@@ -33,7 +33,7 @@ export function CustomBanner({ className }: { className?: string }) {
               your artwork
             </h2>
             <p className="mt-4 max-w-md text-ink-300 text-pretty">
-              Send us anything — a photo, a poster you designed, your band&apos;s
+              Send us anything: a photo, a poster you designed, your band&apos;s
               cover art. We print it at the same quality as everything else here.
             </p>
 

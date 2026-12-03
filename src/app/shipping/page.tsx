@@ -3,26 +3,27 @@ import type { Metadata } from "next";
 import { ProsePage } from "@/components/ui/prose-page";
 import {
   DAMAGE_PROOF,
-  DISPATCH_HOURS,
+  DISPATCH_DAYS,
   FLAT_SHIPPING_FEE,
   REPLACEMENT_WINDOW_DAYS,
   SUPPORT_EMAIL,
 } from "@/lib/company";
 import { FREE_SHIPPING_THRESHOLD } from "@/lib/marketing";
+import { COD_FEE, PREPAID_DISCOUNT_PERCENT } from "@/lib/offers";
 
 export const metadata: Metadata = {
   title: "Shipping",
-  description: `Free shipping over ₹${FREE_SHIPPING_THRESHOLD}, flat ₹${FLAT_SHIPPING_FEE} below that. Dispatched within ${DISPATCH_HOURS} hours, anywhere in India.`,
+  description: `Free shipping over ₹${FREE_SHIPPING_THRESHOLD}, flat ₹${FLAT_SHIPPING_FEE} below that. Dispatched within ${DISPATCH_DAYS} days, anywhere in India.`,
 };
 
 export default function ShippingPage() {
   return (
     <ProsePage
       title="Shipping"
-      intro="Printed to order, dispatched fast, tracked the whole way."
-      updated="14 July 2026"
+      intro="Shipping charges, delivery timelines and order tracking."
+      updated="2 December 2026"
     >
-      <h2>What it costs</h2>
+      <h2>Shipping charges</h2>
       <ul>
         <li>
           <span>
@@ -31,26 +32,27 @@ export default function ShippingPage() {
         </li>
         <li>
           <span>
-            <strong>Flat ₹{FLAT_SHIPPING_FEE}</strong> below that, anywhere in
-            India.
+            <strong>Flat ₹{FLAT_SHIPPING_FEE}</strong> on other orders, anywhere
+            in India.
           </span>
         </li>
       </ul>
       <p>
-        That&apos;s the whole of it. Nothing is added at checkout that
-        wasn&apos;t on the product page.
+        Online payments receive an additional {PREPAID_DISCOUNT_PERCENT}%
+        discount. Cash on delivery orders carry a fee of ₹{COD_FEE}. Both are
+        shown at checkout before you place your order.
       </p>
 
-      <h2>How long it takes</h2>
+      <h2>Delivery timelines</h2>
       <p>
-        Your poster is printed after you order it, so there are two clocks:
-        printing and shipping.
+        Each poster is printed after you order it. Delivery time includes
+        printing, dispatch and transit.
       </p>
       <ul>
         <li>
           <span>
-            <strong>Dispatch:</strong> within {DISPATCH_HOURS} hours of your
-            order. Orders placed late in the day go out the next morning.
+            <strong>Printing and dispatch:</strong> up to {DISPATCH_DAYS} days
+            from your order.
           </span>
         </li>
         <li>
@@ -65,38 +67,34 @@ export default function ShippingPage() {
         </li>
       </ul>
       <p>
-        The delivery estimate we show on the product page already accounts for
-        both, including weekends — couriers don&apos;t move on Sunday, and we
-        don&apos;t pretend they do.
+        The estimate shown on our product pages includes printing and transit
+        time and allows for weekends.
       </p>
 
       <h2>Tracking</h2>
       <p>
-        You&apos;ll get a tracking link by email and SMS the moment your order
-        ships. You can also find it any time on your{" "}
-        <a href="/account">account page</a>.
+        We send a tracking link by email and SMS when your order is dispatched.
+        You can also view your order on your <a href="/account">account page</a>.
       </p>
 
-      <h2>How it&apos;s packed</h2>
+      <h2>Packaging</h2>
       <p>
-        Posters ship rolled in a rigid cardboard tube, not folded in an
-        envelope. A folded poster has a crease down the middle forever; a rolled
-        one relaxes flat within a day of being out of the tube.
+        Posters are shipped rolled in a rigid cardboard tube to prevent creasing.
+        A rolled poster normally lies flat within a day of being removed from the
+        tube.
       </p>
 
       <h2>Where we ship</h2>
       <p>
-        Anywhere in India. We don&apos;t ship internationally yet — if
-        you&apos;re outside India and want one, email{" "}
-        <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a> and we&apos;ll
-        tell you honestly whether we can make it work.
+        We currently ship within India only. For enquiries from outside India,
+        email <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>.
       </p>
 
-      <h2>If it arrives damaged</h2>
+      <h2>Damaged deliveries</h2>
       <p>
-        Send us {DAMAGE_PROOF} within {REPLACEMENT_WINDOW_DAYS} days and we&apos;ll
-        reprint and reship it free. Full details on the{" "}
-        <a href="/returns">returns page</a>.
+        If your order arrives damaged, send us {DAMAGE_PROOF} within{" "}
+        {REPLACEMENT_WINDOW_DAYS} days of delivery and we will reprint and reship
+        it free of charge. See our <a href="/returns">returns policy</a>.
       </p>
     </ProsePage>
   );

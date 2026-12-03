@@ -1,0 +1,165 @@
+.page {
+  padding-block: clamp(24px, 4vw, 58px) clamp(44px, 6vw, 88px);
+}
+
+.hero {
+  display: grid;
+  overflow: hidden;
+  border: 1px solid var(--color-ink-200);
+  border-radius: var(--radius-card);
+  background: linear-gradient(135deg, var(--color-paper), #f5ebe0);
+}
+
+.heroCopy {
+  align-self: center;
+  min-width: 0;
+  padding: clamp(23px, 4.7vw, 68px);
+}
+
+.eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--color-brand-700);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+}
+
+.eyebrow::before {
+  content: "";
+  width: 20px;
+  height: 1px;
+  background: currentColor;
+}
+
+.hero h1, .options h2, .quotePanel h2, .option h3 {
+  font-family: var(--font-display);
+  letter-spacing: 0.01em;
+  line-height: 0.97;
+  text-wrap: balance;
+}
+
+.hero h1 { margin-top: 13px; font-size: clamp(45px, 6vw, 88px); }
+.hero h1 span { display: block; color: var(--color-brand-700); }
+
+.intro, .option p, .quoteCopy p {
+  color: var(--color-ink-700);
+  line-height: 1.65;
+  text-wrap: pretty;
+}
+
+.intro { max-width: 38ch; margin-top: 15px; }
+.intro strong { color: var(--color-ink-950); font-weight: 650; }
+
+.heroActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 18px;
+  margin-top: 21px;
+}
+
+.quoteButton { color: var(--color-ink-950); }
+.quoteButton:hover { background: var(--color-brand-400); }
+
+.textLink, .contactLink {
+  display: inline-flex;
+  width: fit-content;
+  min-height: 44px;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.textLink { color: var(--color-brand-700); }
+.textLink:hover, .contactLink:hover { text-decoration: underline; text-underline-offset: 4px; }
+
+.heroImage {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  aspect-ratio: 8 / 5;
+  max-height: 350px;
+  background: var(--color-ink-900);
+}
+
+.heroImage img { object-fit: cover; }
+
+.options { margin-top: clamp(34px, 5vw, 70px); }
+.options h2, .quotePanel h2 { font-size: clamp(34px, 4.25vw, 57px); }
+.optionGrid { display: grid; gap: 12px; margin-top: 18px; }
+
+.option {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 13px;
+  padding: clamp(17px, 2.7vw, 32px);
+  border: 1px solid var(--color-ink-200);
+  border-radius: var(--radius-card);
+  background: var(--color-ink-50);
+}
+
+.optionIcon { width: 24px; height: 24px; color: var(--color-brand-700); }
+.option h3 { font-size: clamp(26px, 3vw, 34px); }
+.option p { max-width: 49ch; margin-top: 10px; }
+.option .textLink { margin-top: 4px; }
+
+.sizes {
+  margin-top: 17px;
+  color: var(--color-ink-600);
+  font-size: 13px;
+}
+
+.sizes p + p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 6px;
+}
+
+.sizes strong { color: var(--color-ink-900); font-weight: 600; }
+
+.quotePanel {
+  display: grid;
+  gap: clamp(24px, 5vw, 64px);
+  margin-top: clamp(34px, 5vw, 70px);
+  padding: clamp(22px, 4vw, 54px);
+  border-radius: var(--radius-card);
+  background: var(--color-ink-950);
+  color: var(--color-paper);
+  scroll-margin-top: 88px;
+}
+
+.quoteCopy p { max-width: 46ch; margin-top: 13px; color: var(--color-ink-300); }
+.contactLinks { margin-top: 9px; }
+.contactLink { color: var(--color-brand-300); }
+.checklist { padding-top: 18px; border-top: 1px solid var(--color-ink-800); }
+.checklist h3 { font-size: 15px; font-weight: 650; }
+.checklist ul { display: grid; gap: 13px; margin-top: 14px; }
+.checklist li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; }
+.checklist strong { font-size: 14px; font-weight: 600; }
+.checklist p { margin-top: 3px; color: var(--color-ink-300); font-size: 13px; line-height: 1.55; }
+.checkIcon { width: 16px; height: 16px; margin-top: 4px; color: var(--color-brand-400); }
+
+@media (min-width: 768px) {
+  .hero { grid-template-columns: 0.95fr 1.05fr; min-height: clamp(370px, 36vw, 490px); }
+  .heroImage { aspect-ratio: auto; max-height: none; }
+  .optionGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .quotePanel { grid-template-columns: 1fr 1fr; }
+  .checklist { padding: 0 0 0 clamp(20px, 3vw, 42px); border: 0; border-left: 1px solid var(--color-ink-800); }
+}
+
+@media (max-width: 1023px) {
+  .heroActions { gap: 4px 10px; }
+  .quoteButton, .emailButton { padding-inline: 10px; font-size: 13px; }
+}
+
+@media (max-width: 479px) {
+  .intro, .option p, .quoteCopy p { font-size: 14px; }
+  .textLink { font-size: 13px; }
+}

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
+import { SUPPORT_EMAIL } from "@/lib/company";
 import { CustomUploadForm } from "@/components/custom/custom-upload-form";
 import { Container } from "@/components/ui/container";
 import { CUSTOM_PRODUCTS, customProductConfig } from "@/lib/custom-products";
@@ -52,10 +53,10 @@ export default async function CustomProductPage({
         <p className="mt-3 max-w-md text-ink-600 text-pretty">
           We&apos;re not taking these orders at the moment. Email{" "}
           <a
-            href="mailto:hello@litwalls.in"
+            href={`mailto:${SUPPORT_EMAIL}`}
             className="font-medium text-brand-600 underline underline-offset-4"
           >
-            hello@litwalls.in
+            {SUPPORT_EMAIL}
           </a>{" "}
           and we&apos;ll tell you the moment it&apos;s back.
         </p>

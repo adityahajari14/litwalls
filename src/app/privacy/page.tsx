@@ -3,150 +3,188 @@ import Link from "next/link";
 
 import { ProsePage } from "@/components/ui/prose-page";
 import {
-  JURISDICTION,
   LEGAL_ENTITY,
-  REGISTERED_ADDRESS,
   SUPPORT_EMAIL,
+  SUPPORT_PHONE,
+  SUPPORT_PHONE_DISPLAY,
 } from "@/lib/company";
 
 export const metadata: Metadata = {
   title: "Privacy policy",
   description:
-    "What data Litwalls collects, why, who it's shared with, and how to have it deleted.",
+    "The personal data Litwalls collects, why it is collected, who it is shared with and how you can have it deleted.",
 };
 
 export default function PrivacyPage() {
   return (
     <ProsePage
       title="Privacy policy"
-      intro="What we collect, why we collect it, and how to make us delete it."
-      updated="14 July 2026"
+      intro="How we collect, use, share and protect your personal data."
+      updated="2 December 2026"
     >
       <p>
-        This policy covers litwalls.in, operated by {LEGAL_ENTITY},{" "}
-        {REGISTERED_ADDRESS}.
+        This policy applies to litwalls.in, which is operated by {LEGAL_ENTITY}.
       </p>
 
-      <h2>What we collect</h2>
+      <h2>Information we collect</h2>
       <ul>
         <li>
           <span>
-            <strong>When you order:</strong> your name, email, phone number and
-            delivery address. We need these to print the thing and get it to
-            you.
+            <strong>Orders:</strong> your name, email address, phone number,
+            delivery address and the items purchased. We need this information
+            to produce and deliver your order.
           </span>
         </li>
         <li>
           <span>
-            <strong>When you pay:</strong> nothing. Payment is handled entirely
-            by Shopify&apos;s checkout — your card details never touch our
-            servers and we never see them.
+            <strong>Payments:</strong> payments are processed through Shiprocket
+            Checkout or Shopify checkout and their payment partners. We receive
+            your order details, payment method and payment status. We do not
+            see or store your card or UPI details.
           </span>
         </li>
         <li>
           <span>
-            <strong>When you subscribe:</strong> your email address, so we can
-            send you the discount code and the occasional new-drop email.
+            <strong>Cash on delivery refunds:</strong> the bank details you
+            provide so that we can transfer your refund.
           </span>
         </li>
         <li>
           <span>
-            <strong>When you upload custom artwork:</strong> the image itself.
-            See below — this one deserves its own section.
+            <strong>Customer accounts:</strong> your name, email address, saved
+            address and order history, held in your Shopify customer account.
           </span>
         </li>
         <li>
           <span>
-            <strong>As you browse:</strong> standard analytics — pages viewed,
-            products viewed, roughly where in the world you are. We use this to
-            understand what people want, not to build a profile of you.
+            <strong>Email subscriptions:</strong> your email address, used to
+            send you your discount code and updates about new products and
+            offers.
+          </span>
+        </li>
+        <li>
+          <span>
+            <strong>Custom artwork:</strong> the images you upload, as described
+            below.
+          </span>
+        </li>
+        <li>
+          <span>
+            <strong>Website usage:</strong> pages and products viewed, searches,
+            cart and checkout activity, device and browser details and your
+            approximate location. We use Shopify analytics, Google Analytics and
+            the Meta Pixel to understand how the website is used and to measure
+            and target our advertising.
+          </span>
+        </li>
+        <li>
+          <span>
+            <strong>PIN code checks:</strong> the PIN code you enter, which is
+            sent to Shiprocket to confirm delivery availability and timelines.
           </span>
         </li>
       </ul>
 
-      <h2>Your custom artwork</h2>
+      <h2>Custom artwork</h2>
       <p>
-        If you upload an image on our <Link href="/custom">custom poster page</Link>,
-        it is stored with Shopify and used for exactly one thing: printing your
-        poster.
+        Images uploaded through our <Link href="/custom">custom poster page</Link>{" "}
+        are stored with Shopify and are used only to produce your order.
       </p>
       <p>
-        We do not sell prints of your image to anyone else, publish it, use it
-        in marketing, or feed it to anybody&apos;s training data. If you want it
-        deleted after your order arrives, email us and we&apos;ll delete it.
+        We do not sell or publish your images, use them in marketing or allow
+        them to be used as training data. You may ask us to delete your images
+        after your order has been delivered.
       </p>
 
-      <h2>Who we share it with</h2>
+      <h2>How we share your information</h2>
       <p>
-        Only the companies that make the order happen, and only the parts they
-        need:
+        We print our posters ourselves. We share personal data only with the
+        service providers below, and only to the extent each one requires:
       </p>
       <ul>
         <li>
           <span>
-            <strong>Shopify</strong> — our store and checkout platform. They
-            process the order and the payment.
+            <strong>Shopify:</strong> our store platform, which holds your
+            orders, customer account and uploaded artwork and provides Shopify
+            checkout.
           </span>
         </li>
         <li>
           <span>
-            <strong>Our courier</strong> — gets your name, address and phone
-            number, because otherwise they cannot deliver a parcel.
+            <strong>Shiprocket:</strong> provides our checkout and arranges
+            delivery, and receives your contact details, address and order.
           </span>
         </li>
         <li>
           <span>
-            <strong>Our print partner</strong> — gets the artwork and the size.
-            Not your payment details.
+            <strong>Payment partners:</strong> including Razorpay, which process
+            online payments.
+          </span>
+        </li>
+        <li>
+          <span>
+            <strong>Courier partners:</strong> receive your name, address and
+            phone number to deliver your parcel.
+          </span>
+        </li>
+        <li>
+          <span>
+            <strong>Google and Meta:</strong> receive the website usage and
+            purchase activity described above through their cookies and tags.
           </span>
         </li>
       </ul>
-      <p>We do not sell your data. There is no version of this where we do.</p>
+      <p>We do not sell your personal data.</p>
 
       <h2>Cookies</h2>
       <p>
-        We use a cookie to remember what&apos;s in your cart — without it, your
-        cart empties every time you open a new page. Shopify sets its own
-        cookies during checkout. Analytics cookies tell us which posters people
-        look at.
+        We use cookies to remember your cart and to keep
+        you signed in. Your browser also stores your PIN code and any discount
+        code you have claimed. Shopify and Shiprocket set cookies for checkout,
+        and Shopify, Google and Meta set cookies for analytics and advertising.
+      </p>
+      <p>
+        You can block or delete cookies in your browser settings. If you block
+        all cookies, the cart and sign-in features will not work.
       </p>
 
       <h2>Your rights</h2>
       <p>
-        You can ask us for a copy of everything we hold on you, ask us to
-        correct it, or ask us to delete it. Email{" "}
-        <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a> and we&apos;ll
-        do it — we&apos;re not going to make you jump through hoops.
+        You may request a copy of the personal data we hold about you, or ask us
+        to correct or delete it, by emailing{" "}
+        <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>.
       </p>
       <p>
-        One limit: we have to keep order and tax records for as long as Indian
-        law requires, so we can&apos;t delete a completed order&apos;s invoice
-        even if you ask. We can delete everything else.
+        We are required to retain order and tax records for the period set by
+        Indian law, so invoices for completed orders cannot be deleted during
+        that period.
       </p>
       <p>
-        You can unsubscribe from marketing email with the link at the bottom of
-        every one of them. That&apos;s instant and doesn&apos;t affect anything
-        about your orders.
+        You can unsubscribe from marketing emails at any time using the link at
+        the bottom of each email. This does not affect your orders.
       </p>
 
       <h2>Children</h2>
       <p>
-        Litwalls isn&apos;t aimed at children under 13 and we don&apos;t
-        knowingly collect their data.
+        Our services are intended for people aged 18 and over. We do not
+        knowingly collect personal data from anyone under 18. If you are a
+        parent or guardian and believe a child has given us personal data,
+        please contact us and we will delete it.
       </p>
 
-      <h2>Changes</h2>
+      <h2>Changes to this policy</h2>
       <p>
-        If we change this policy we&apos;ll update the date at the top. If the
-        change is significant, we&apos;ll email anyone on our list rather than
-        quietly hoping you re-read the page.
+        We may update this policy from time to time. The date at the top of this
+        page shows when it was last revised. We will notify our email
+        subscribers of any significant change.
       </p>
 
       <h2>Contact</h2>
       <p>
-        Questions about any of this go to{" "}
-        <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>. This policy is
-        governed by the laws of {JURISDICTION}.
+        For questions about this policy, contact us at{" "}
+        <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a> or{" "}
+        <a href={`tel:${SUPPORT_PHONE}`}>{SUPPORT_PHONE_DISPLAY}</a>. This policy
+        is governed by the laws of India.
       </p>
     </ProsePage>
   );

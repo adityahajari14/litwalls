@@ -66,3 +66,15 @@
 [1117/133906.215:ERROR:gpu\command_buffer\service\gl_utils.cc:430] [.WebGL-0xc2403c18a00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
 [1117/134758.387:ERROR:gpu\command_buffer\service\gl_utils.cc:430] [.WebGL-0x6a64001b6e00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
 [1117/150157.390:ERROR:gpu\command_buffer\service\gl_utils.cc:430] [.WebGL-0x260c03e59800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1130/021155.270:WARNING:net\spdy\spdy_session.cc:3116] Received WINDOW_UPDATE for invalid stream 3
+[1130/021215.179:WARNING:net\spdy\spdy_session.cc:3161] Received HEADERS for invalid stream 9
+[1130/021215.180:WARNING:net\spdy\spdy_session.cc:3161] Received HEADERS for invalid stream 11
+[1130/021305.191:WARNING:net\spdy\spdy_session.cc:3161] Received HEADERS for invalid stream 25
+[1130/021305.214:WARNING:net\spdy\spdy_session.cc:3116] Received WINDOW_UPDATE for invalid stream 3
+[1130/021343.194:WARNING:net\spdy\spdy_session.cc:3116] Received WINDOW_UPDATE for invalid stream 3
+[1130/025052.255:WARNING:net\spdy\spdy_session.cc:3161] Received HEADERS for invalid stream 9
+[1130/025052.256:WARNING:net\spdy\spdy_session.cc:3161] Received HEADERS for invalid stream 11
+[1130/025052.263:WARNING:net\spdy\spdy_session.cc:3161] Received HEADERS for invalid stream 13
+[1203/181427.245:WARNING:net\spdy\spdy_session.cc:3161] Received HEADERS for invalid stream 21
+[1203/200622.348:WARNING:net\spdy\spdy_session.cc:3161] Received HEADERS for invalid stream 1
+[1203/200626.248:WARNING:net\spdy\spdy_session.cc:3116] Received WINDOW_UPDATE for invalid stream 3

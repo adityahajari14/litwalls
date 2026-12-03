@@ -4,134 +4,51 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 import { useCart } from "@/components/cart/cart-provider";
+import { giftNeedsPhotos } from "@/lib/offers";
+import { ArtworkEditor } from "@/components/custom/artwork-editor";
 import {
-  ArtworkCanvas,
-  ArtworkToolbar,
-} from "@/components/custom/artwork-editor";
+  framePhoto,
+  PhotoSetPicker,
+  releasePhotos,
+  type SetPhoto,
+} from "@/components/custom/photo-set-picker";
 import {
-  CheckIcon,
-  CloseIcon,
-  CropIcon,
-  UploadIcon,
-} from "@/components/icons";
+  createPrintPreview,
+  PrintPreview,
+} from "@/components/custom/print-preview";
+import { CloseIcon, CropIcon, UploadIcon } from "@/components/icons";
 import { BuyReassurance } from "@/components/product/buy-reassurance";
+import { Gallery } from "@/components/product/gallery";
 import { QuantityStepper } from "@/components/product/quantity-stepper";
 import { Button } from "@/components/ui/button";
 import { Price } from "@/components/ui/price";
+import { DEFAULT_EDIT, type ArtworkEdit } from "@/lib/artwork-edit";
 import {
-  cropRect,
-  DEFAULT_EDIT,
-  describeEdit,
-  exportEdit,
-  isDefaultEdit,
-  type ArtworkEdit,
-} from "@/lib/artwork-edit";
+  prepareUpload,
+  readImage,
+  storeArtwork,
+  untilProcessed,
+  type Picked,
+} from "@/lib/artwork-upload";
 import { startCheckout } from "@/lib/checkout/start-checkout";
 import {
   ACCEPTED_MIME_TYPES,
   checkFile,
   formatBytes,
   MAX_FILE_BYTES,
-  MAX_UPLOAD_BYTES,
-  resolutionFor,
 } from "@/lib/custom-poster";
 import {
+  photoCountFor,
+  photoPrintFormatFor,
   printAspectFor,
-  resolutionRequirementFor,
   selectionsComplete,
   type CustomProductConfig,
 } from "@/lib/custom-products";
-import {
-  addCustomUpload,
-  createArtworkUpload,
-  registerArtwork,
-} from "@/lib/shopify/actions";
-import type { StagedTarget } from "@/lib/shopify/admin";
+import { addCustomUpload, type CustomUploadPhoto } from "@/lib/shopify/actions";
 import { variantForOptions, type Product } from "@/lib/shopify/types";
 import { cn } from "@/lib/cn";
 
-type Picked = {
-  file: File;
-  /** Object URL the image was decoded from. Revoked on replace — these leak otherwise. */
-  previewUrl: string;
-  /** The decoded image: what the preview and the final export both draw from. */
-  image: HTMLImageElement;
-  width: number;
-  height: number;
-};
-
 type Phase = "idle" | "preparing" | "uploading" | "adding";
-
-/** How many times to ask Shopify whether it has finished processing a file. */
-const PROCESSING_ATTEMPTS = 10;
-
-/**
- * Reads the image's true pixel dimensions by decoding it in the browser.
- *
- * This is the only way to know whether a file can actually print at the
- * chosen size — the file's byte size says nothing about it. A 200KB
- * vector-flat PNG can be huge in pixels; a 12MB phone photo can be a 1000px
- * screenshot someone upscaled.
- */
-function readImage(file: File) {
-  return new Promise<{
-    url: string;
-    image: HTMLImageElement;
-    width: number;
-    height: number;
-  } | null>((resolve) => {
-    const url = URL.createObjectURL(file);
-    const img = new window.Image();
-
-    img.onload = () =>
-      resolve({
-        url,
-        image: img,
-        width: img.naturalWidth,
-        height: img.naturalHeight,
-      });
-    img.onerror = () => {
-      URL.revokeObjectURL(url);
-      resolve(null);
-    };
-
-    img.src = url;
-  });
-}
-
-/** "My Photo (2).png" → "my-photo-2-print.jpg": a name safe in a URL. */
-function printFileName(original: string): string {
-  const stem =
-    original
-      .replace(/\.[^.]+$/, "")
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-+|-+$/g, "")
-      .slice(0, 60) || "artwork";
-
-  return `${stem}-print.jpg`;
-}
-
-/**
- * Uploads straight to Shopify's storage using the pre-signed target.
- *
- * The signed parameters must be appended *before* the file — S3-style
- * pre-signed POSTs ignore any field that follows the file part, so putting the
- * file first silently strips the auth and the upload 403s.
- */
-async function uploadToShopify(target: StagedTarget, file: File) {
-  const form = new FormData();
-  for (const { name, value } of target.parameters) {
-    form.append(name, value);
-  }
-  form.append("file", file);
-
-  const response = await fetch(target.url, { method: "POST", body: form });
-
-  if (!response.ok) {
-    throw new Error(`Upload failed with ${response.status}`);
-  }
-}
 
 /**
  * The upload page for one custom-print product. Renders one button group per
@@ -150,17 +67,25 @@ export function CustomUploadForm({
   product: Product;
   config: CustomProductConfig;
 }) {
+  const gallery = product.images.nodes;
+  // Retro Prints and Mini Pocket Prints come in sets, printed from one photo
+  // per print; everything else is one image.
+  const isSet = config.kind === "retro" || config.kind === "mini";
+  const [pack, setPack] = useState<SetPhoto[]>([]);
+  const [progress, setProgress] = useState<string | null>(null);
   const [picked, setPicked] = useState<Picked | null>(null);
-  // How the customer has framed their image, and whether they are framing it
-  // right now. See ArtworkCanvas for why dragging needs an explicit mode.
   const [edit, setEdit] = useState<ArtworkEdit>(DEFAULT_EDIT);
-  const [editing, setEditing] = useState(false);
+  const [preview, setPreview] =
+    useState<ReturnType<typeof createPrintPreview>>(null);
+  const pickVersion = useRef(0);
   // The last artwork saved to Shopify, and what it was made from. A retry
   // after a slow processing step — or a second "Add to cart" of the very same
   // framing — reuses it instead of sending 20MB up the line again.
-  const saved = useRef<{ signature: string; fileId: string; crop?: string } | null>(
-    null,
-  );
+  const saved = useRef<{
+    signature: string;
+    fileId: string;
+    crop?: string;
+  } | null>(null);
   const [selections, setSelections] = useState<Record<string, string>>(() =>
     Object.fromEntries(
       config.axes.map((axis) => [axis.name, axis.values[0]?.value ?? ""]),
@@ -171,9 +96,12 @@ export function CustomUploadForm({
   const [phase, setPhase] = useState<Phase>("idle");
   const [buying, setBuying] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [artworkError, setArtworkError] = useState<string | null>(null);
+  const [reading, setReading] = useState(false);
   const [dragging, setDragging] = useState(false);
 
   const inputRef = useRef<HTMLInputElement>(null);
+  const artworkHeading = useRef<HTMLHeadingElement>(null);
   const { refresh, open } = useCart();
   const router = useRouter();
 
@@ -204,122 +132,92 @@ export function CustomUploadForm({
     };
   }, [picked]);
 
+  useEffect(() => {
+    if (picked) artworkHeading.current?.focus();
+  }, [picked, preview]);
+
+  // The set's photos are object URLs too.
+  const latestPack = useRef(pack);
+  useEffect(() => {
+    latestPack.current = pack;
+  }, [pack]);
+  useEffect(() => () => releasePhotos(latestPack.current), []);
+
   async function pick(file: File | undefined) {
-    if (!file) return;
-    setError(null);
+    if (!file || phase !== "idle") return;
+    const version = ++pickVersion.current;
+    setArtworkError(null);
 
     const problem = checkFile(file);
     if (problem) {
-      setError(problem.message);
+      setReading(false);
+      setArtworkError(problem.message);
       return;
     }
 
+    setReading(true);
     const image = await readImage(file);
+    if (version !== pickVersion.current) {
+      if (image) URL.revokeObjectURL(image.previewUrl);
+      return;
+    }
+    setReading(false);
     if (!image) {
-      setError("We couldn't read that image. Try a different file.");
+      setArtworkError("We couldn't read that image. Try a different file.");
       return;
     }
 
-    setPicked((previous) => {
-      if (previous) URL.revokeObjectURL(previous.previewUrl);
-      return {
-        file,
-        previewUrl: image.url,
-        image: image.image,
-        width: image.width,
-        height: image.height,
-      };
-    });
-    // A framing belongs to the image it was made on.
+    setPicked(image);
+    saved.current = null;
     setEdit(DEFAULT_EDIT);
-    setEditing(false);
+    setPreview(null);
   }
 
   function clear() {
-    setPicked((previous) => {
-      if (previous) URL.revokeObjectURL(previous.previewUrl);
-      return null;
-    });
+    pickVersion.current++;
+    setReading(false);
+    saved.current = null;
+    setPicked(null);
     setEdit(DEFAULT_EDIT);
-    setEditing(false);
+    setPreview(null);
     setError(null);
+    setArtworkError(null);
+    releasePhotos(pack);
+    setPack([]);
+    setProgress(null);
     if (inputRef.current) inputRef.current.value = "";
   }
 
   const variant = variantForOptions(product, selections);
   const displayPrice = variant?.price ?? product.priceRange.minVariantPrice;
-  const requirement = resolutionRequirementFor(config, selections);
-
-  // The frame the print will actually be, so the preview shows the real crop
-  // instead of a fixed 4:5 box. A5-A3 are all ~1:1.414 portrait; a split set is
-  // a wide landscape strip. Someone uploading a square phone photo for an A3
-  // could not previously see that the top and bottom were about to be cut off,
-  // and found out when the tube arrived.
+  const photoPrint = photoPrintFormatFor(config, selections);
   const printAspect = printAspectFor(config, selections);
-  const printRatio = printAspect ? printAspect.width / printAspect.height : 4 / 5;
+  const printRatio = printAspect
+    ? printAspect.width / printAspect.height
+    : 4 / 5;
 
-  // The part of the image that will be printed. Everything about print quality
-  // is judged on THIS, not on the file: zooming in to a face on a 12MP photo
-  // leaves perhaps 2MP on the paper, and it is those 2MP that have to be sharp.
-  const crop = picked ? cropRect(picked, edit, printRatio) : null;
-  const printed = crop
-    ? { width: Math.round(crop.width), height: Math.round(crop.height) }
-    : null;
-  const resolution =
-    printed && requirement ? resolutionFor(requirement, printed) : null;
+  const photoCount = photoCountFor(config, selections);
+  const missingPhotos = Math.max(0, photoCount - pack.length);
+  const extraPhotos = Math.max(0, pack.length - photoCount);
 
-  // How much of the image falls outside the print. Below a few percent the
-  // difference is a sliver of margin nobody would call a crop, so the warning
-  // stays quiet rather than crying wolf on every upload.
-  const cropLoss =
-    picked && crop
-      ? 1 - (crop.width * crop.height) / (picked.width * picked.height)
-      : 0;
-  const cropsNoticeably = cropLoss > 0.06;
-  const adjusted = !isDefaultEdit(edit);
   const busy = phase !== "idle";
-  const ready = picked && variant && selectionsComplete(config, selections);
+  const artworkReady = isSet
+    ? pack.length === photoCount
+    : Boolean(!reading && picked && preview);
+  const ready = Boolean(
+    artworkReady && variant && selectionsComplete(config, selections),
+  );
+  const visibleSticky = ready && showSticky;
 
-  /**
-   * The file to send, with the customer's framing baked in.
-   *
-   * An image that already fits, and that nobody has touched, goes up exactly
-   * as it was picked — re-encoding it would only cost quality. Anything else is
-   * redrawn to the crop, so the printer receives precisely what the preview
-   * showed and has no framing decision left to make.
-   *
-   * If the browser cannot do that (see exportEdit), the original goes up
-   * instead with the crop written out in words. Slower for whoever prints it;
-   * infinitely better than a blank poster.
-   */
-  async function prepareUpload(
-    image: Picked,
-  ): Promise<{ file: File; crop?: string } | { error: string }> {
-    const asPicked = !adjusted && !cropsNoticeably;
-    const originalFits = image.file.size <= MAX_UPLOAD_BYTES;
-
-    if (asPicked && originalFits) return { file: image.file };
-
-    const exported = await exportEdit(image.image, image, edit, printRatio);
-
-    if (exported && exported.blob.size <= MAX_UPLOAD_BYTES) {
-      return {
-        file: new File([exported.blob], printFileName(image.file.name), {
-          type: "image/jpeg",
-        }),
-      };
-    }
-
-    if (originalFits) {
-      return {
-        file: image.file,
-        crop: asPicked ? undefined : describeEdit(image, edit, printRatio),
-      };
-    }
-
-    return {
-      error: `That file is ${formatBytes(image.file.size)}, over the ${formatBytes(MAX_UPLOAD_BYTES)} we can accept, and this browser couldn't shrink it. Try a smaller copy.`,
-    };
+  function confirmCrop() {
+    if (!picked) return;
+    const result = createPrintPreview(picked.image, picked, edit, printRatio);
+    setPreview(result);
+    setArtworkError(
+      result
+        ? null
+        : "We couldn't render your preview. Try a smaller copy of your image.",
+    );
   }
 
   /**
@@ -340,24 +238,53 @@ export function CustomUploadForm({
     if (saved.current?.signature === signature) return saved.current;
 
     setPhase("preparing");
-    const upload = await prepareUpload(image);
+    const upload = await prepareUpload(image, edit, printRatio);
     if ("error" in upload) return upload;
 
     setPhase("uploading");
-    const staged = await createArtworkUpload({
-      name: upload.file.name,
-      type: upload.file.type,
-      size: upload.file.size,
-    });
-    if (!staged.ok) return { error: staged.message };
+    const stored = await storeArtwork(upload.file);
+    if ("error" in stored) return stored;
 
-    await uploadToShopify(staged.target, upload.file);
-
-    const registered = await registerArtwork(staged.target.resourceUrl);
-    if (!registered.ok) return { error: registered.message };
-
-    saved.current = { signature, fileId: registered.fileId, crop: upload.crop };
+    saved.current = { signature, fileId: stored.fileId, crop: upload.crop };
     return saved.current;
+  }
+
+  /**
+   * Uploads every photo of a set, in print order. A photo already uploaded
+   * with this exact framing (an earlier attempt that failed further on) is
+   * not sent again.
+   */
+  async function savePack(): Promise<CustomUploadPhoto[] | { error: string }> {
+    const sent: CustomUploadPhoto[] = [];
+
+    for (const [index, photo] of pack.entries()) {
+      const signature = `${JSON.stringify(photo.edit)}|${printRatio}`;
+      if (photo.saved?.signature === signature) {
+        sent.push({ fileId: photo.saved.fileId, crop: photo.saved.crop });
+        continue;
+      }
+
+      setPhase("uploading");
+      setProgress(`Uploading photo ${index + 1} of ${pack.length}…`);
+
+      const upload = await prepareUpload(photo, photo.edit, printRatio);
+      if ("error" in upload)
+        return { error: `Photo ${index + 1}: ${upload.error}` };
+
+      const stored = await storeArtwork(upload.file);
+      if ("error" in stored)
+        return { error: `Photo ${index + 1}: ${stored.error}` };
+
+      const result = { signature, fileId: stored.fileId, crop: upload.crop };
+      setPack((list) =>
+        list.map((entry) =>
+          entry.key === photo.key ? { ...entry, saved: result } : entry,
+        ),
+      );
+      sent.push({ fileId: result.fileId, crop: result.crop });
+    }
+
+    return sent;
   }
 
   /**
@@ -367,53 +294,54 @@ export function CustomUploadForm({
    * the regular AddToCart button gets to do.
    */
   async function submit(then: "drawer" | "checkout") {
-    if (!picked || !variant) return;
+    if (!variant || !ready || busy) return;
 
     setError(null);
-    setEditing(false);
     if (then === "checkout") setBuying(true);
 
     const fail = (message: string) => {
       setError(message);
       setPhase("idle");
+      setProgress(null);
       setBuying(false);
     };
 
     try {
-      const artwork = await saveArtwork(picked);
-      if ("error" in artwork) return fail(artwork.error);
+      let photos: CustomUploadPhoto[];
+      if (isSet) {
+        const uploaded = await savePack();
+        if ("error" in uploaded) return fail(uploaded.error);
+        photos = uploaded;
+      } else {
+        if (!picked) return fail("Upload an image to continue.");
+        const artwork = await saveArtwork(picked);
+        if ("error" in artwork) return fail(artwork.error);
+        photos = [{ fileId: artwork.fileId, crop: artwork.crop }];
+      }
 
       setPhase("adding");
+      setProgress(null);
 
-      // Shopify processes a new file in the background and the server only
-      // waits a few seconds per call, so a large upload takes a few asks.
-      let result = await addCustomUpload({
-        fileId: artwork.fileId,
-        crop: artwork.crop,
-        variantId: variant.id,
-        note,
-        quantity,
-      });
-
-      for (
-        let attempt = 1;
-        !result.ok && "processing" in result && attempt < PROCESSING_ATTEMPTS;
-        attempt++
-      ) {
-        result = await addCustomUpload({
-          fileId: artwork.fileId,
-          crop: artwork.crop,
+      const result = await untilProcessed(() =>
+        addCustomUpload({
+          handle: product.handle,
           variantId: variant.id,
+          photos,
           note,
-          quantity,
-        });
-      }
+          // A set's own option is its quantity.
+          quantity: isSet ? 1 : quantity,
+        }),
+      );
 
       if (!result.ok) return fail(result.message);
 
       const cart = await refresh();
 
-      if (then === "checkout") {
+      // An order that has just earned the free prints stops at the cart, where
+      // their photos are added, rather than going straight past them.
+      const giftFirst = then === "checkout" && giftNeedsPhotos(cart) !== null;
+
+      if (then === "checkout" && !giftFirst) {
         if (cart?.checkoutUrl) {
           // Fastrr or Shopify — startCheckout owns that decision.
           const outcome = await startCheckout(cart);
@@ -437,11 +365,15 @@ export function CustomUploadForm({
       router.refresh();
       clear();
       setPhase("idle");
+      setBuying(false);
       open();
     } catch (uploadError) {
       console.error(uploadError);
-      setError("The upload didn't finish. Check your connection and try again.");
+      setError(
+        "The upload didn't finish. Check your connection and try again.",
+      );
       setPhase("idle");
+      setProgress(null);
       setBuying(false);
     }
   }
@@ -449,172 +381,25 @@ export function CustomUploadForm({
   return (
     <>
       <div className="grid grid-cols-1 gap-10 lg:grid-cols-2 lg:gap-16">
-        {/* Same frame the real product gallery uses (aspect-4/5, rounded-card,
-            ink-100 fill) so the two pages read as one design, not two. */}
-        <div>
-          <input
-            ref={inputRef}
-            type="file"
-            accept={ACCEPTED_MIME_TYPES.join(",")}
-            className="sr-only"
-            onChange={(event) => pick(event.target.files?.[0])}
+        <section
+          aria-labelledby="custom-gallery-title"
+          className="min-w-0 lg:sticky lg:top-24 lg:self-start"
+        >
+          <h2
+            id="custom-gallery-title"
+            className="mb-3 text-sm font-semibold text-ink-950"
+          >
+            Product gallery
+          </h2>
+          <Gallery
+            images={gallery}
+            title={config.label}
+            sticky={false}
+            compactThumbnails
           />
+        </section>
 
-          {picked ? (
-            <div className="flex flex-col gap-4">
-              <div
-                className="relative overflow-hidden rounded-card bg-ink-100 ring-1 ring-ink-950/5"
-                style={{ aspectRatio: `${printRatio}` }}
-              >
-                <ArtworkCanvas
-                  image={picked.image}
-                  size={picked}
-                  edit={edit}
-                  setEdit={setEdit}
-                  ratio={printRatio}
-                  editing={editing && !busy}
-                />
-
-                {/* Where a split set divides. This is a decision customers want
-                    to make deliberately - a face landing on a gutter is the
-                    most common regret on a three-panel print. */}
-                {config.splitPanels && config.splitPanels > 1 ? (
-                  <div
-                    aria-hidden
-                    className="pointer-events-none absolute inset-0 flex"
-                  >
-                    {Array.from({ length: config.splitPanels }, (_, index) => (
-                      <div
-                        key={index}
-                        className={
-                          index === 0
-                            ? "flex-1"
-                            : "flex-1 border-l-2 border-white/70"
-                        }
-                      />
-                    ))}
-                  </div>
-                ) : null}
-
-                {editing ? (
-                  <p className="pointer-events-none absolute inset-x-0 top-3 mx-auto w-fit rounded-full bg-ink-950/70 px-3.5 py-1.5 text-xs font-medium text-white backdrop-blur">
-                    Drag to reposition
-                  </p>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={clear}
-                    disabled={busy}
-                    aria-label="Remove image"
-                    className="absolute right-3 top-3 grid size-9 place-items-center rounded-full bg-ink-950/70 text-white backdrop-blur transition-colors hover:bg-ink-950 disabled:opacity-50"
-                  >
-                    <CloseIcon className="size-4" />
-                  </button>
-                )}
-              </div>
-
-              {editing && !busy ? (
-                <ArtworkToolbar
-                  size={picked}
-                  edit={edit}
-                  setEdit={setEdit}
-                  ratio={printRatio}
-                  onDone={() => setEditing(false)}
-                />
-              ) : (
-                <div className="flex items-center justify-between gap-3 rounded-card border border-ink-200 bg-white py-2 pr-2 pl-4">
-                  <div className="min-w-0">
-                    <p className="truncate text-sm text-ink-600">
-                      {picked.file.name}
-                    </p>
-                    {printed ? (
-                      <p className="text-xs text-ink-500">
-                        Prints from {printed.width} × {printed.height} px
-                      </p>
-                    ) : null}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setEditing(true)}
-                    disabled={busy}
-                    className="inline-flex h-10 shrink-0 items-center gap-2 rounded-full border border-ink-200 px-4 text-sm font-medium text-ink-800 transition-colors hover:border-ink-950 disabled:opacity-50"
-                  >
-                    <CropIcon className="size-4" />
-                    Adjust
-                  </button>
-                </div>
-              )}
-
-              {adjusted ? (
-                <p className="flex items-start gap-2 text-sm text-ink-600 text-pretty">
-                  <CheckIcon className="mt-0.5 size-4 shrink-0 text-success" />
-                  This is exactly what we&apos;ll print — the frame above is
-                  the edge of the {config.splitPanels ? "set" : "paper"}.
-                </p>
-              ) : cropsNoticeably ? (
-                <p className="flex items-start gap-2 rounded-card bg-brand-50 px-4 py-3 text-sm text-ink-700 text-pretty">
-                  <CropIcon className="mt-0.5 size-4 shrink-0 text-brand-600" />
-                  <span>
-                    This is the crop — about{" "}
-                    <span className="font-semibold text-ink-950">
-                      {Math.round(cropLoss * 100)}%
-                    </span>{" "}
-                    of your image falls outside{" "}
-                    {config.splitPanels ? "the panels" : "the print"}. Tap{" "}
-                    <span className="font-semibold text-ink-950">Adjust</span>{" "}
-                    to move, zoom or rotate it and choose exactly what stays.
-                  </span>
-                </p>
-              ) : (
-                <p className="flex items-start gap-2 text-sm text-ink-600 text-pretty">
-                  <CheckIcon className="mt-0.5 size-4 shrink-0 text-success" />
-                  Your image fits this size almost exactly — nothing meaningful
-                  gets cropped.
-                </p>
-              )}
-
-              {config.splitPanels && config.splitPanels > 1 ? (
-                <p className="text-xs text-ink-500 text-pretty">
-                  The white lines show where the {config.splitPanels} panels
-                  divide. Check nothing important lands on a join.
-                </p>
-              ) : null}
-            </div>
-          ) : (
-            <button
-              type="button"
-              onClick={() => inputRef.current?.click()}
-              onDragOver={(event) => {
-                event.preventDefault();
-                setDragging(true);
-              }}
-              onDragLeave={() => setDragging(false)}
-              onDrop={(event) => {
-                event.preventDefault();
-                setDragging(false);
-                pick(event.dataTransfer.files?.[0]);
-              }}
-              className={cn(
-                "flex aspect-4/5 w-full flex-col items-center justify-center gap-3 rounded-card border-2 border-dashed px-6 text-center transition-colors",
-                dragging
-                  ? "border-brand-400 bg-brand-50"
-                  : "border-ink-200 bg-ink-100 hover:border-brand-400 hover:bg-brand-50/40",
-              )}
-            >
-              <div className="grid size-12 place-items-center rounded-full bg-white text-brand-600 shadow-card">
-                <UploadIcon className="size-6" />
-              </div>
-              <p className="font-medium text-ink-900">
-                Drop your image, or tap to browse
-              </p>
-              <p className="text-sm text-ink-500 text-pretty">
-                JPG, PNG or WebP, up to {formatBytes(MAX_FILE_BYTES)}
-              </p>
-            </button>
-          )}
-        </div>
-
-        <div className="lg:py-4">
+        <div className="min-w-0 lg:py-4">
           <p className="text-xs font-semibold tracking-[0.18em] text-ink-500 uppercase">
             Custom
           </p>
@@ -623,55 +408,58 @@ export function CustomUploadForm({
             {config.label}
           </h1>
           <p className="mt-2 text-ink-600">{config.tagline}</p>
+          {config.fixedPhotoPrint ? (
+            <p className="mt-3 text-sm text-ink-700">
+              <span className="font-semibold text-ink-950">Print size</span>{" "}
+              {config.fixedPhotoPrint.label} ({config.fixedPhotoPrint.widthMm} ×{" "}
+              {config.fixedPhotoPrint.heightMm} mm)
+            </p>
+          ) : null}
 
           <div className="mt-4 flex flex-wrap items-center gap-3">
-            <Price price={displayPrice} showDiscount={false} className="text-xl" />
+            <Price
+              price={displayPrice}
+              showDiscount={false}
+              className="text-xl"
+            />
           </div>
           <p className="mt-1 text-sm text-ink-500">
-            Inclusive of all taxes. Shipping calculated at checkout.
+            Shipping calculated at checkout.
           </p>
 
           {config.axes.map((axis) => (
             <fieldset key={axis.name} className="mt-8" disabled={busy}>
-              <legend className="text-sm font-medium text-ink-900">{axis.name}</legend>
+              <legend className="text-sm font-medium text-ink-900">
+                {axis.name}
+              </legend>
               <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
                 {axis.values.map((entry) => {
                   const selected = selections[axis.name] === entry.value;
-                  // Only flag a value as too-small when it's the axis that
-                  // actually drives the resolution requirement (Quantity
-                  // never does). Simulates picking this value while keeping
-                  // every other axis as currently selected.
-                  const candidate = { ...selections, [axis.name]: entry.value };
-                  const candidateRequirement = resolutionRequirementFor(
-                    config,
-                    candidate,
-                  );
-                  // Judged on what would be printed at THAT size's shape, with
-                  // the customer's current framing — same rule as `resolution`.
-                  const candidateAspect = printAspectFor(config, candidate);
-                  const candidateCrop =
-                    picked && candidateAspect
-                      ? cropRect(
-                          picked,
-                          edit,
-                          candidateAspect.width / candidateAspect.height,
-                        )
-                      : null;
-                  const tooSmall =
-                    candidateCrop && candidateRequirement
-                      ? !resolutionFor(candidateRequirement, candidateCrop).ok
-                      : false;
-
                   return (
                     <button
                       key={entry.value}
                       type="button"
-                      onClick={() =>
+                      onClick={() => {
+                        if (selected) return;
+                        if (axis.name === config.sizingAxis) {
+                          setPreview(null);
+                          // The set's thumbnails are redrawn in the new shape.
+                          const aspect = printAspectFor(config, {
+                            ...selections,
+                            [axis.name]: entry.value,
+                          });
+                          if (aspect) {
+                            const ratio = aspect.width / aspect.height;
+                            setPack((list) =>
+                              list.map((photo) => framePhoto(photo, ratio)),
+                            );
+                          }
+                        }
                         setSelections((previous) => ({
                           ...previous,
                           [axis.name]: entry.value,
-                        }))
-                      }
+                        }));
+                      }}
                       aria-pressed={selected}
                       className={cn(
                         "rounded-card border px-3 py-3 text-left transition-colors",
@@ -688,11 +476,6 @@ export function CustomUploadForm({
                           {entry.detail}
                         </span>
                       ) : null}
-                      {tooSmall ? (
-                        <span className="mt-1 block text-xs font-medium text-brand-600">
-                          Low res
-                        </span>
-                      ) : null}
                     </button>
                   );
                 })}
@@ -700,33 +483,182 @@ export function CustomUploadForm({
             </fieldset>
           ))}
 
-          {resolution ? (
-            resolution.ok ? (
-              <p className="mt-4 flex items-start gap-2 text-sm text-ink-600">
-                <CheckIcon className="mt-0.5 size-4 shrink-0 text-success" />
-                Sharp enough for this size. This will print beautifully.
-              </p>
+          <section
+            aria-labelledby="artwork-title"
+            className="mt-8 space-y-4 rounded-card border border-ink-200 bg-paper p-3 sm:p-5"
+          >
+            {isSet ? (
+              <>
+                <h2 id="artwork-title" className="font-semibold text-ink-950">
+                  Add your photos{" "}
+                  <span className="font-normal text-ink-500">
+                    ({pack.length} of {photoCount})
+                  </span>
+                </h2>
+                <PhotoSetPicker
+                  photos={pack}
+                  setPhotos={setPack}
+                  count={photoCount}
+                  ratio={printRatio}
+                  format={photoPrint}
+                  disabled={busy}
+                />
+              </>
             ) : (
-              <div className="mt-4 rounded-card border border-brand-200 bg-brand-50 p-4">
-                <p className="text-sm font-medium text-ink-950">
-                  This image is soft for the size you picked
-                </p>
-                <p className="mt-1 text-sm text-ink-600 text-pretty">
-                  {adjusted ? "The part you've framed is" : "It's"}{" "}
-                  {printed?.width} × {printed?.height}. For a crisp print
-                  we&apos;d want at least {resolution.needShort} ×{" "}
-                  {resolution.needLong}
-                  {config.splitPanels ? " — this one spans three panels side by side" : ""}
-                  . You can still order it — it will look slightly fuzzy up
-                  close — or {edit.zoom > 1 ? "zoom back out, or " : ""}pick a
-                  smaller size.
-                </p>
-              </div>
-            )
-          ) : null}
+              <>
+                <input
+                  ref={inputRef}
+                  aria-label="Choose artwork file"
+                  type="file"
+                  accept={ACCEPTED_MIME_TYPES.join(",")}
+                  className="hidden"
+                  disabled={busy}
+                  onChange={(event) => {
+                    pick(event.currentTarget.files?.[0]);
+                    event.currentTarget.value = "";
+                  }}
+                />
+
+                <div>
+                  <h2
+                    id="artwork-title"
+                    ref={artworkHeading}
+                    tabIndex={-1}
+                    className="scroll-mt-24 font-semibold text-ink-950 focus:outline-none"
+                  >
+                    {preview
+                      ? "Your preview"
+                      : picked
+                        ? "Crop your artwork"
+                        : "Upload your artwork"}
+                  </h2>
+                </div>
+
+                {picked ? (
+                  <>
+                    {preview ? (
+                      <PrintPreview
+                        preview={preview}
+                        kind={config.kind}
+                        ratio={printRatio}
+                        panels={config.splitPanels}
+                        photoPrint={photoPrint}
+                      />
+                    ) : (
+                      <ArtworkEditor
+                        image={picked.image}
+                        imageUrl={picked.previewUrl}
+                        size={picked}
+                        sizeLabel={
+                          photoPrint?.label ??
+                          (config.sizingAxis
+                            ? selections[config.sizingAxis]
+                            : "")
+                        }
+                        edit={edit}
+                        setEdit={setEdit}
+                        ratio={printRatio}
+                        panels={config.splitPanels}
+                        photoPrint={photoPrint}
+                        onConfirm={confirmCrop}
+                      />
+                    )}
+
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 sm:gap-x-4">
+                      <p
+                        className="w-full truncate text-xs text-ink-600"
+                        title={picked.file.name}
+                      >
+                        {picked.file.name}
+                      </p>
+                      {preview ? (
+                        <button
+                          type="button"
+                          onClick={() => setPreview(null)}
+                          disabled={busy}
+                          className="inline-flex min-h-11 items-center gap-2 rounded-full border border-ink-200 bg-white px-3 text-sm font-medium text-ink-950 hover:border-ink-500 disabled:opacity-50"
+                        >
+                          <CropIcon className="hidden size-4 min-[360px]:block" />
+                          Edit crop
+                        </button>
+                      ) : null}
+                      <button
+                        type="button"
+                        onClick={() => inputRef.current?.click()}
+                        disabled={busy}
+                        className="min-h-11 text-sm font-medium text-ink-800 underline underline-offset-4 hover:text-brand-700 disabled:opacity-50"
+                      >
+                        Change image
+                      </button>
+                      <button
+                        type="button"
+                        onClick={clear}
+                        disabled={busy}
+                        className="ml-auto grid size-11 shrink-0 place-items-center rounded-full text-ink-600 hover:bg-ink-100 disabled:opacity-50"
+                        aria-label="Remove image"
+                      >
+                        <CloseIcon className="size-4" />
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => inputRef.current?.click()}
+                    onDragOver={(event) => {
+                      event.preventDefault();
+                      setDragging(true);
+                    }}
+                    onDragLeave={() => setDragging(false)}
+                    onDrop={(event) => {
+                      event.preventDefault();
+                      setDragging(false);
+                      pick(event.dataTransfer.files?.[0]);
+                    }}
+                    className={cn(
+                      "flex w-full items-center gap-3 rounded-card border-2 border-dashed px-4 py-4 text-left transition-colors sm:px-5",
+                      dragging
+                        ? "border-brand-400 bg-brand-50"
+                        : "border-ink-200 bg-ink-100 hover:border-brand-400 hover:bg-brand-50/40",
+                    )}
+                  >
+                    <span className="pointer-events-none grid size-11 shrink-0 place-items-center rounded-full bg-white text-brand-600 shadow-card">
+                      <UploadIcon className="size-5" aria-hidden="true" />
+                    </span>
+                    <span className="pointer-events-none min-w-0">
+                      <span className="block text-sm font-medium text-ink-900">
+                        Choose an image
+                      </span>
+                      <span className="mt-1 block text-xs text-ink-600">
+                        Drag and drop a JPG, PNG or WebP up to{" "}
+                        {formatBytes(MAX_FILE_BYTES)}
+                      </span>
+                    </span>
+                  </button>
+                )}
+
+                {reading ? (
+                  <p role="status" className="text-sm text-ink-600">
+                    Opening image…
+                  </p>
+                ) : null}
+                {artworkError ? (
+                  <p
+                    role="alert"
+                    className="text-sm font-medium text-brand-700"
+                  >
+                    {artworkError}
+                  </p>
+                ) : null}
+              </>
+            )}
+          </section>
 
           <div className="mt-8">
-            <label htmlFor="custom-note" className="text-sm font-medium text-ink-900">
+            <label
+              htmlFor="custom-note"
+              className="text-sm font-medium text-ink-900"
+            >
               Anything we should know?{" "}
               <span className="font-normal text-ink-500">(optional)</span>
             </label>
@@ -737,17 +669,19 @@ export function CustomUploadForm({
               onChange={(event) => setNote(event.target.value)}
               disabled={busy}
               maxLength={500}
-              placeholder="Crop it square, keep the border, that sort of thing."
+              placeholder="Add any special instructions for your order."
               className="mt-2 w-full rounded-card border border-ink-200 bg-white px-4 py-3 text-sm text-ink-900 placeholder:text-ink-400 focus:border-brand-400 focus:outline-none disabled:opacity-60"
             />
           </div>
 
           <div className="mt-8 flex items-center gap-3">
-            <QuantityStepper
-              value={quantity}
-              onChange={setQuantity}
-              disabled={busy}
-            />
+            {isSet ? null : (
+              <QuantityStepper
+                value={quantity}
+                onChange={setQuantity}
+                disabled={busy}
+              />
+            )}
             <p className="flex items-center gap-1.5 text-sm text-ink-600">
               <span className="size-1.5 rounded-full bg-success" />
               Printed to order
@@ -758,7 +692,10 @@ export function CustomUploadForm({
               cart" on the left, "Buy now" second. These were reversed here,
               so a shopper moving between a catalogue poster and a custom one
               had the two buttons swap places mid-session. */}
-          <div ref={actionsRef} className="mt-4 flex flex-col gap-3 sm:flex-row">
+          <div
+            ref={actionsRef}
+            className="mt-4 flex flex-col gap-3 sm:flex-row"
+          >
             <Button
               size="lg"
               className="flex-1"
@@ -768,12 +705,20 @@ export function CustomUploadForm({
               {!buying && phase === "preparing"
                 ? "Preparing your artwork…"
                 : !buying && phase === "uploading"
-                  ? "Uploading your artwork…"
+                  ? (progress ?? "Uploading your artwork…")
                   : !buying && phase === "adding"
                     ? "Adding to cart…"
-                    : picked
+                    : ready
                       ? "Add to cart"
-                      : "Upload an image to continue"}
+                      : isSet
+                        ? extraPhotos > 0
+                          ? `Remove ${extraPhotos} photo${extraPhotos === 1 ? "" : "s"} to continue`
+                          : pack.length === 0
+                            ? `Add ${photoCount} photos to continue`
+                            : `Add ${missingPhotos} more photo${missingPhotos === 1 ? "" : "s"} to continue`
+                        : picked
+                          ? "Confirm your crop to continue"
+                          : "Upload an image to continue"}
             </Button>
             <Button
               size="lg"
@@ -786,7 +731,7 @@ export function CustomUploadForm({
                 ? phase === "preparing"
                   ? "Preparing your artwork…"
                   : phase === "uploading"
-                    ? "Uploading your artwork…"
+                    ? (progress ?? "Uploading your artwork…")
                     : "Starting checkout…"
                 : "Buy now"}
             </Button>
@@ -800,11 +745,12 @@ export function CustomUploadForm({
 
           {/* Same reassurance block the regular product page shows under its
               buy button — delivery estimate, size guide, payment marks. */}
-          <BuyReassurance />
+          <BuyReassurance showSizeGuide={config.kind === "poster"} />
 
           <p className="mt-6 text-xs text-ink-500 text-pretty">
-            We only use your image to print your poster. It isn&apos;t shared,
-            and we don&apos;t sell prints of it to anyone else.
+            We only use your {isSet ? "photos" : "image"} to print your order.
+            {isSet ? " They aren't" : " It isn't"} shared, and we don&apos;t
+            sell prints of {isSet ? "them" : "it"} to anyone else.
           </p>
         </div>
       </div>
@@ -814,15 +760,19 @@ export function CustomUploadForm({
       <div
         className={cn(
           "fixed inset-x-0 bottom-0 z-40 border-t border-ink-100 bg-paper/95 backdrop-blur-md transition-transform duration-300 ease-out-soft sm:hidden",
-          showSticky ? "translate-y-0" : "translate-y-full",
+          visibleSticky ? "translate-y-0" : "translate-y-full",
         )}
-        aria-hidden={!showSticky}
-        inert={!showSticky}
+        aria-hidden={!visibleSticky}
+        inert={!visibleSticky}
       >
         <div className="flex items-center gap-3 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           <div className="min-w-0 flex-1">
             <p className="truncate text-xs text-ink-600">{config.label}</p>
-            <Price price={displayPrice} showDiscount={false} className="mt-0.5" />
+            <Price
+              price={displayPrice}
+              showDiscount={false}
+              className="mt-0.5"
+            />
           </div>
           <Button
             size="lg"

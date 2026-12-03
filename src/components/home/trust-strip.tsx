@@ -1,13 +1,13 @@
 import { LeafIcon, ReturnIcon, ShieldIcon, TruckIcon } from "@/components/icons";
 import { Container } from "@/components/ui/container";
-import { DAMAGE_PROOF } from "@/lib/company";
+import { DAMAGE_PROOF, DISPATCH_DAYS } from "@/lib/company";
 import { FREE_SHIPPING_THRESHOLD } from "@/lib/offers";
 
 const ITEMS = [
   {
     icon: TruckIcon,
     title: `Free delivery over ₹${FREE_SHIPPING_THRESHOLD}`,
-    body: "Dispatched in 24 hours, delivered in 3–6 days.",
+    body: `Dispatched within ${DISPATCH_DAYS} days, then 3–7 days to reach you.`,
   },
   {
     icon: LeafIcon,

@@ -6,7 +6,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { Container } from "@/components/ui/container";
 import { isFastrrOrderId } from "@/lib/checkout/fastrr-api";
 import { getOrderConfirmation } from "@/lib/checkout/fastrr-summary";
-import { DISPATCH_HOURS, SUPPORT_EMAIL } from "@/lib/company";
+import { DISPATCH_DAYS, SUPPORT_EMAIL } from "@/lib/company";
 import { formatMoney } from "@/lib/money";
 
 export const metadata: Metadata = {
@@ -40,7 +40,7 @@ export default async function CheckoutCompletePage({
         <p className="mt-3 max-w-md text-ink-600 text-pretty">
           {order
             ? "Nothing has been ordered, and your cart is still saved. If money left your account, write to "
-            : "If you’ve just paid, your order is safe — this page simply couldn’t load it. For anything else, write to "}
+            : "If you’ve just paid, your order is safe. This page simply couldn’t load it. For anything else, write to "}
           <a href={`mailto:${SUPPORT_EMAIL}`} className="underline">
             {SUPPORT_EMAIL}
           </a>
@@ -74,7 +74,7 @@ export default async function CheckoutCompletePage({
       </h1>
       <p className="mt-3 max-w-md text-ink-600 text-pretty">
         Thank you. Your posters are printed to order and dispatched within{" "}
-        {DISPATCH_HOURS} hours — tracking details follow as soon as they ship.
+        {DISPATCH_DAYS} days. Tracking details follow as soon as they ship.
       </p>
 
       <dl className="mt-8 w-full max-w-sm divide-y divide-ink-100 rounded-card border border-ink-100 text-left text-sm">

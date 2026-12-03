@@ -84,7 +84,7 @@ export function Reviews({
                           Verified purchase
                         </>
                       ) : null}
-                      {review.verified && review.product ? " — " : null}
+                      {review.verified && review.product ? " · " : null}
                       {review.product}
                     </p>
                   ) : null}

@@ -107,8 +107,28 @@
   text-wrap: pretty;
 }
 
+.additionalOffer {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  max-width: min(100%, 380px);
+  min-height: 44px;
+  margin-top: 16px;
+  padding: 8px 14px;
+  border-left: 2px solid var(--color-brand-400);
+  border-radius: 0 var(--radius-card) var(--radius-card) 0;
+  background: rgb(255 255 255 / 8%);
+  color: var(--color-ink-200);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.additionalOffer > span { display: grid; gap: 3px; }
+.additionalOffer strong { color: var(--color-paper); font-size: 14px; font-weight: 650; }
+.additionalOffer svg { color: var(--color-brand-400); }
+.additionalOffer:hover { background: rgb(255 255 255 / 13%); }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; margin-top: 27px; }
-.shopButton { min-height: 48px; height: auto; gap: 18px; padding: 14px 20px; font-size: 13px; }
+.shopButton { min-height: 48px; height: auto; gap: 18px; padding: 14px 20px; color: var(--color-ink-950); font-size: 13px; }
 .secondaryLink { display: inline-flex; min-height: 44px; align-items: center; gap: 8px; color: var(--color-paper); font-size: 12px; text-underline-offset: 5px; }
 .secondaryLink:hover { text-decoration: underline; }
 .note { max-width: 350px; margin-top: 18px; color: var(--color-ink-300); font-size: 11px; line-height: 1.7; }
@@ -187,6 +207,8 @@
   .eyebrow { margin-bottom: 14px; font-size: 9px; letter-spacing: 0.12em; }
   .title { font-size: clamp(48px, 13vw, 60px); line-height: 0.98; }
   .description { max-width: 400px; margin-top: 14px; font-size: 13.5px; line-height: 1.65; }
+  .additionalOffer { margin-top: 10px; padding: 7px 10px; font-size: 11px; }
+  .additionalOffer strong { font-size: 13px; }
   .actions { width: 100%; max-width: 400px; margin-top: 20px; }
   .shopButton { width: 100%; min-height: 48px; gap: 14px; padding: 14px 20px; font-size: 13px; }
   .secondaryLink { display: none; }

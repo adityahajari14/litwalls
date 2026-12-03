@@ -79,7 +79,7 @@ export function selectCollectionProducts(handle: string, products: Product[], pa
 }
 
 /** Anchor to a product so newly published posters cannot shift later pages. */
-export function collectionProductPage(products: Product[], after: string | undefined, pageSize: number) {
+export function collectionProductPage<T extends { id: string }>(products: T[], after: string | undefined, pageSize: number) {
   const anchor = after ? products.findIndex((product) => product.id === after) : -1;
   // Accept numeric cursors from an already-open tab during a deployment.
   const legacy = Number(after ?? 0);

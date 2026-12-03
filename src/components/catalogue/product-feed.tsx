@@ -62,7 +62,6 @@ export function ProductFeed({
     startTransition(async () => {
       try {
         const sort = params.get("sort") ?? undefined;
-        const price = params.get("price") ?? undefined;
 
         const page = collectionHandle
           ? await loadMoreCollectionProducts({
@@ -76,8 +75,8 @@ export function ProductFeed({
           : await loadMoreProducts({
               after: cursor,
               sort,
-              size: params.get("size") ?? undefined,
-              price,
+              format: params.get("format") ?? undefined,
+              collection: params.get("collection") ?? undefined,
               pageSize,
             });
 

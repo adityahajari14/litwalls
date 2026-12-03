@@ -58,11 +58,11 @@ export function Offers() {
           </li>
           <li>
             <TagIcon className={styles.icon} aria-hidden="true" />
-            <div><h3>₹{FIRST_ORDER_DISCOUNT} off your first order</h3><p>₹{FIRST_ORDER_MINIMUM}+ orders · Use <code>{FIRST_ORDER_CODE}</code> in cart</p></div>
+            <div><h3>₹{FIRST_ORDER_DISCOUNT} off your first order</h3><p>₹{FIRST_ORDER_MINIMUM}+ orders · Use <code>{FIRST_ORDER_CODE}</code> at checkout</p></div>
           </li>
           <li>
             <GiftIcon className={styles.icon} aria-hidden="true" />
-            <div><h3>5 free photo prints on ₹{GIFT_THRESHOLD}+</h3><p>Mini pocket or retro</p></div>
+            <div><h3>5 free photo prints on ₹{GIFT_THRESHOLD}+</h3><p>Mini pocket or retro · Works with bundle offers</p></div>
           </li>
         </ul>
 

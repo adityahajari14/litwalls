@@ -77,6 +77,7 @@ export function ProductCard({
   // the size is chosen against the artwork on the upload page. So the card
   // offers neither a size nor a quick add — only the way in.
   const isCustom = isCustomProduct(product);
+  const featuredImage = product.featuredImage;
   const needsSizeChoice = !isCustom && hasSizeChoice(product);
   const sizes = sizeOptions(product);
 
@@ -145,10 +146,10 @@ export function ProductCard({
             !soldOut && "group-hover:shadow-lift",
           )}
         >
-          {product.featuredImage ? (
+          {featuredImage ? (
             <Image
-              src={product.featuredImage.url}
-              alt={product.featuredImage.altText ?? product.title}
+              src={featuredImage.url}
+              alt={featuredImage.altText ?? product.title}
               fill
               loading={eager ? "eager" : "lazy"}
               placeholder={IMAGE_PLACEHOLDER}
@@ -216,7 +217,7 @@ export function ProductCard({
         {needsSizeChoice && sizes.length > 1 ? (
           <div
             role="group"
-            aria-label={`Size — ${product.title}`}
+            aria-label={`Size: ${product.title}`}
             className={cn("mt-2.5", styles.sizes, compactSizeSelector && styles.compactSizes)}
           >
             {sizes.map((size) => {
@@ -234,7 +235,7 @@ export function ProductCard({
                   }}
                   disabled={outOfStock}
                   aria-pressed={isSelected}
-                  aria-label={outOfStock ? `${size} — sold out` : size}
+                  aria-label={outOfStock ? `${size}, sold out` : size}
                   className={cn(
                     // The card's container width chooses one row or a two-by-two
                     // layout, including narrow cards in five-column shelves.

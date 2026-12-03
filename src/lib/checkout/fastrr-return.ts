@@ -13,6 +13,24 @@ import type { FastrrOrder } from "@/lib/checkout/fastrr-api";
 /** Key under `cart_data.custom_attributes`. */
 export const CART_ATTRIBUTE = "shopify_cart_id";
 
+/**
+ * The discounts Shopify applied, in words ("BUNDLE+FREE-PRINTS"), so the order
+ * can name them. Best effort: the return of custom attributes is unspecified.
+ */
+export const DISCOUNT_ATTRIBUTE = "litwalls_discounts";
+
+/** The discount code to record on the Shopify order for a Fastrr order. */
+export function orderDiscountCode(order: FastrrOrder): string {
+  const names = [
+    order.cart_data?.custom_attributes?.[DISCOUNT_ATTRIBUTE],
+    ...(order.coupon_codes ?? []),
+  ]
+    .flatMap((value) => (value ?? "").split("+"))
+    .map((name) => name.trim())
+    .filter(Boolean);
+  return [...new Set(names)].join("+") || "FASTRR";
+}
+
 /** Query param on the return URL. */
 const CART_PARAM = "c";
 

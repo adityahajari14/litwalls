@@ -14,11 +14,14 @@ export function CollectionCard({
   headingLevel = 3,
   compact = false,
   onNavigate,
+  href,
 }: {
   collection: CollectionSummary;
   headingLevel?: 2 | 3;
   compact?: boolean;
   onNavigate?: () => void;
+  /** Where the card goes, when not to the collection's own page. */
+  href?: string;
 }) {
   const cover = COLLECTION_COVERS[collection.handle];
   const src = collection.image?.url;
@@ -27,7 +30,7 @@ export function CollectionCard({
 
   return (
     <Link
-      href={custom ? "/custom" : `/collections/${collection.handle}`}
+      href={href ?? (custom ? "/custom" : `/collections/${collection.handle}`)}
       onClick={onNavigate}
       className={cn(
         "group block h-full overflow-hidden rounded-card bg-white transition duration-300 ease-out-soft focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-500",
@@ -63,7 +66,7 @@ export function CollectionCard({
         <span aria-hidden="true" className={styles.compactArrow}><ArrowRightIcon className="size-3.5" /></span>
       </div> : <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 p-3 sm:gap-x-4 sm:p-5">
         <div className="col-span-2 min-w-0 sm:col-span-1 sm:row-span-2">
-          <Heading className="font-display text-2xl leading-none text-ink-950 transition-colors group-hover:text-brand-600 sm:text-3xl">
+          <Heading className="font-display text-2xl leading-none text-ink-950 transition-colors group-hover:text-brand-600 sm:text-3xl lg:text-2xl xl:text-3xl">
             {collection.title}
           </Heading>
           <p className="mt-1.5 hidden text-xs leading-relaxed text-ink-600 sm:block">

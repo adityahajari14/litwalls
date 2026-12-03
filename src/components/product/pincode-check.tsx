@@ -1,40 +1,22 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useId, useState } from "react";
 
+import { SUPPORT_EMAIL } from "@/lib/company";
 import { CheckIcon, TruckIcon } from "@/components/icons";
 import { cn } from "@/lib/cn";
+import {
+  fetchDelivery,
+  savePincode,
+  usePincodeDelivery,
+  useSavedPincode,
+} from "@/lib/delivery-pincode";
+import { deliveryEstimate } from "@/lib/marketing";
 
 type Result =
-  | { state: "serviceable"; range: string; courier: string | null; cod: boolean | null }
+  | { state: "serviceable"; estimated: boolean; range: string }
   | { state: "unserviceable" }
   | { state: "error"; message: string };
-
-/** Remembered so a returning shopper isn't asked for their PIN on every page. */
-const PINCODE_KEY = "litwalls:pincode";
-
-/**
- * The PIN this browser last checked, if any.
- *
- * `useSyncExternalStore` rather than an effect that sets state on mount: the
- * value does not exist during SSR, and this hook's server/client snapshot
- * split is exactly what resolves that — on the client's first paint, without
- * the second render pass a setState-in-effect would cost. The same pattern the
- * gift milestone bar already uses to read its cookie.
- *
- * The saved PIN prefills the field but does not fire a lookup on its own. An
- * automatic check would put a Shiprocket request on every product page view
- * for the sake of information the shopper can get with one tap.
- */
-function readSavedPincode() {
-  try {
-    return localStorage.getItem(PINCODE_KEY) ?? "";
-  } catch {
-    // Private mode throws on access. An empty field is the same as a first
-    // visit, which is a perfectly good state to be in.
-    return "";
-  }
-}
 
 /**
  * "Deliver to 560001?" — the interaction every Indian shopper expects.
@@ -49,12 +31,21 @@ function readSavedPincode() {
  * browser, it never needs to reach the server on its own, and remembering it
  * means the second product page answers the question before it is asked.
  */
-export function PincodeCheck() {
-  const saved = useSyncExternalStore(
-    () => () => {},
-    readSavedPincode,
-    () => "",
-  );
+export function PincodeCheck({
+  className,
+  showEstimate = false,
+}: {
+  className?: string;
+  /**
+   * Show a date before anything is checked: the remembered PIN code's, else the
+   * general range. For places with no delivery line of their own (the cart).
+   */
+  showEstimate?: boolean;
+}) {
+  const saved = useSavedPincode();
+  const exact = usePincodeDelivery();
+  // The cart drawer can be open over a product page that has its own checker.
+  const inputId = useId();
 
   // Null until the shopper types, so the field can show their remembered PIN
   // without that value becoming a second piece of state to keep in sync.
@@ -74,10 +65,7 @@ export function PincodeCheck() {
     setResult(null);
 
     try {
-      const response = await fetch(
-        `/api/serviceability?pincode=${encodeURIComponent(value)}`,
-      );
-      const data = await response.json();
+      const data = await fetchDelivery(value);
 
       if (!data.ok) {
         setResult({
@@ -87,22 +75,17 @@ export function PincodeCheck() {
         return;
       }
 
-      if (!data.serviceable) {
+      if (!data.serviceable || !data.range) {
         setResult({ state: "unserviceable" });
         return;
       }
 
-      try {
-        localStorage.setItem(PINCODE_KEY, value);
-      } catch {
-        // See above — a remembered PIN is a nicety, not a requirement.
-      }
+      savePincode(value);
 
       setResult({
         state: "serviceable",
+        estimated: data.estimated,
         range: data.range,
-        courier: data.courier,
-        cod: data.cod,
       });
     } catch {
       setResult({
@@ -115,23 +98,23 @@ export function PincodeCheck() {
   }
 
   return (
-    <div className="rounded-card border border-ink-200 bg-white p-4">
+    <div className={cn("@container rounded-card border border-ink-200 bg-white p-4", className)}>
       <form
         onSubmit={(event) => {
           event.preventDefault();
           void check(pincode.trim());
         }}
-        className="flex flex-wrap items-center gap-2"
+        className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 @min-[24rem]:grid-cols-[auto_minmax(0,1fr)_auto]"
       >
         <label
-          htmlFor="pincode"
-          className="flex items-center gap-2 text-sm font-medium text-ink-900"
+          htmlFor={inputId}
+          className="col-span-2 flex items-center gap-2 text-sm font-medium text-ink-900 @min-[24rem]:col-span-1"
         >
           <TruckIcon className="size-5 shrink-0 text-brand-500" />
           Deliver to
         </label>
         <input
-          id="pincode"
+          id={inputId}
           name="pincode"
           type="text"
           inputMode="numeric"
@@ -143,7 +126,7 @@ export function PincodeCheck() {
             setResult(null);
           }}
           placeholder="PIN code"
-          className="h-10 w-28 rounded-card border border-ink-200 bg-white px-3 text-sm text-ink-900 tabular-nums placeholder:text-ink-400 focus:border-brand-400 focus:outline-none"
+          className="h-10 w-full min-w-0 rounded-card border border-ink-200 bg-white px-3 text-sm text-ink-900 tabular-nums placeholder:text-ink-400 focus:border-brand-400 focus:outline-none"
         />
         <button
           type="submit"
@@ -166,32 +149,33 @@ export function PincodeCheck() {
             <>
               <CheckIcon className="mt-0.5 size-4 shrink-0 text-success" />
               <span>
-                Delivered by{" "}
+                {result.estimated ? "Delivery by" : "Usual delivery:"}{" "}
                 <span className="font-semibold text-ink-950">
                   {result.range}
                 </span>
-                {result.courier ? (
-                  <span className="text-ink-500"> · via {result.courier}</span>
-                ) : null}
-                {result.cod ? (
-                  <span className="text-ink-500"> · Cash on delivery available</span>
-                ) : null}
               </span>
             </>
           ) : result.state === "unserviceable" ? (
             <span>
               We can&apos;t deliver to that PIN code yet. Email{" "}
               <a
-                href="mailto:hello@litwalls.in"
+                href={`mailto:${SUPPORT_EMAIL}`}
                 className="font-medium text-brand-600 underline underline-offset-4"
               >
-                hello@litwalls.in
+                {SUPPORT_EMAIL}
               </a>{" "}
               and we&apos;ll see what we can do.
             </span>
           ) : (
             <span>{result.message}</span>
           )}
+        </p>
+      ) : showEstimate && !loading && typed === null ? (
+        <p className="mt-3 text-sm text-ink-700">
+          {exact ? `Arrives at ${exact.pincode}` : "Estimated arrival"}{" "}
+          <span className="font-semibold text-ink-950">
+            {exact?.range ?? deliveryEstimate().range}
+          </span>
         </p>
       ) : null}
     </div>

@@ -3,10 +3,12 @@
  * promises can never drift apart from each other.
  *
  * Anything in here that is *asserted to the customer* — the shipping
- * threshold, the discount code, the dispatch cutoff — must match what Shopify
+ * threshold, the discount code, the delivery window — must match what Shopify
  * actually does. A progress bar that promises free shipping at ₹499 when the
  * shipping profile says ₹599 is worse than no progress bar at all.
  */
+
+import { DISPATCH_DAYS } from "@/lib/company";
 
 /**
  * Re-exported from offers.ts, which is now the single source of truth for
@@ -28,18 +30,7 @@ export const SUBSCRIBE_DISCOUNT_PERCENT = 10;
  * deadline.
  */
 export const DELIVERY_MIN_DAYS = 3;
-export const DELIVERY_MAX_DAYS = 6;
-
-/** Orders placed before this hour (IST, 24h) are dispatched the same day. */
-export const SAME_DAY_DISPATCH_CUTOFF_HOUR = 16;
-
-/**
- * Below this, the product page says "Only N left" instead of "In stock".
- * Driven by real Shopify inventory — see getVariantQuantityAvailable. When the
- * store's Storefront token lacks the inventory scope the count is null and no
- * scarcity claim is made at all.
- */
-export const LOW_STOCK_THRESHOLD = 5;
+export const DELIVERY_MAX_DAYS = 7;
 
 export function amountToFreeShipping(subtotal: number) {
   return amountToMilestone(subtotal, FREE_SHIPPING_THRESHOLD);
@@ -62,62 +53,85 @@ export function milestoneProgress(subtotal: number, threshold: number) {
   return Math.min(1, Math.max(0, subtotal / threshold));
 }
 
+/** India has no daylight saving, so a fixed offset is exact. */
+const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
+
+const SUNDAY = 0;
+const SATURDAY = 6;
+
 /**
- * Adds business days to a date, skipping weekends. Couriers don't move on
- * Sunday, so a naive +3 days quietly over-promises on a Friday order.
+ * `now`, shifted so that its UTC fields read as the date in India. The server
+ * runs on UTC, where an order placed just after midnight is still "yesterday".
  */
-function addBusinessDays(from: Date, days: number) {
+function inIndia(now: Date) {
+  return new Date(now.getTime() + IST_OFFSET_MS);
+}
+
+/** Moves forward by `days`, not counting the weekdays listed in `skip`. */
+function addDays(from: Date, days: number, skip: number[] = []) {
   const date = new Date(from);
   let remaining = days;
 
   while (remaining > 0) {
-    date.setDate(date.getDate() + 1);
-    const day = date.getDay();
-    if (day !== 0 && day !== 6) remaining -= 1;
+    date.setUTCDate(date.getUTCDate() + 1);
+    if (!skip.includes(date.getUTCDay())) remaining -= 1;
   }
 
   return date;
 }
 
-/**
- * The estimated delivery window, as a formatted range like "18–21 Jul".
- *
- * Computed on the server at render time. The product page is statically
- * generated and revalidated every 10 minutes (CATALOGUE_REVALIDATE), so the
- * dates stay current without making the page dynamic. Off by a day at worst,
- * on the boundary of a revalidation — acceptable for an estimate we label as
- * an estimate.
- */
-export function deliveryEstimate(
-  now = new Date(),
-  /**
-   * Overrides the national window with a real transit time — the PIN-code
-   * check passes Shiprocket's figure for the chosen courier here, so the
-   * weekend and dispatch-cutoff arithmetic is not duplicated in two places.
-   */
-  window?: { min: number; max: number },
-) {
-  const min = window?.min ?? DELIVERY_MIN_DAYS;
-  const max = window?.max ?? DELIVERY_MAX_DAYS;
-
-  // Orders after the cutoff miss today's dispatch, so the clock starts tomorrow.
-  const dispatchOffset = now.getHours() >= SAME_DAY_DISPATCH_CUTOFF_HOUR ? 1 : 0;
-
-  const earliest = addBusinessDays(now, min + dispatchOffset);
-  const latest = addBusinessDays(now, max + dispatchOffset);
-
-  const day = new Intl.DateTimeFormat("en-IN", { day: "numeric" });
+/** "18–21 Jul", "29 Jul – 2 Aug", or "18 Jul" when both ends match. */
+function formatRange(earliest: Date, latest: Date) {
+  const day = new Intl.DateTimeFormat("en-IN", {
+    day: "numeric",
+    timeZone: "UTC",
+  });
   const dayMonth = new Intl.DateTimeFormat("en-IN", {
     day: "numeric",
     month: "short",
+    timeZone: "UTC",
   });
 
-  const sameMonth = earliest.getMonth() === latest.getMonth();
+  if (earliest.getUTCMonth() !== latest.getUTCMonth()) {
+    return `${dayMonth.format(earliest)} – ${dayMonth.format(latest)}`;
+  }
 
+  return earliest.getUTCDate() === latest.getUTCDate()
+    ? dayMonth.format(latest)
+    : `${day.format(earliest)}–${dayMonth.format(latest)}`;
+}
+
+/**
+ * The general delivery window, used until we know the shopper's PIN code.
+ * Counts working days and skips weekends, so it errs on the late side.
+ */
+export function deliveryEstimate(now = new Date()) {
+  const today = inIndia(now);
+  const weekend = [SUNDAY, SATURDAY];
+
+  // Printing and dispatch take at least a day and at most DISPATCH_DAYS, and
+  // the courier's clock only starts after that.
   return {
-    range: sameMonth
-      ? `${day.format(earliest)}–${dayMonth.format(latest)}`
-      : `${dayMonth.format(earliest)} – ${dayMonth.format(latest)}`,
-    dispatchesToday: dispatchOffset === 0,
+    range: formatRange(
+      addDays(today, DELIVERY_MIN_DAYS + 1, weekend),
+      addDays(today, DELIVERY_MAX_DAYS + DISPATCH_DAYS, weekend),
+    ),
   };
+}
+
+/**
+ * The delivery window for one PIN code, from the courier's transit time.
+ *
+ * Dispatch takes one to DISPATCH_DAYS days, none of them a Sunday. Transit is
+ * counted in calendar days, and an arrival on a Sunday moves to Monday.
+ */
+export function pincodeDeliveryEstimate(transitDays: number, now = new Date()) {
+  const today = inIndia(now);
+
+  const arrival = (dispatchDays: number) => {
+    const date = addDays(addDays(today, dispatchDays, [SUNDAY]), transitDays);
+    return date.getUTCDay() === SUNDAY ? addDays(date, 1) : date;
+  };
+
+  return { range: formatRange(arrival(1), arrival(DISPATCH_DAYS)) };
 }

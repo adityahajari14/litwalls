@@ -100,7 +100,7 @@ export type CartLine = {
     subtotalAmount: Money;
   };
   /** Set by Shopify when a discount hits this line. See cartDiscountTotal. */
-  discountAllocations: { discountedAmount: Money }[];
+  discountAllocations: CartDiscountAllocation[];
   attributes: Attribute[];
   merchandise: {
     id: string;
@@ -114,6 +114,15 @@ export type CartLine = {
       featuredImage: Image | null;
     };
   };
+};
+
+/** What one discount took off a line or the cart, and which discount it was. */
+export type CartDiscountAllocation = {
+  discountedAmount: Money;
+  /** For a discount code. */
+  code?: string;
+  /** For an automatic or custom discount. */
+  title?: string;
 };
 
 /** A code on the cart, plus Shopify's verdict on whether it actually applies. */
@@ -132,6 +141,8 @@ export type Cart = {
     subtotalAmount: Money;
     totalAmount: Money;
   };
+  /** Order discounts (LIT100), spread across the lines. */
+  discountAllocations: CartDiscountAllocation[];
   lines: { nodes: CartLine[] };
 };
 
@@ -173,6 +184,47 @@ export function cartDiscountTotal(cart: Cart): number {
   // Never negative: taxes or fees could in principle push totalAmount above
   // the line sum, and a "−₹-40 discount" is worse than showing none.
   return saving > 0 ? saving : 0;
+}
+
+/** One row of the cart's discount breakdown. */
+export type CartDiscountPart = {
+  /** The code or title Shopify gave. Empty for an amount nothing accounts for. */
+  name: string;
+  amount: number;
+};
+
+/**
+ * Each discount on the cart and what it took off, largest first, in Shopify's
+ * own figures: product discounts (bundles, the gift) from the lines, order
+ * discounts (LIT100) from the cart. Shopify reports one allocation per line,
+ * so a discount appears several times and is summed here.
+ *
+ * Whatever the allocations don't account for (in practice nothing) is kept as
+ * a nameless part, so the rows always add up to cartDiscountTotal.
+ */
+export function cartDiscountBreakdown(cart: Cart): CartDiscountPart[] {
+  const sums = new Map<string, number>();
+  const allocations = [
+    ...cart.discountAllocations,
+    ...cart.lines.nodes.flatMap((line) => line.discountAllocations),
+  ];
+
+  for (const allocation of allocations) {
+    const amount = Number(allocation.discountedAmount.amount);
+    if (!(amount > 0)) continue;
+    const name = allocation.code ?? allocation.title ?? "";
+    sums.set(name, (sums.get(name) ?? 0) + amount);
+  }
+
+  const parts = [...sums]
+    .map(([name, amount]) => ({ name, amount: Math.round(amount * 100) / 100 }))
+    .sort((a, b) => b.amount - a.amount);
+
+  const rest =
+    Math.round((cartDiscountTotal(cart) - parts.reduce((sum, part) => sum + part.amount, 0)) * 100) / 100;
+  if (rest >= 1) parts.push({ name: "", amount: rest });
+
+  return parts;
 }
 
 /** Every cart mutation returns this same envelope. */

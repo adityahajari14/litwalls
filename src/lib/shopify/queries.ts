@@ -83,6 +83,23 @@ const PRODUCT = /* GraphQL */ `
   }
 `;
 
+const DISCOUNT_ALLOCATION = /* GraphQL */ `
+  fragment DiscountAllocation on CartDiscountAllocation {
+    discountedAmount {
+      ...Money
+    }
+    ... on CartCodeDiscountAllocation {
+      code
+    }
+    ... on CartAutomaticDiscountAllocation {
+      title
+    }
+    ... on CartCustomDiscountAllocation {
+      title
+    }
+  }
+`;
+
 const CART = /* GraphQL */ `
   fragment Cart on Cart {
     id
@@ -103,6 +120,11 @@ const CART = /* GraphQL */ `
         ...Money
       }
     }
+    # Order discounts (LIT100) land here, spread across the lines; product
+    # discounts (bundles, the gift) land on the lines below.
+    discountAllocations {
+      ...DiscountAllocation
+    }
     lines(first: 100) {
       nodes {
         id
@@ -118,13 +140,9 @@ const CART = /* GraphQL */ `
           }
         }
         # Shopify puts a buy-X-get-Y discount on the LINE, not the cart — and
-        # it splits one line into a paid line and a free line to do it. The
-        # cart-level discountAllocations field stays empty, so summing these is
-        # the only way to know what came off.
+        # it splits one line into a paid line and a free line to do it.
         discountAllocations {
-          discountedAmount {
-            ...Money
-          }
+          ...DiscountAllocation
         }
         attributes {
           key
@@ -159,7 +177,8 @@ const CART = /* GraphQL */ `
 const productDoc = (operation: string) =>
   [MONEY, IMAGE, PRODUCT, operation].join("\n");
 
-const cartDoc = (operation: string) => [MONEY, IMAGE, CART, operation].join("\n");
+const cartDoc = (operation: string) =>
+  [MONEY, IMAGE, DISCOUNT_ALLOCATION, CART, operation].join("\n");
 
 export const GET_PRODUCTS = productDoc(/* GraphQL */ `
   query GetProducts(
@@ -183,6 +202,81 @@ export const GET_PRODUCTS = productDoc(/* GraphQL */ `
         hasNextPage
         endCursor
       }
+    }
+  }
+`);
+
+/**
+ * Just enough of every product to filter and page the catalogue, in its sort
+ * order. The full records are then fetched for the one page being shown.
+ */
+export const GET_PRODUCT_INDEX = /* GraphQL */ `
+  query GetProductIndex(
+    $first: Int!
+    $sortKey: ProductSortKeys
+    $reverse: Boolean
+    $after: String
+  ) {
+    products(first: $first, sortKey: $sortKey, reverse: $reverse, after: $after) {
+      nodes {
+        id
+        tags
+      }
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
+    }
+  }
+`;
+
+export const GET_COLLECTION_INDEX = /* GraphQL */ `
+  query GetCollectionIndex(
+    $handle: String!
+    $first: Int!
+    $sortKey: ProductCollectionSortKeys
+    $reverse: Boolean
+    $after: String
+  ) {
+    collection(handle: $handle) {
+      products(first: $first, sortKey: $sortKey, reverse: $reverse, after: $after) {
+        nodes {
+          id
+          tags
+        }
+        pageInfo {
+          hasNextPage
+          endCursor
+        }
+      }
+    }
+  }
+`;
+
+/** Which collections each tag-matched product sits in. */
+export const GET_PRODUCT_COLLECTIONS = /* GraphQL */ `
+  query GetProductCollections($query: String!, $after: String) {
+    products(first: 100, query: $query, after: $after) {
+      nodes {
+        tags
+        collections(first: 10) {
+          nodes {
+            handle
+          }
+        }
+      }
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
+    }
+  }
+`;
+
+export const GET_PRODUCTS_BY_IDS = productDoc(/* GraphQL */ `
+  query GetProductsByIds($ids: [ID!]!) {
+    nodes(ids: $ids) {
+      ...Product
     }
   }
 `);
@@ -287,10 +381,15 @@ export const GET_VARIANTS_INVENTORY = /* GraphQL */ `
 `;
 
 export const GET_PRODUCT_HANDLES = /* GraphQL */ `
-  query GetProductHandles($first: Int!) {
-    products(first: $first) {
+  query GetProductHandles($first: Int!, $after: String) {
+    products(first: $first, after: $after) {
       nodes {
         handle
+        tags
+      }
+      pageInfo {
+        hasNextPage
+        endCursor
       }
     }
   }

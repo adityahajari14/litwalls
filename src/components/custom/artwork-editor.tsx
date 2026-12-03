@@ -1,7 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import Image from "next/image";
+import { useEffect, useMemo, useRef } from "react";
 
+import { PhotoPrintPaper } from "@/components/custom/photo-print-paper";
 import { CheckIcon, RotateIcon } from "@/components/icons";
 import {
   cropRect,
@@ -9,245 +11,287 @@ import {
   drawEdit,
   isDefaultEdit,
   MAX_ZOOM,
-  panned,
+  moveCrop,
+  printPreviewSize,
+  rotatedSize,
   turned,
   zoomed,
   type ArtworkEdit,
   type Size,
 } from "@/lib/artwork-edit";
 import { cn } from "@/lib/cn";
+import type { PhotoPrintFormat } from "@/lib/custom-products";
+
+import styles from "./artwork-editor.module.css";
 
 type SetEdit = React.Dispatch<React.SetStateAction<ArtworkEdit>>;
 
-/** Long edge of the working copy the preview draws from. */
 const PREVIEW_EDGE = 1600;
 
-/**
- * A scaled-down copy of the artwork for the preview to draw from.
- *
- * A print-resolution upload is 15–40 megapixels. Resampling that to a
- * phone-width canvas on every frame of a drag is what makes an editor feel
- * like it is wading through mud; resampling it once, here, is not.
- */
 function workingCopy(image: HTMLImageElement, size: Size): HTMLCanvasElement {
   const scale = Math.min(1, PREVIEW_EDGE / Math.max(size.width, size.height));
-
   const canvas = document.createElement("canvas");
   canvas.width = Math.max(1, Math.round(size.width * scale));
   canvas.height = Math.max(1, Math.round(size.height * scale));
-  canvas
-    .getContext("2d")
-    ?.drawImage(image, 0, 0, canvas.width, canvas.height);
-
+  canvas.getContext("2d")?.drawImage(image, 0, 0, canvas.width, canvas.height);
   return canvas;
 }
 
-/**
- * The artwork, framed exactly as it will print.
- *
- * Always a canvas drawn through `drawEdit` — the same function that renders
- * the file that gets uploaded — so the preview cannot show one crop while the
- * printer receives another.
- *
- * Dragging only works while `editing`. The frame is most of a phone screen
- * tall, and a canvas that claimed every touch would leave no way to scroll
- * past it to the "Add to cart" button underneath.
- */
-export function ArtworkCanvas({
+function PanelGuides({ panels }: { panels: number }) {
+  if (panels <= 1) return null;
+
+  return (
+    <div
+      aria-hidden
+      className="pointer-events-none absolute inset-0 grid"
+      style={{ gridTemplateColumns: `repeat(${panels}, minmax(0, 1fr))` }}
+    >
+      {Array.from({ length: panels }, (_, index) => (
+        <span key={index} className="border-white/90 not-first:border-l-2" />
+      ))}
+    </div>
+  );
+}
+
+export function ArtworkEditor({
   image,
+  imageUrl,
   size,
+  sizeLabel,
   edit,
   setEdit,
   ratio,
-  editing,
+  panels = 1,
+  photoPrint,
+  onConfirm,
+  confirmLabel,
 }: {
   image: HTMLImageElement;
-  /** The image's natural pixel size — the space `edit` is expressed in. */
+  imageUrl: string;
   size: Size;
+  sizeLabel: string;
   edit: ArtworkEdit;
   setEdit: SetEdit;
-  /** Print width ÷ height. The parent sizes this canvas to match. */
   ratio: number;
-  editing: boolean;
+  panels?: number;
+  photoPrint?: PhotoPrintFormat;
+  onConfirm: () => void;
+  /** What the confirm button says. "Confirm crop" unless given. */
+  confirmLabel?: string;
 }) {
+  const original = rotatedSize(size, edit.rotation);
+  const sourceRatio = original.width / original.height;
+  const crop = cropRect(size, edit, ratio);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [box, setBox] = useState<Size | null>(null);
+  const workingImage = useMemo(() => workingCopy(image, size), [image, size]);
+  const pointers = useRef(new Map<number, { x: number; y: number }>());
 
-  const preview = useMemo(() => workingCopy(image, size), [image, size]);
+  const { width: outputWidth, height: outputHeight } = printPreviewSize(ratio);
+  const paperRatio = photoPrint ? photoPrint.widthMm / photoPrint.heightMm : ratio;
+  const croppedStyle = { maxWidth: `calc(var(--preview-height) * ${paperRatio})` };
+  const croppedArtwork = (
+    <canvas
+      ref={canvasRef}
+      width={outputWidth}
+      height={outputHeight}
+      role="img"
+      aria-label="Live print crop"
+      className="block size-full"
+    />
+  );
 
   useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
+    const context = canvasRef.current?.getContext("2d");
+    if (context) {
+      drawEdit(context, workingImage, size, edit, ratio, {
+        width: outputWidth,
+        height: outputHeight,
+      });
+    }
+  }, [workingImage, size, edit, ratio, outputWidth, outputHeight]);
 
-    const observer = new ResizeObserver(([entry]) => {
-      const { width, height } = entry.contentRect;
-      setBox({ width, height });
-    });
+  function movePointer(event: React.PointerEvent<HTMLDivElement>) {
+    const last = pointers.current.get(event.pointerId);
+    if (!last) return;
 
-    observer.observe(canvas);
-    return () => observer.disconnect();
-  }, []);
+    const next = { x: event.clientX, y: event.clientY };
+    const other = [...pointers.current.entries()].find(([id]) => id !== event.pointerId)?.[1];
+    pointers.current.set(event.pointerId, next);
 
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas || !box || box.width < 1) return;
-
-    // Capped at 2×: a 3× phone would otherwise redraw nine times the pixels
-    // per frame for a difference nobody can see mid-drag.
-    const density = Math.min(2, window.devicePixelRatio || 1);
-    const out = {
-      width: Math.round(box.width * density),
-      height: Math.round(box.height * density),
-    };
-
-    if (canvas.width !== out.width || canvas.height !== out.height) {
-      canvas.width = out.width;
-      canvas.height = out.height;
+    if (other) {
+      const before = Math.hypot(last.x - other.x, last.y - other.y);
+      const after = Math.hypot(next.x - other.x, next.y - other.y);
+      if (before > 0) {
+        const factor = after / before;
+        setEdit((previous) => zoomed(size, previous, ratio, previous.zoom * factor));
+      }
+      return;
     }
 
-    const context = canvas.getContext("2d");
-    if (context) drawEdit(context, preview, size, edit, ratio, out);
-  }, [preview, size, edit, ratio, box]);
+    const perPixel = original.width / event.currentTarget.getBoundingClientRect().width;
+    const dx = (next.x - last.x) * perPixel;
+    const dy = (next.y - last.y) * perPixel;
+    setEdit((previous) => moveCrop(size, previous, ratio, dx, dy));
+  }
 
-  // Scroll-to-zoom, only while editing. Attached by hand because React's
-  // onWheel is passive and so cannot stop the page scrolling underneath.
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas || !editing) return;
-
-    const onWheel = (event: WheelEvent) => {
-      event.preventDefault();
-      const factor = event.deltaY < 0 ? 1.08 : 1 / 1.08;
-      setEdit((previous) => zoomed(size, previous, ratio, previous.zoom * factor));
+  function handleKeys(event: React.KeyboardEvent<HTMLDivElement>) {
+    const offsets: Record<string, [number, number]> = {
+      ArrowLeft: [-1, 0],
+      ArrowRight: [1, 0],
+      ArrowUp: [0, -1],
+      ArrowDown: [0, 1],
     };
+    const offset = offsets[event.key];
 
-    canvas.addEventListener("wheel", onWheel, { passive: false });
-    return () => canvas.removeEventListener("wheel", onWheel);
-  }, [editing, size, ratio, setEdit]);
+    if (offset) {
+      event.preventDefault();
+      setEdit((previous) => {
+        const frame = cropRect(size, previous, ratio);
+        return moveCrop(
+          size,
+          previous,
+          ratio,
+          frame.width * offset[0] * 0.03,
+          frame.height * offset[1] * 0.03,
+        );
+      });
+    }
 
-  // Live pointers, for telling a one-finger drag from a two-finger pinch.
-  const pointers = useRef(new Map<number, { x: number; y: number }>());
-  const pinchDistance = useRef<number | null>(null);
-
-  function release(event: React.PointerEvent) {
-    pointers.current.delete(event.pointerId);
-    pinchDistance.current = null;
+    if (event.key === "+" || event.key === "=" || event.key === "-") {
+      event.preventDefault();
+      const factor = event.key === "-" ? 1 / 1.1 : 1.1;
+      setEdit((previous) => zoomed(size, previous, ratio, previous.zoom * factor));
+    }
   }
 
   return (
-    <canvas
-      ref={canvasRef}
-      role="img"
-      aria-label={
-        editing
-          ? "Your artwork. Drag to reposition, pinch or scroll to zoom, arrow keys to nudge."
-          : "Your artwork, framed as it will print"
-      }
-      tabIndex={editing ? 0 : -1}
-      className={cn(
-        "block size-full outline-none focus-visible:ring-2 focus-visible:ring-brand-400 focus-visible:ring-inset",
-        editing && "cursor-grab touch-none active:cursor-grabbing",
-      )}
-      onPointerDown={(event) => {
-        if (!editing) return;
-        event.currentTarget.setPointerCapture(event.pointerId);
-        pointers.current.set(event.pointerId, {
-          x: event.clientX,
-          y: event.clientY,
-        });
-        pinchDistance.current = null;
-      }}
-      onPointerMove={(event) => {
-        const last = pointers.current.get(event.pointerId);
-        if (!editing || !last || !box) return;
+    <div className={styles.editor}>
+      <p id="crop-instructions" className="mb-3 text-sm text-ink-600">
+        Drag the crop frame to choose what prints. The dimmed area is trimmed away.
+      </p>
 
-        const now = { x: event.clientX, y: event.clientY };
-        pointers.current.set(event.pointerId, now);
+      <div className={styles.comparison}>
+        <figure className={styles.card}>
+          <figcaption className={styles.caption}>
+            <span>Original image</span>
+            <span className="text-xs font-normal text-ink-600">Full photo</span>
+          </figcaption>
+          <div className={styles.originalStage}>
+            <div
+              role="group"
+              aria-label="Crop frame. Use arrow keys to move it or the plus and minus keys to zoom."
+              aria-describedby="crop-instructions"
+              tabIndex={0}
+              className={styles.original}
+              style={{
+                aspectRatio: sourceRatio,
+                maxWidth: `calc(var(--stage-height) * ${sourceRatio})`,
+              }}
+              onKeyDown={handleKeys}
+              onPointerDown={(event) => {
+                if (event.button !== 0) return;
+                event.currentTarget.setPointerCapture(event.pointerId);
+                pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+              }}
+              onPointerMove={movePointer}
+              onLostPointerCapture={(event) => pointers.current.delete(event.pointerId)}
+            >
+              <Image
+                src={imageUrl}
+                width={size.width}
+                height={size.height}
+                alt=""
+                unoptimized
+                draggable={false}
+                className={styles.source}
+                style={{
+                  width: `${(size.width / original.width) * 100}%`,
+                  height: `${(size.height / original.height) * 100}%`,
+                  transform: `translate(-50%, -50%) rotate(${edit.rotation}deg)`,
+                }}
+              />
+              <div
+                aria-hidden
+                className={styles.frame}
+                style={{
+                  left: `${(crop.x / original.width) * 100}%`,
+                  top: `${(crop.y / original.height) * 100}%`,
+                  width: `${(crop.width / original.width) * 100}%`,
+                  height: `${(crop.height / original.height) * 100}%`,
+                }}
+              >
+                <PanelGuides panels={panels} />
+              </div>
+            </div>
+          </div>
+        </figure>
 
-        if (pointers.current.size >= 2) {
-          const [a, b] = [...pointers.current.values()];
-          const distance = Math.hypot(a.x - b.x, a.y - b.y);
-          const before = pinchDistance.current;
-          pinchDistance.current = distance;
+        <figure className={cn(styles.card, styles.previewCard)}>
+          <figcaption className={styles.caption}>
+            <span>After crop</span>
+            <span className="text-xs font-normal text-ink-600">{sizeLabel}</span>
+          </figcaption>
+          <div className={styles.previewStage}>
+            {photoPrint ? (
+              <PhotoPrintPaper format={photoPrint} className={styles.cropped} style={croppedStyle}>
+                {croppedArtwork}
+              </PhotoPrintPaper>
+            ) : (
+              <div className={styles.cropped} style={{ ...croppedStyle, aspectRatio: ratio }}>
+                {croppedArtwork}
+                <PanelGuides panels={panels} />
+              </div>
+            )}
+          </div>
+        </figure>
+      </div>
 
-          if (before && before > 0) {
-            const factor = distance / before;
-            setEdit((previous) =>
-              zoomed(size, previous, ratio, previous.zoom * factor),
-            );
-          }
-          return;
-        }
+      {panels > 1 ? (
+        <p className="mt-2 text-xs text-ink-600">The white lines show where the poster panels meet.</p>
+      ) : null}
 
-        const dx = now.x - last.x;
-        const dy = now.y - last.y;
-
-        setEdit((previous) => {
-          // Screen pixels → image pixels, at whatever zoom is current.
-          const perPixel = cropRect(size, previous, ratio).width / box.width;
-          return panned(size, previous, ratio, dx * perPixel, dy * perPixel);
-        });
-      }}
-      onPointerUp={release}
-      onPointerCancel={release}
-      onKeyDown={(event) => {
-        if (!editing) return;
-
-        const step = (dx: number, dy: number) => {
-          event.preventDefault();
-          setEdit((previous) => {
-            const crop = cropRect(size, previous, ratio);
-            return panned(
-              size,
-              previous,
-              ratio,
-              dx * crop.width * 0.03,
-              dy * crop.height * 0.03,
-            );
-          });
-        };
-        const zoom = (factor: number) => {
-          event.preventDefault();
-          setEdit((previous) =>
-            zoomed(size, previous, ratio, previous.zoom * factor),
-          );
-        };
-
-        if (event.key === "ArrowLeft") step(1, 0);
-        else if (event.key === "ArrowRight") step(-1, 0);
-        else if (event.key === "ArrowUp") step(0, 1);
-        else if (event.key === "ArrowDown") step(0, -1);
-        else if (event.key === "+" || event.key === "=") zoom(1.1);
-        else if (event.key === "-") zoom(1 / 1.1);
-      }}
-    />
+      <ArtworkToolbar
+        size={size}
+        edit={edit}
+        setEdit={setEdit}
+        ratio={ratio}
+        onConfirm={onConfirm}
+        confirmLabel={confirmLabel}
+      />
+    </div>
   );
 }
 
 /**
- * Zoom, rotate, reset and done — shown under the frame while editing.
+ * Crop controls shown below the artwork.
  */
-export function ArtworkToolbar({
+function ArtworkToolbar({
   size,
   edit,
   setEdit,
   ratio,
-  onDone,
+  onConfirm,
+  confirmLabel = "Confirm crop",
 }: {
   size: Size;
   edit: ArtworkEdit;
   setEdit: SetEdit;
   ratio: number;
-  onDone: () => void;
+  onConfirm: () => void;
+  confirmLabel?: string;
 }) {
   const zoomBy = (factor: number) =>
     setEdit((previous) => zoomed(size, previous, ratio, previous.zoom * factor));
 
   const stepClass =
-    "grid size-10 shrink-0 place-items-center rounded-full text-lg text-ink-700 transition-colors hover:bg-ink-100 hover:text-ink-950 disabled:pointer-events-none disabled:text-ink-300";
+    "grid size-11 shrink-0 place-items-center rounded-full text-lg text-ink-700 transition-colors hover:bg-ink-100 hover:text-ink-950 disabled:pointer-events-none disabled:text-ink-300";
 
   return (
-    <div className="rounded-card border border-ink-200 bg-white p-3">
+    <div className="mt-3 rounded-card border border-ink-200 bg-white p-3">
+      <div className="flex justify-between px-2 text-xs font-medium text-ink-700" aria-hidden>
+        <span>Zoom</span>
+        <span className="tabular-nums">{Math.round(edit.zoom * 100)}%</span>
+      </div>
       <div className="flex items-center gap-1">
         <button
           type="button"
@@ -282,11 +326,11 @@ export function ArtworkToolbar({
         </button>
       </div>
 
-      <div className="mt-2 flex items-center gap-2">
+      <div className="mt-2 flex flex-wrap items-center gap-2">
         <button
           type="button"
           onClick={() => setEdit(turned)}
-          className="inline-flex h-10 items-center gap-2 rounded-full border border-ink-200 px-4 text-sm font-medium text-ink-800 transition-colors hover:border-ink-950"
+          className="inline-flex h-11 items-center gap-2 rounded-full border border-ink-200 px-3 text-sm font-medium text-ink-800 transition-colors hover:border-ink-950"
         >
           <RotateIcon className="size-4" />
           Rotate
@@ -295,17 +339,17 @@ export function ArtworkToolbar({
           type="button"
           onClick={() => setEdit(DEFAULT_EDIT)}
           disabled={isDefaultEdit(edit)}
-          className="inline-flex h-10 items-center rounded-full px-4 text-sm font-medium text-ink-600 transition-colors hover:text-ink-950 disabled:pointer-events-none disabled:text-ink-300"
+          className="inline-flex h-11 items-center rounded-full px-3 text-sm font-medium text-ink-600 transition-colors hover:text-ink-950 disabled:pointer-events-none disabled:text-ink-300"
         >
           Reset
         </button>
         <button
           type="button"
-          onClick={onDone}
-          className="ml-auto inline-flex h-10 items-center gap-2 rounded-full bg-ink-950 px-5 text-sm font-medium text-white transition-colors hover:bg-ink-800"
+          onClick={onConfirm}
+          className="inline-flex h-11 grow items-center justify-center gap-2 rounded-full bg-ink-950 px-3 text-sm font-medium text-white transition-colors hover:bg-ink-800 min-[440px]:ml-auto min-[440px]:grow-0"
         >
           <CheckIcon className="size-4" />
-          Done
+          {confirmLabel}
         </button>
       </div>
     </div>

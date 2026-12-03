@@ -1,11 +1,20 @@
 ﻿import { HeroCarousel, type HeroSlide } from "@/components/home/hero-carousel";
 import { Container } from "@/components/ui/container";
 import { Rating } from "@/components/ui/rating";
-import { bundleFreeCount, SINGLE_BUNDLES } from "@/lib/offers";
+import {
+  bundleFreeCount,
+  FIRST_ORDER_CODE,
+  FIRST_ORDER_DISCOUNT,
+  FIRST_ORDER_MINIMUM,
+  GIFT_THRESHOLD,
+  SINGLE_BUNDLES,
+  SPLIT_BUNDLES,
+} from "@/lib/offers";
 import { ENTRY_PRICE, groupFromPrice, priceGroup } from "@/lib/pricing";
 import type { Review } from "@/lib/reviews";
 
-const starterBundle = SINGLE_BUNDLES[0];
+const [starterBundle, tenPosterBundle] = SINGLE_BUNDLES;
+const [starterSplitBundle] = SPLIT_BUNDLES;
 const splitPosterFromPrice = groupFromPrice(priceGroup("split")!);
 const customPosterFromPrice = groupFromPrice(priceGroup("poster")!);
 const photoPrintFromPrice = Math.min(
@@ -21,6 +30,10 @@ const slides: HeroSlide[] = [
     lines: ["Posters that", "make your"],
     accent: "walls talk.",
     description: `Your interests. Your aesthetic. Your kind of space. Bring it all home with 300gsm matte posters, from ₹${ENTRY_PRICE}.`,
+    additionalOffer: {
+      title: `₹${FIRST_ORDER_DISCOUNT} off your first order`,
+      detail: `Use ${FIRST_ORDER_CODE} at checkout on orders of ₹${FIRST_ORDER_MINIMUM} or more.`,
+    },
     primary: { label: "Find your posters", href: "/products" },
     secondary: { label: "Explore collections", href: "/collections" },
     image: {
@@ -42,6 +55,10 @@ const slides: HeroSlide[] = [
     lines: [`Buy ${starterBundle.pay} posters.`],
     accent: `Get ${bundleFreeCount(starterBundle)} free.`,
     description: "One for your desk. A few for your walls. Mix your favourite designs and give every corner a little personality.",
+    additionalOffer: {
+      title: `Buy ${tenPosterBundle.pay}, get ${bundleFreeCount(tenPosterBundle)} free`,
+      detail: `Add ${tenPosterBundle.total} eligible single posters.`,
+    },
     primary: { label: "Build your poster wall", href: "/products" },
     image: {
       src: "/brand/hero-bundle-studio.webp",
@@ -56,15 +73,15 @@ const slides: HeroSlide[] = [
     posterWall: [
       {
         src: "/brand/hero-products/haas-f1-team-01-f1-posters.webp",
-        alt: "Haas F1 Team #01 — Cars and F1 poster",
+        alt: "Haas F1 Team #01, Cars and F1 poster",
         crop: { left: 305, top: 98, width: 416, height: 587, imageWidth: 1000, imageHeight: 1043 },
       },
-      { src: "/brand/hero-products/starry-night-cat-01-anime-posters.webp", alt: "Starry Night Cat #01 — Anime poster" },
+      { src: "/brand/hero-products/starry-night-cat-01-anime-posters.webp", alt: "Starry Night Cat #01, Anime poster" },
       { src: "/brand/hero-products/spider-man-14-marvel-posters.webp", alt: "Spider Man #14 poster" },
       { src: "/brand/hero-products/batman-05-dc-posters.webp", alt: "Batman #05 poster" },
-      { src: "/brand/hero-products/travis-scott-03-music-posters-2.webp", alt: "Travis Scott #03 — Music poster" },
-      { src: "/brand/hero-products/the-truman-show-01-movies-posters.webp", alt: "The Truman Show #01 — Movies poster" },
-      { src: "/brand/hero-products/ford-v-ferrari-01-movies-posters.webp", alt: "Ford v Ferrari #01 — Cars and Movies poster" },
+      { src: "/brand/hero-products/travis-scott-03-music-posters-2.webp", alt: "Travis Scott #03, Music poster" },
+      { src: "/brand/hero-products/the-truman-show-01-movies-posters.webp", alt: "The Truman Show #01, Movies poster" },
+      { src: "/brand/hero-products/ford-v-ferrari-01-movies-posters.webp", alt: "Ford v Ferrari #01, Cars and Movies poster" },
     ],
     note: `Add ${starterBundle.total} eligible single posters to your cart. Your bundle savings apply automatically.`,
   },
@@ -75,6 +92,10 @@ const slides: HeroSlide[] = [
     lines: ["Small prints."],
     accent: "Big memories.",
     description: "Your favourite moments, made to hold. Turn your camera roll into retro prints for your room and mini pocket prints to take everywhere.",
+    additionalOffer: {
+      title: `5 free photo prints on ₹${GIFT_THRESHOLD}+ orders`,
+      detail: "Choose retro or mini pocket prints and add your photos in your cart. Works with bundle offers.",
+    },
     primary: { label: "Shop retro prints", href: "/custom/retro-prints" },
     secondary: { label: "Mini pocket prints", href: "/custom/mini-pocket-prints-pack-of-5" },
     showSecondaryOnMobile: true,
@@ -101,6 +122,10 @@ const slides: HeroSlide[] = [
     lines: ["One design."],
     accent: "Three panels.",
     description: "A wider view of what you love. One artwork across three matte panels, made for the wall that needs a little more.",
+    additionalOffer: {
+      title: `Buy ${starterSplitBundle.pay} split set, get ${bundleFreeCount(starterSplitBundle)} free`,
+      detail: `Add ${starterSplitBundle.total} eligible sets. Savings apply automatically.`,
+    },
     primary: { label: "Shop split posters", href: "/#split-posters" },
     secondary: { label: "Print your own split", href: "/custom/custom-split-poster" },
     image: {

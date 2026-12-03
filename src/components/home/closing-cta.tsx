@@ -3,7 +3,7 @@ import { CollectionArtwork } from "@/components/collection-artwork";
 import { ButtonLink } from "@/components/ui/button";
 import { Container } from "@/components/ui/container";
 import { COLLECTION_COVERS, type CollectionCover } from "@/lib/collection-covers";
-import { DISPATCH_HOURS } from "@/lib/company";
+import { DISPATCH_DAYS } from "@/lib/company";
 import { formatMoney } from "@/lib/money";
 import { FREE_SHIPPING_THRESHOLD } from "@/lib/offers";
 import { ENTRY_PRICE } from "@/lib/pricing";
@@ -27,7 +27,7 @@ export function ClosingCta() {
   const threshold = formatMoney({ amount: String(FREE_SHIPPING_THRESHOLD), currencyCode: "INR" });
   const assurances = [
     `Free delivery over ${threshold}`,
-    `Dispatched within ${DISPATCH_HOURS} hours`,
+    `Dispatched within ${DISPATCH_DAYS} days`,
     "Free replacement on damage",
   ];
 

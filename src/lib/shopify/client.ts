@@ -28,6 +28,20 @@ type RequestOptions = {
   tags?: string[];
 };
 
+/** Catalogue prose written in Shopify, as opposed to ids, titles or user input. */
+const PROSE_KEYS = new Set(["altText", "description", "descriptionHtml"]);
+
+/**
+ * Swaps long dashes in catalogue prose for commas as it is read. The store's
+ * copy style has none, and fixing it here covers hundreds of product entries
+ * without rewriting them in Shopify.
+ */
+function withoutLongDashes(key: string, value: unknown) {
+  return PROSE_KEYS.has(key) && typeof value === "string"
+    ? value.replace(/\s*(?:—|&mdash;)\s*/g, ", ")
+    : value;
+}
+
 export async function storefront<T>(
   query: string,
   { variables, revalidate, tags }: RequestOptions = {},
@@ -54,7 +68,10 @@ export async function storefront<T>(
 
   // A GraphQL error still comes back as HTTP 200, so the body is the source
   // of truth for whether the request actually succeeded.
-  const body = (await response.json()) as GraphQLResponse<T>;
+  const body = JSON.parse(
+    await response.text(),
+    withoutLongDashes,
+  ) as GraphQLResponse<T>;
 
   if (body.errors?.length) {
     throw new ShopifyError(

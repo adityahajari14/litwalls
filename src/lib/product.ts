@@ -3,36 +3,25 @@
  * shape (those live in `shopify/types.ts`). Plain functions, safe on the client.
  */
 
+import {
+  CUSTOM_TAG,
+  SPLIT_POSTER_TAG,
+  SPLIT_TAG,
+} from "@/lib/bundle-ladder.mjs";
 import type { Product } from "@/lib/shopify/types";
 
 /**
- * The tag that marks a product as customer-uploaded artwork in Shopify.
+ * The marker tags, kept with the bundle rule that reads them:
  *
- * Custom products are ordinary Shopify products — real mockups, real variants,
- * real prices — that happen to be printed from a file the customer supplies.
- * The tag is the only thing separating them from the rest of the catalogue, so
- * it has to match exactly what is set in Shopify admin.
+ *   - CUSTOM_TAG marks customer-uploaded artwork. Custom products are ordinary
+ *     Shopify products, and the tag is the only thing separating them from the
+ *     rest of the catalogue, so it has to match Shopify admin exactly.
+ *   - SPLIT_TAG and SPLIT_POSTER_TAG mark split-in-3 posters, which have their
+ *     own bundle ladder counted in sets. SPLIT_POSTER_TAG is what the
+ *     catalogue's ready-made sets carry, alongside a descriptive "Split". A
+ *     plain "Split" tag on its own is NOT a marker.
  */
-export const CUSTOM_TAG = "custom";
-
-/**
- * The tag marking a split-in-3 poster. These have their own bundle ladder,
- * counted in sets rather than panels, so both the cart and the product page
- * have to be able to tell them apart from ordinary posters.
- *
- * Lives here rather than in `shopify/products.ts` because that module is
- * `server-only` and the cart drawer — a client component — needs this to nudge
- * toward the right ladder.
- */
-export const SPLIT_TAG = "split";
-
-/**
- * The tag the catalogue's ready-made split-in-3 posters carry (₹349 / ₹399 /
- * ₹449 — the split price list), alongside a descriptive "Split". A plain
- * "Split" tag on its own is NOT a marker: ordinary ₹79 posters carry it for a
- * split composition and are sold as single posters.
- */
-export const SPLIT_POSTER_TAG = "Split Poster";
+export { CUSTOM_TAG, SPLIT_POSTER_TAG, SPLIT_TAG };
 
 /**
  * Whether a product carries one of the marker tags above — compared exactly,

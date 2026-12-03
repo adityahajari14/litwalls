@@ -25,7 +25,7 @@ export type ArtworkEdit = {
 
 export const DEFAULT_EDIT: ArtworkEdit = { rotation: 0, zoom: 1, x: 0.5, y: 0.5 };
 
-/** Past 4× almost any upload is too few pixels to print at any size offered. */
+/** Maximum crop magnification. */
 export const MAX_ZOOM = 4;
 
 export function isDefaultEdit(edit: ArtworkEdit): boolean {
@@ -35,6 +35,14 @@ export function isDefaultEdit(edit: ArtworkEdit): boolean {
 }
 
 export type Size = { width: number; height: number };
+
+/** Both on-screen previews use the same pixel dimensions for a given crop. */
+export function printPreviewSize(ratio: number): Size {
+  return {
+    width: Math.round(1000 * Math.min(1, ratio)),
+    height: Math.round(1000 * Math.min(1, 1 / ratio)),
+  };
+}
 
 /** The image's dimensions once the rotation is applied. */
 export function rotatedSize(image: Size, rotation: ArtworkEdit["rotation"]): Size {
@@ -71,12 +79,9 @@ function clamp01(value: number): number {
 }
 
 /**
- * The edit after dragging the image by (dx, dy), given in crop-rect pixels.
- *
- * Dragging right moves the image right, which moves the crop window left —
- * hence the subtraction.
+ * The edit after moving the crop frame by (dx, dy) in image pixels.
  */
-export function panned(
+export function moveCrop(
   image: Size,
   edit: ArtworkEdit,
   ratio: number,
@@ -93,8 +98,8 @@ export function panned(
     ...edit,
     // No slack means nothing to slide along that axis; the fraction is left
     // alone so it is still meaningful if a later zoom creates some.
-    x: slackX > 0.5 ? clamp01((crop.x - dx) / slackX) : edit.x,
-    y: slackY > 0.5 ? clamp01((crop.y - dy) / slackY) : edit.y,
+    x: slackX > 0.5 ? clamp01((crop.x + dx) / slackX) : edit.x,
+    y: slackY > 0.5 ? clamp01((crop.y + dy) / slackY) : edit.y,
   };
 }
 
@@ -115,7 +120,6 @@ export function drawEdit(
 ): void {
   const rotated = rotatedSize(image, edit.rotation);
   const crop = cropRect(image, edit, ratio);
-  const scale = out.width / crop.width;
 
   context.save();
   context.setTransform(1, 0, 0, 1, 0, 0);
@@ -128,7 +132,7 @@ export function drawEdit(
   context.imageSmoothingEnabled = true;
   context.imageSmoothingQuality = "high";
 
-  context.scale(scale, scale);
+  context.scale(out.width / crop.width, out.height / crop.height);
   context.translate(-crop.x, -crop.y);
   // Turned about the centre of the rotated frame, so the image lands exactly
   // on it whichever way round it is.
@@ -237,7 +241,7 @@ async function renderEdit(
 export function describeEdit(image: Size, edit: ArtworkEdit, ratio: number): string {
   const rotated = rotatedSize(image, edit.rotation);
   const crop = cropRect(image, edit, ratio);
-  const percent = (value: number, of: number) => `${Math.round((value / of) * 100)}%`;
+  const percent = (value: number, of: number) => `${Number(((value / of) * 100).toFixed(3))}%`;
 
   return [
     edit.rotation ? `rotate ${edit.rotation}° clockwise, then` : null,

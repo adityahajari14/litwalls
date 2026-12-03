@@ -6,7 +6,7 @@ import { useCallback, useState } from "react";
 import { ArrowRightIcon, CloseIcon } from "@/components/icons";
 import { ButtonLink } from "@/components/ui/button";
 import { Overlay } from "@/components/ui/overlay";
-import { bundleFreeCount, SINGLE_BUNDLES, SPLIT_BUNDLES, type Bundle } from "@/lib/offers";
+import { bundleFreeCount, GIFT_THRESHOLD, SINGLE_BUNDLES, SPLIT_BUNDLES, type Bundle } from "@/lib/offers";
 import styles from "./bundle-offers-modal.module.css";
 
 function BundleList({ bundles, unit }: { bundles: Bundle[]; unit: "posters" | "sets" }) {
@@ -79,7 +79,7 @@ export function BundleOffersModal({ triggerClassName }: { triggerClassName?: str
           </div>
 
           <div className={styles.terms}>
-            <p>One bundle discount per order. Free photo-print gifts apply to orders without a bundle discount.</p>
+            <p>One bundle discount per order. The free photo prints come on top of it, on orders of ₹{GIFT_THRESHOLD} or more after discounts.</p>
             <Link href="/#faq" onClick={close}>More offer details &amp; FAQs <ArrowRightIcon className="size-3.5" aria-hidden="true" /></Link>
           </div>
         </div>

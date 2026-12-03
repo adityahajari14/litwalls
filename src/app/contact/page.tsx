@@ -1,14 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { InstagramIcon, MailIcon } from "@/components/icons";
+import { ChatIcon, InstagramIcon, MailIcon } from "@/components/icons";
 import { Container } from "@/components/ui/container";
 import {
+  BULK_MIN_QUANTITY,
   DAMAGE_PROOF,
   INSTAGRAM_HANDLE,
   INSTAGRAM_URL,
   SUPPORT_EMAIL,
   SUPPORT_HOURS,
+  SUPPORT_PHONE,
+  SUPPORT_PHONE_DISPLAY,
   SUPPORT_RESPONSE,
 } from "@/lib/company";
 
@@ -32,6 +35,13 @@ const CHANNELS = [
     detail: SUPPORT_EMAIL,
     href: `mailto:${SUPPORT_EMAIL}`,
     note: `A human replies ${SUPPORT_RESPONSE}.`,
+  },
+  {
+    icon: ChatIcon,
+    title: "Phone",
+    detail: SUPPORT_PHONE_DISPLAY,
+    href: `tel:${SUPPORT_PHONE}`,
+    note: `Customer care, ${SUPPORT_HOURS}.`,
   },
   {
     icon: InstagramIcon,
@@ -58,8 +68,8 @@ const SHORTCUTS = [
     cta: "Read the policy",
   },
   {
-    question: "I need 25+ posters.",
-    answer: "Tiered pricing for cafés, offices, gyms and college fests.",
+    question: `I need ${BULK_MIN_QUANTITY} or more posters.`,
+    answer: "Request a bulk quote on WhatsApp or by email.",
     href: "/bulk",
     cta: "Bulk orders",
   },
@@ -78,7 +88,7 @@ export default function ContactPage() {
         </p>
       </header>
 
-      <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:max-w-3xl">
+      <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {CHANNELS.map((channel) => (
           <a
             key={channel.title}

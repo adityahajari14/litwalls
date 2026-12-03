@@ -75,8 +75,8 @@ export const PRICE_GROUPS: PriceGroup[] = [
     tiers: [
       { label: "Pack of 5", dimensions: "3.5″ × 4.2″", price: 99 },
       { label: "Pack of 10", dimensions: "3.5″ × 4.2″", price: 149 },
-      { label: "Pack of 5 — A6", dimensions: "105 × 148 mm", price: 129 },
-      { label: "Pack of 10 — A6", dimensions: "105 × 148 mm", price: 179 },
+      { label: "Pack of 5, A6", dimensions: "105 × 148 mm", price: 129 },
+      { label: "Pack of 10, A6", dimensions: "105 × 148 mm", price: 179 },
     ],
   },
 ];

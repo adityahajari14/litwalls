@@ -47,8 +47,7 @@ export function CustomPrints({ products }: { products: Product[] }) {
 
         <p className="mx-auto mt-6 flex max-w-xl items-start justify-center gap-2 text-center text-xs leading-relaxed text-ink-600 sm:mt-8 sm:items-center sm:text-sm">
           <UploadIcon className="size-4 shrink-0 text-ink-400" />
-          We check your file&apos;s resolution before checkout, so nothing
-          prints blurry.
+          Crop and preview your artwork before you order.
         </p>
       </Container>
     </section>

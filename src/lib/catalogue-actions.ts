@@ -1,16 +1,8 @@
 "use server";
 
-import {
-  buildProductQuery,
-  priceBandsFor,
-  sortOption,
-} from "@/lib/catalogue";
-import {
-  getCatalogueFacets,
-  getCataloguePage,
-  type ProductPage,
-} from "@/lib/shopify/products";
 import { getCollectionListing } from "@/lib/collection-catalogue";
+import { getProductListing } from "@/lib/product-listing";
+import type { ProductPage } from "@/lib/shopify/products";
 
 /**
  * Fetches the next page of a catalogue grid for the "Load more" button.
@@ -22,29 +14,25 @@ import { getCollectionListing } from "@/lib/collection-catalogue";
 export async function loadMoreProducts({
   after,
   sort,
-  size,
-  price,
+  format,
+  collection,
   pageSize,
 }: {
   after: string;
   sort?: string;
-  size?: string;
-  price?: string;
+  format?: string;
+  collection?: string;
   pageSize: number;
 }): Promise<ProductPage> {
-  const option = sortOption(sort);
-
-  // Rebuilt from live facets rather than trusted from the client, so the
-  // second page is filtered exactly as the first was.
-  const facets = await getCatalogueFacets();
-  const bands = priceBandsFor(facets.priceMin, facets.priceMax);
-
-  return getCataloguePage({
-    first: pageSize,
+  const { products, hasNextPage, endCursor } = await getProductListing({
     after,
-    query: buildProductQuery({ size, price, sizes: facets.sizes, bands }),
-    ...option.product,
+    sort,
+    format,
+    collection,
+    pageSize,
   });
+
+  return { products, hasNextPage, endCursor };
 }
 
 /** The same, for a collection's grid. */

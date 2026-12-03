@@ -9,10 +9,9 @@ import { DeliveryEstimate } from "@/components/product/delivery-estimate";
 import { PincodeCheck } from "@/components/product/pincode-check";
 import { CustomCtaCard } from "@/components/product/custom-cta-card";
 import { Gallery } from "@/components/product/gallery";
-import { GiftProgress } from "@/components/product/gift-progress";
-import { OffersBlock } from "@/components/product/offers-block";
 import { PaymentMarks } from "@/components/product/payment-marks";
 import { SizeGuide } from "@/components/product/size-guide";
+import { SizeGuideButton } from "@/components/product/size-guide-button";
 import { CustomPrints } from "@/components/home/custom-prints";
 import { ProductReviews } from "@/components/product/product-reviews";
 import { ProductGridSection } from "@/components/home/product-grid-section";
@@ -27,12 +26,18 @@ import {
   ReturnIcon,
   TruckIcon,
 } from "@/components/icons";
-import { DAMAGE_PROOF, REPLACEMENT_WINDOW_DAYS } from "@/lib/company";
+import { DAMAGE_PROOF, DISPATCH_DAYS, REPLACEMENT_WINDOW_DAYS } from "@/lib/company";
+import { PRINT_SIZES, printSizeForOption } from "@/lib/custom-poster";
+import { customProductConfig } from "@/lib/custom-products";
 import { getProductReviews } from "@/lib/reviews";
 import { absoluteUrl } from "@/lib/site";
 import { discountPercent, formatMoney } from "@/lib/money";
-import { FLAT_SHIPPING_FEE, FREE_SHIPPING_THRESHOLD } from "@/lib/offers";
-import { displayTitle, productCategory } from "@/lib/product";
+import { COD_FEE, PREPAID_DISCOUNT_PERCENT, FLAT_SHIPPING_FEE, FREE_SHIPPING_THRESHOLD } from "@/lib/offers";
+import {
+  displayTitle,
+  isSplitProduct,
+  productCategory,
+} from "@/lib/product";
 import {
   CUSTOM_TAG,
   getCustomProducts,
@@ -41,7 +46,7 @@ import {
   getStandardProducts,
   getVariantQuantities,
 } from "@/lib/shopify/products";
-import { defaultVariant, hasSizeChoice, type Product } from "@/lib/shopify/types";
+import { defaultVariant, hasSizeChoice, sizeOptions, type Product } from "@/lib/shopify/types";
 
 function Breadcrumb({
   category,
@@ -100,7 +105,7 @@ function Breadcrumb({
 
 const TRUST = [
   { icon: LeafIcon, text: "300gsm matte paper" },
-  { icon: TruckIcon, text: "Dispatched within 24 hours" },
+  { icon: TruckIcon, text: `Dispatched within ${DISPATCH_DAYS} days` },
   { icon: ReturnIcon, text: `${REPLACEMENT_WINDOW_DAYS}-day replacement if damaged` },
 ];
 
@@ -219,6 +224,14 @@ export default async function ProductPage({
   const percent = discountPercent(price, compareAt);
   const available = product.availableForSale && (variant?.availableForSale ?? false);
   const isCustom = product.tags.includes(CUSTOM_TAG);
+  const fixedPrint = isCustom ? customProductConfig(product.handle)?.fixedPhotoPrint : undefined;
+  const sizeIds = new Set(sizeOptions(product).map((size) => printSizeForOption(size)?.id));
+  const guideSizes = PRINT_SIZES.filter((size) => sizeIds.has(size.id));
+  const sizeGuide = guideSizes.length ? (
+    <SizeGuideButton>
+      <SizeGuide sizes={guideSizes} panels={isSplitProduct(product) ? 3 : 1} />
+    </SizeGuideButton>
+  ) : null;
 
   const category = productCategory(product);
   const heading = displayTitle(product);
@@ -246,12 +259,8 @@ export default async function ProductPage({
 
   const details: AccordionItem[] = [
     {
-      question: "Size guide",
-      content: <SizeGuide />,
-    },
-    {
       question: "Shipping",
-      answer: `Dispatched within 24 hours of your order. Metro cities receive it in about 3–4 working days, the rest of India in 4–7. Free over ₹${FREE_SHIPPING_THRESHOLD}, otherwise a flat ₹${FLAT_SHIPPING_FEE} anywhere in India.`,
+      answer: `Printing and dispatch take up to ${DISPATCH_DAYS} days. After that, metro cities receive it in about 3–4 working days, the rest of India in 4–7. Free over ₹${FREE_SHIPPING_THRESHOLD}, otherwise a flat ₹${FLAT_SHIPPING_FEE} anywhere in India. Cash on delivery adds ₹${COD_FEE}; paying online gets ${PREPAID_DISCOUNT_PERCENT}% off.`,
     },
     {
       question: "Returns",
@@ -353,6 +362,35 @@ export default async function ProductPage({
     ],
   };
 
+  const purchasePanel = "min-w-0 self-start space-y-4 rounded-card border border-ink-200 bg-white p-3.5 sm:p-5 md:p-4 lg:p-5 xl:p-6";
+  const productIntro = (
+    <header>
+      {category ? (
+        <p className="text-xs font-semibold tracking-[0.18em] text-brand-600 uppercase">
+          {category}
+        </p>
+      ) : null}
+
+      <h1 className="mt-2 font-display text-[clamp(1.875rem,3.4vw,2.75rem)] leading-none text-balance text-ink-950">
+        {heading}
+      </h1>
+
+      {/* Real reviews only. With none, nothing renders here at all —
+          a "0 reviews" line advertises the absence. */}
+      {reviews.count > 0 ? (
+        <a
+          href="#reviews"
+          className="mt-3 inline-flex items-center gap-2 transition-opacity hover:opacity-80"
+        >
+          <Rating rating={reviews.average} reviewCount={reviews.count} />
+          <span className="text-sm text-ink-500 underline decoration-ink-300 underline-offset-4">
+            Read reviews
+          </span>
+        </a>
+      ) : null}
+    </header>
+  );
+
   return (
     <>
       <ProductViewTracker product={product} variant={variant} />
@@ -368,7 +406,7 @@ export default async function ProductPage({
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbSchema) }}
       />
 
-      <Container className="py-8 lg:py-12">
+      <Container className="max-w-2xl pt-6 pb-10 md:max-w-[82.5rem] lg:pt-8 lg:pb-12 2xl:px-8 3xl:max-w-[82.5rem] 3xl:px-8">
         <Breadcrumb category={category} title={heading} />
 
         {/* `grid-cols-1` is not redundant. Without it the single mobile
@@ -376,131 +414,92 @@ export default async function ProductPage({
             gallery's thumbnail strip at full width — so the whole page was
             ~80px wider than a phone screen and scrolled sideways. An explicit
             column is `minmax(0, 1fr)` and lets the strip scroll instead. */}
-        <div className="grid grid-cols-1 gap-8 lg:grid-cols-2 lg:gap-12 xl:gap-20">
-          <Gallery
-            images={product.images.nodes}
-            title={product.title}
-            badge={
-              !available ? (
-                <Badge tone="neutral">Sold out</Badge>
-              ) : percent > 0 ? (
-                <Badge tone="sale">{percent}% off</Badge>
-              ) : undefined
-            }
-          />
+        <div className="grid grid-cols-1 gap-5 sm:gap-6 md:grid-cols-2 lg:grid-cols-[minmax(0,11fr)_minmax(0,10fr)] lg:gap-8 xl:grid-cols-[minmax(0,11fr)_minmax(0,9fr)] xl:gap-12">
+          <div className="-mx-2 min-w-0 sm:mx-0">
+            <Gallery
+              images={product.images.nodes}
+              title={product.title}
+              compactThumbnails={isCustom}
+              imageSizes="(min-width: 1320px) 665px, (min-width: 768px) 51vw, (min-width: 672px) 624px, (min-width: 640px) calc(100vw - 48px), calc(100vw - 16px)"
+              squareFrame
+              badge={
+                !available ? (
+                  <Badge tone="neutral">Sold out</Badge>
+                ) : percent > 0 ? (
+                  <Badge tone="sale">{percent}% off</Badge>
+                ) : undefined
+              }
+            />
+          </div>
 
-          <div className="lg:py-2">
-            {category ? (
-              <p className="text-xs font-semibold tracking-[0.18em] text-brand-600 uppercase">
-                {category}
-              </p>
-            ) : null}
-
-            <h1 className="mt-2 font-display text-4xl text-ink-950 sm:text-5xl">
-              {heading}
-            </h1>
-
-            {/* Real reviews only. With none, nothing renders here at all —
-                a "0 reviews" line advertises the absence. */}
-            {reviews.count > 0 ? (
-              <a
-                href="#reviews"
-                className="mt-3 inline-flex items-center gap-2 transition-opacity hover:opacity-80"
-              >
-                <Rating rating={reviews.average} reviewCount={reviews.count} />
-                <span className="text-sm text-ink-500 underline decoration-ink-300 underline-offset-4">
-                  Read reviews
-                </span>
-              </a>
-            ) : null}
-
-            {/* Price lives inside AddToCart because it must track the selected
-                size. Rendering it here as a server value would leave it
-                showing the cheapest variant's price after the customer picks
-                a bigger one — the exact mismatch that erodes trust at the
-                moment of purchase. */}
-            {/* A custom product cannot be added to the cart from here: there
-                is no artwork on the order yet. Everything else about the page
-                — gallery, price, specs, shipping — is identical to any other
-                product, because the product is identical. Only the step that
-                collects the file differs. */}
-            <div className="mt-6">
-              {isCustom ? (
-                <>
+          <div className="min-w-0 md:max-xl:contents">
+            {isCustom ? (
+              <section className={purchasePanel}>
+                {productIntro}
+                <div>
                   <p className="text-3xl font-semibold text-ink-950">
                     From {formatMoney(product.priceRange.minVariantPrice)}
                   </p>
-                  <ButtonLink
-                    href={`/custom/${product.handle}`}
-                    size="lg"
-                    className="mt-5 w-full"
-                  >
-                    Upload your image
-                  </ButtonLink>
-                  <p className="mt-3 text-sm text-ink-500">
-                    Pick your size on the next step. We check the file&apos;s
-                    resolution before you pay.
-                  </p>
-                </>
-              ) : (
-                <AddToCart
-                  product={product}
-                  variant={variant}
-                  available={available}
-                  maxQuantity={maxQuantity}
-                  quantityBySize={quantityBySize}
-                />
-              )}
+                  {sizeGuide}
+                  {fixedPrint ? (
+                    <p className="mt-2 text-sm text-ink-700">
+                      <span className="font-semibold text-ink-950">Print size</span>{" "}
+                      {fixedPrint.label} ({fixedPrint.widthMm} × {fixedPrint.heightMm} mm)
+                    </p>
+                  ) : null}
+                </div>
+                <ButtonLink href={`/custom/${product.handle}`} size="md" className="w-full sm:h-12">
+                  Upload your image
+                </ButtonLink>
+                <p className="text-sm text-ink-500">
+                  {fixedPrint
+                    ? "Crop and preview your artwork before you order."
+                    : "Pick your size, then crop and preview your artwork before you order."}
+                </p>
+              </section>
+            ) : (
+              <AddToCart
+                product={product}
+                variant={variant}
+                available={available}
+                maxQuantity={maxQuantity}
+                quantityBySize={quantityBySize}
+                sizeGuide={sizeGuide}
+                className={purchasePanel}
+              >
+                {productIntro}
+              </AddToCart>
+            )}
+          </div>
+        </div>
+
+        <div className="mt-8 grid grid-cols-1 gap-8 border-t border-ink-200 pt-6 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:gap-6 lg:mt-10 lg:gap-10 lg:pt-8 xl:gap-12">
+          <section aria-labelledby="product-delivery-title" className="min-w-0 space-y-3">
+            <h2 id="product-delivery-title" className="font-display text-2xl text-ink-950">
+              Delivery &amp; payment
+            </h2>
+            <div className="overflow-hidden rounded-card border border-ink-200 bg-white">
+              <DeliveryEstimate className="rounded-none px-3 py-3 sm:px-4" />
+              <PincodeCheck className="rounded-none border-x-0 border-t border-b-0 border-ink-100 px-3 py-3 sm:px-4" />
             </div>
+            <PaymentMarks />
+            {!isCustom ? <CustomCtaCard /> : null}
+          </section>
 
-            {!isCustom ? (
-              <div className="mt-6 space-y-3">
-                <OffersBlock product={product} />
-                {/* Renders only once there is something in the cart, so it
-                    reports real progress rather than restating the offer the
-                    block above already made. */}
-                <GiftProgress />
-                <CustomCtaCard />
-              </div>
-            ) : null}
-
-            {/* A slim row of checkable facts, directly under the button where
-                the hesitation happens — concrete specs, not adjectives. */}
-            <ul className="mt-6 flex flex-wrap gap-x-5 gap-y-2 border-t border-ink-100 pt-6">
+          <section aria-labelledby="product-details-title" className="min-w-0 space-y-3">
+            <h2 id="product-details-title" className="font-display text-2xl text-ink-950">
+              Product details
+            </h2>
+            <ul className="flex flex-wrap gap-x-4 gap-y-2 pb-1">
               {TRUST.map((item) => (
-                <li
-                  key={item.text}
-                  className="flex items-center gap-2 text-xs font-medium text-ink-700"
-                >
-                  <item.icon className="size-4 shrink-0 text-brand-500" />
+                <li key={item.text} className="flex items-center gap-2 text-xs font-medium text-ink-700">
+                  <item.icon aria-hidden="true" className="size-4 shrink-0 text-brand-500" />
                   {item.text}
                 </li>
               ))}
             </ul>
-
-            <div className="mt-6 space-y-3">
-              <DeliveryEstimate />
-              <PincodeCheck />
-            </div>
-
-            <div className="mt-6">
-              <PaymentMarks />
-            </div>
-
-            {/* Lives in the buy column, not spanning the full page width below
-                it: a full-bleed block here left a lone paragraph pinned to the
-                left edge with a metre of dead space beside it on anything
-                wider than a laptop. Matching the column keeps it under the
-                sticky gallery, which stays in view while it's read. */}
-            <div className="mt-10 border-t border-ink-100 pt-8">
-              <h2 className="font-display text-2xl text-ink-950">
-                Product details
-              </h2>
-              <div className="mt-4">
-                <Accordion items={details} />
-              </div>
-            </div>
-          </div>
+            <Accordion items={details} />
+          </section>
         </div>
       </Container>
 

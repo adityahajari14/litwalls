@@ -1,7 +1,10 @@
 import type { MetadataRoute } from "next";
 
 import { absoluteUrl } from "@/lib/site";
-import { getCollections, getProductHandles } from "@/lib/shopify/products";
+import {
+  getAllCollections,
+  getAllProductHandles,
+} from "@/lib/shopify/products";
 
 /**
  * Every URL worth crawling, built from Shopify rather than maintained by hand.
@@ -16,13 +19,10 @@ import { getCollections, getProductHandles } from "@/lib/shopify/products";
  * dilute the crawl budget across pages with no unique content of their own.
  */
 
-/** Matches the ceiling the collection pages themselves prerender. */
-const COLLECTION_COUNT = 50;
-
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const [handles, collections] = await Promise.all([
-    getProductHandles(),
-    getCollections(COLLECTION_COUNT),
+    getAllProductHandles(),
+    getAllCollections(),
   ]);
 
   const now = new Date();

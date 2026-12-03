@@ -34,7 +34,7 @@ export default function Error({
         Something tore on the way here
       </h1>
       <p className="mt-3 max-w-md text-ink-600 text-pretty">
-        That&apos;s on us, not your connection. Your cart is safe — try again,
+        That&apos;s on us, not your connection. Your cart is safe. Try again,
         or head back to the posters.
       </p>
 

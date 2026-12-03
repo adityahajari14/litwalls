@@ -5,103 +5,107 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useTransition } from "react";
 
 import { CloseIcon } from "@/components/icons";
-import { SORT_OPTIONS, DEFAULT_SORT, type PriceBand } from "@/lib/catalogue";
+import { DEFAULT_SORT, SORT_OPTIONS, sortOption } from "@/lib/catalogue";
+import type { CollectionFacet } from "@/lib/collection-filters";
 import { cn } from "@/lib/cn";
+import styles from "./collection-toolbar.module.css";
 
 /**
- * Sort and filter for the catalogue grids.
+ * Sort and filter for /products: print type (single or split) and collection.
  *
- * State lives entirely in the URL rather than in component state, which is
- * what makes a filtered grid shareable, linkable from an ad, survivable across
- * a refresh, and reachable by the back button. Every control is a real
- * navigation; the server does the filtering, so the result is still one
- * cacheable server render rather than a client-side re-query.
- *
- * `after` is dropped on every change: a cursor from the unfiltered list means
- * nothing once the filter changes, and carrying it over would silently return
- * the wrong page.
+ * State lives entirely in the URL, so a filtered grid is shareable, survives a
+ * refresh and is reachable by the back button. The server does the filtering.
  */
 export function CatalogueToolbar({
   total,
   showing,
-  sizes = [],
-  bands = [],
+  formats,
+  formatTotal,
+  collections,
+  activeFormat,
+  activeCollection,
 }: {
-  total?: { count: number; atLeast: boolean };
+  total: number;
   showing: number;
-  /**
-   * Sizes and price bands the catalogue can actually be narrowed by — both
-   * derived from live Shopify data, so a control only appears when tapping it
-   * can change the result.
-   *
-   * On the store as it stands every standard poster is a single variant at a
-   * flat ₹149, so both arrive empty and this renders sort alone. Publishing
-   * sizes or a price spread in Shopify makes the filters appear on their own,
-   * with no change here.
-   */
-  sizes?: string[];
-  bands?: PriceBand[];
+  formats: CollectionFacet[];
+  formatTotal: number;
+  collections: { handle: string; title: string }[];
+  activeFormat?: string;
+  activeCollection?: string;
 }) {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
   const [pending, startTransition] = useTransition();
+  const activeSort = sortOption(params.get("sort") ?? undefined).value;
+  const clearHref =
+    activeSort === DEFAULT_SORT.value
+      ? pathname
+      : `${pathname}?sort=${encodeURIComponent(activeSort)}`;
 
-  const activeSort = params.get("sort") ?? DEFAULT_SORT.value;
-  const activeSize = params.get("size");
-  const activePrice = params.get("price");
-
-  function apply(key: string, value: string | null) {
+  function apply(key: "format" | "collection" | "sort", value: string | null) {
     const next = new URLSearchParams(params.toString());
-    if (value === null || value === next.get(key)) next.delete(key);
-    else next.set(key, value);
-    next.delete("after");
-
+    // Old size and price bookmarks no longer filter anything.
+    for (const retired of ["price", "size", "after"]) next.delete(retired);
+    if (!value || (key === "sort" && value === DEFAULT_SORT.value)) {
+      next.delete(key);
+    } else {
+      next.set(key, value);
+    }
     const query = next.toString();
-    startTransition(() => {
-      router.replace(query ? `${pathname}?${query}` : pathname, {
-        scroll: false,
-      });
-    });
+    startTransition(() =>
+      router.push(query ? `${pathname}?${query}` : pathname, { scroll: false }),
+    );
   }
 
-  const filtersActive = Boolean(activeSize || activePrice);
-
-  const chip =
-    "inline-flex min-h-9 items-center rounded-full border px-3.5 text-[13px] font-medium transition-colors";
+  function chip(
+    key: "format" | "collection",
+    value: string | null,
+    label: string,
+    active: boolean,
+    count?: number,
+  ) {
+    return (
+      <button
+        key={value ?? "all"}
+        type="button"
+        aria-pressed={active}
+        disabled={pending || (count === 0 && !active)}
+        onClick={() => apply(key, value)}
+        className={styles.chip}
+      >
+        {label}
+        {count === undefined ? null : <span>{count}</span>}
+      </button>
+    );
+  }
 
   return (
-    <div
-      className={cn(
-        "border-y border-ink-100 py-4 transition-opacity",
-        pending && "opacity-60",
-      )}
+    <section
+      className={cn(styles.toolbar, pending && styles.pending)}
+      aria-label="Filter posters"
+      aria-busy={pending}
     >
-      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-        <p className="text-sm text-ink-600" aria-live="polite">
-          {total ? (
-            <>
-              Showing{" "}
-              <span className="font-medium text-ink-900">{showing}</span> of{" "}
-              <span className="font-medium text-ink-900">
-                {total.atLeast ? `${total.count}+` : total.count}
-              </span>{" "}
-              print{total.count === 1 ? "" : "s"}
-            </>
-          ) : (
-            <>
-              <span className="font-medium text-ink-900">{showing}</span> print
-              {showing === 1 ? "" : "s"}
-            </>
-          )}
-        </p>
-
-        <label className="flex items-center gap-2 text-sm text-ink-600">
+      <div className={styles.header}>
+        <div className={styles.resultCount}>
+          <p aria-live="polite">
+            Showing <strong>{showing}</strong> of <strong>{total}</strong> print
+            {total === 1 ? "" : "s"}
+          </p>
+          {activeFormat || activeCollection ? (
+            <Link href={clearHref} scroll={false} className={styles.clear}>
+              <CloseIcon className="size-3.5" aria-hidden="true" />
+              Clear filters
+            </Link>
+          ) : null}
+        </div>
+        <label className={styles.sort}>
           Sort
           <select
+            aria-label="Sort"
             value={activeSort}
+            disabled={pending}
             onChange={(event) => apply("sort", event.target.value)}
-            className="h-9 rounded-card border border-ink-200 bg-white px-2.5 text-sm font-medium text-ink-900 focus:border-brand-400 focus:outline-none"
           >
             {SORT_OPTIONS.map((option) => (
               <option key={option.value} value={option.value}>
@@ -112,62 +116,40 @@ export function CatalogueToolbar({
         </label>
       </div>
 
-      {sizes.length > 0 || bands.length > 0 ? (
-        <div className="mt-3 flex flex-wrap items-center gap-1.5">
-          {sizes.map((size) => (
-            <button
-              key={size}
-              type="button"
-              onClick={() => apply("size", size)}
-              aria-pressed={activeSize === size}
-              className={cn(
-                chip,
-                activeSize === size
-                  ? "border-ink-950 bg-ink-950 text-white"
-                  : "border-ink-200 text-ink-700 hover:border-ink-950 hover:text-ink-950",
+      <div className={styles.groups}>
+        <fieldset className={styles.group}>
+          <legend>Print type</legend>
+          <div className={styles.chips}>
+            {chip("format", null, "All types", !activeFormat, formatTotal)}
+            {formats.map((facet) =>
+              chip(
+                "format",
+                facet.value,
+                facet.label,
+                activeFormat === facet.value,
+                facet.count,
+              ),
+            )}
+          </div>
+        </fieldset>
+
+        {collections.length > 0 ? (
+          <fieldset className={styles.group}>
+            <legend>Collection</legend>
+            <div className={styles.chips}>
+              {chip("collection", null, "All collections", !activeCollection)}
+              {collections.map((entry) =>
+                chip(
+                  "collection",
+                  entry.handle,
+                  entry.title,
+                  activeCollection === entry.handle,
+                ),
               )}
-            >
-              {size}
-            </button>
-          ))}
-
-          {sizes.length > 0 && bands.length > 0 ? (
-            <span aria-hidden className="mx-1 h-5 w-px bg-ink-200" />
-          ) : null}
-
-          {bands.map((band) => (
-            <button
-              key={band.value}
-              type="button"
-              onClick={() => apply("price", band.value)}
-              aria-pressed={activePrice === band.value}
-              className={cn(
-                chip,
-                activePrice === band.value
-                  ? "border-ink-950 bg-ink-950 text-white"
-                  : "border-ink-200 text-ink-700 hover:border-ink-950 hover:text-ink-950",
-              )}
-            >
-              {band.label}
-            </button>
-          ))}
-
-          {filtersActive ? (
-            <Link
-              href={
-                params.get("sort")
-                  ? `${pathname}?sort=${params.get("sort")}`
-                  : pathname
-              }
-              scroll={false}
-              className="ml-1 inline-flex min-h-9 items-center gap-1 rounded-full px-2 text-[13px] font-medium text-ink-500 transition-colors hover:text-ink-900"
-            >
-              <CloseIcon className="size-3.5" />
-              Clear
-            </Link>
-          ) : null}
-        </div>
-      ) : null}
-    </div>
+            </div>
+          </fieldset>
+        ) : null}
+      </div>
+    </section>
   );
 }

@@ -10,19 +10,21 @@ import {
 } from "@/lib/shopify/admin";
 import {
   addCartLines,
-  applyDiscountCode,
   artlessCustomLines,
   createCart,
+  enforceGift,
   getCart,
   getCartId,
+  giftOfferLive,
+  giftVariant,
   removeCartLines,
-  removeDiscountCode,
   setCartId,
   setGiftChoice,
+  setGiftDeclined,
   syncCartDiscounts,
-  syncCartGift,
   updateCartLines,
   withoutArtlessCustomLines,
+  withoutChargedGift,
   type CartLineInput,
 } from "@/lib/shopify/cart";
 import { ShopifyError, storefront } from "@/lib/shopify/client";
@@ -34,7 +36,18 @@ import {
   CUSTOM_NOTE_ATTRIBUTE,
   MAX_UPLOAD_BYTES,
 } from "@/lib/custom-poster";
-import { GIFT_OPTIONS } from "@/lib/offers";
+import {
+  GIFT_ATTRIBUTE,
+  GIFT_PHOTOS,
+  giftPhotos,
+  GIFT_OPTIONS,
+  isGiftLine,
+  MANAGED_DISCOUNT_CODES,
+  qualifiesForGift,
+  type GiftOption,
+} from "@/lib/offers";
+import { customProductConfig, photoCountFor } from "@/lib/custom-products";
+import { getProduct } from "@/lib/shopify/products";
 import type { Attribute, Cart } from "@/lib/shopify/types";
 
 export type CartActionResult = { ok: true } | { ok: false; message: string };
@@ -42,11 +55,11 @@ export type CartActionResult = { ok: true } | { ok: false; message: string };
 /**
  * Brings the cart's automatic parts in line with what's in it.
  *
- * Order matters: the bundle codes are settled first, then the gift. Shopify
- * allows one buy-X-get-Y per order, so whether the gift belongs in the cart
- * depends on whether a bundle was actually applied — and that is only known
- * once Shopify has ruled on the codes. The gift line is never counted toward a
- * bundle, so adding or removing it afterwards cannot change that ruling.
+ * Order matters: the bundle codes are settled first, then the gift is checked,
+ * because its threshold counts what is paid after those discounts. If that
+ * adds or removes the gift, the codes are settled once more so its own code
+ * follows it. The gift is never counted toward a bundle, so that second pass
+ * cannot change Shopify's ruling on the bundles.
  *
  * Before either, any custom print that has lost — or never had — its artwork
  * is taken out (see artlessCustomLines). Doing it here means a cart that got
@@ -61,7 +74,10 @@ async function reconcileCart(cart: Cart): Promise<void> {
   try {
     const { cart: printable } = await withoutArtlessCustomLines(cart);
     const withCodes = await syncCartDiscounts(printable);
-    await syncCartGift(withCodes);
+    const withGift = await enforceGift(withCodes);
+    const settled =
+      withGift === withCodes ? withGift : await syncCartDiscounts(withGift);
+    await withoutChargedGift(settled);
   } catch (error) {
     console.error("Cart reconcile failed", error);
   }
@@ -176,84 +192,15 @@ export async function removeItem(lineId: string): Promise<CartActionResult> {
     const cartId = await getCartId();
     if (!cartId) return { ok: false, message: "Your cart has expired." };
 
+    const before = await getCart();
     const cart = await removeCartLines(cartId, [lineId]);
-    await reconcileCart(cart);
-    revalidatePath("/", "layout");
-    return { ok: true };
-  } catch (error) {
-    return toResult(error);
-  }
-}
 
-/**
- * Applies a code the customer typed into the cart.
- *
- * Reports Shopify's verdict rather than assuming the code worked: Shopify
- * accepts an unknown or expired code without raising an error, marking it
- * `applicable: false`. Telling someone a dead code was accepted, and letting
- * them find out at checkout, is worse than saying no here.
- */
-export async function applyDiscount(code: string): Promise<CartActionResult> {
-  const normalized = code.trim().toUpperCase();
-  if (!normalized) return { ok: false, message: "Enter a code." };
-
-  try {
-    const cart = await getCart();
-    if (!cart) return { ok: false, message: "Your cart is empty." };
-
-    const updated = await applyDiscountCode(cart, normalized);
-
-    const accepted = updated.discountCodes.some(
-      (discount) => discount.code === normalized && discount.applicable,
-    );
-
-    if (!accepted) {
-      // Take it straight back off. Leaving an inapplicable code on the cart
-      // means it silently starts working later if the basket changes, which
-      // is not what the customer was told just now.
-      await removeDiscountCode(updated, normalized);
-      return {
-        ok: false,
-        message: `${normalized} can't be used on this order.`,
-      };
+    // Taking the gift out is a choice; don't put it straight back.
+    if (before?.lines.nodes.some((line) => line.id === lineId && isGiftLine(line))) {
+      await setGiftDeclined(true);
     }
 
-    revalidatePath("/", "layout");
-    return { ok: true };
-  } catch (error) {
-    return toResult(error);
-  }
-}
-
-/**
- * Records which free gift the customer wants and, if the cart already
- * qualifies for one, swaps the line immediately rather than waiting for the
- * next unrelated cart change to notice the preference changed.
- */
-export async function setGiftPreference(id: string): Promise<CartActionResult> {
-  if (!GIFT_OPTIONS.some((option) => option.id === id)) {
-    return { ok: false, message: "That isn't a gift option." };
-  }
-
-  try {
-    await setGiftChoice(id);
-
-    const cart = await getCart();
-    if (cart) await reconcileCart(cart);
-
-    revalidatePath("/", "layout");
-    return { ok: true };
-  } catch (error) {
-    return toResult(error);
-  }
-}
-
-export async function removeDiscount(code: string): Promise<CartActionResult> {
-  try {
-    const cart = await getCart();
-    if (!cart) return { ok: false, message: "Your cart is empty." };
-
-    await removeDiscountCode(cart, code);
+    await reconcileCart(cart);
     revalidatePath("/", "layout");
     return { ok: true };
   } catch (error) {
@@ -265,15 +212,27 @@ export async function removeDiscount(code: string): Promise<CartActionResult> {
  * Used by the client to load the cart, and to re-read it after a mutation.
  *
  * Every read the site makes goes through here, which makes it the place to
- * catch a cart that already holds a custom print with no artwork — one built
- * before the guard in addLine existed, or by any route around it. Such a cart
- * is put right before the customer ever sees it, rather than on whatever
- * change they happen to make next.
+ * catch a cart that already holds a custom print with no artwork, or a free
+ * gift it is no longer entitled to — one built before these guards existed,
+ * or by any route around them. Such a cart is put right before the customer ever
+ * sees it, rather than on whatever change they happen to make next. So is one
+ * still holding a code typed in the cart before codes moved to checkout.
  */
 export async function fetchCart() {
   try {
     const cart = await getCart();
-    if (!cart || artlessCustomLines(cart).length === 0) return cart;
+    if (!cart) return cart;
+
+    const gifts = cart.lines.nodes.filter(isGiftLine);
+    const giftWrong =
+      gifts.length > 1 || (gifts.length === 1 && !qualifiesForGift(cart));
+    const managed = new Set(MANAGED_DISCOUNT_CODES);
+    const typedCode = cart.discountCodes.some(
+      (discount) => !managed.has(discount.code),
+    );
+    if (artlessCustomLines(cart).length === 0 && !giftWrong && !typedCode) {
+      return cart;
+    }
 
     await reconcileCart(cart);
     return await getCart();
@@ -422,53 +381,30 @@ export type CustomUploadResult =
 const PROCESSING_WAIT_MS = 8_000;
 const PROCESSING_POLL_MS = 800;
 
+const ARTWORK_ID = /^gid:\/\/shopify\/MediaImage\/\d+$/;
+const BAD_ARTWORK = "That artwork isn't valid. Please upload it again.";
+
+type ArtworkUrls =
+  | { ok: true; urls: string[] }
+  | Extract<CustomUploadResult, { ok: false }>;
+
 /**
- * Step 3: add a custom-print variant to the cart, with the artwork's permanent
- * address attached as a line-item attribute so it travels through to the order.
+ * The permanent addresses of uploaded files, looked up from their ids so the
+ * only thing that can reach an order as "Artwork" is a real file in this store.
  *
- * The address is looked up here from the file's id rather than accepted from
- * the browser, so the only thing that can end up on an order as "Artwork" is a
- * real file in this store.
- *
- * Shopify processes a new file in the background — a few seconds for a typical
- * upload, longer for a big one. This waits a short while and, if the file is
- * still not ready, says so with `processing: true` instead of holding the
- * request open: the form simply asks again.
- *
- * `variantId` is resolved on the client via `variantForOptions` against the
- * real product data the page already fetched — the same trust model
- * `add-to-cart.tsx` already uses for every ordinary product (Shopify's cart
- * is the price authority regardless of who picked the variant).
+ * Shopify processes a new file in the background. This waits a short while
+ * and, if one is still not ready, says so with `processing: true`.
  */
-export async function addCustomUpload({
-  variantId,
-  fileId,
-  note,
-  crop,
-  quantity = 1,
-}: {
-  variantId: string;
-  fileId: string;
-  note?: string;
-  /** Set only when the crop could not be baked into the uploaded file. */
-  crop?: string;
-  quantity?: number;
-}): Promise<CustomUploadResult> {
-  if (!variantId) return { ok: false, message: "Pick your options." };
+async function artworkUrls(fileIds: string[]): Promise<ArtworkUrls> {
+  const deadline = Date.now() + PROCESSING_WAIT_MS;
+  const urls: string[] = [];
 
-  if (!/^gid:\/\/shopify\/MediaImage\/\d+$/.test(fileId)) {
-    return { ok: false, message: "That artwork isn't valid. Please upload it again." };
-  }
-
-  try {
-    let artworkUrl: string | null = null;
-    const deadline = Date.now() + PROCESSING_WAIT_MS;
-
+  for (const fileId of fileIds) {
     for (;;) {
       const file = await getArtworkFile(fileId);
 
       if (file.status === "ready") {
-        artworkUrl = file.url;
+        urls.push(file.url);
         break;
       }
       if (file.status === "failed") {
@@ -489,18 +425,94 @@ export async function addCustomUpload({
 
       await new Promise((resolve) => setTimeout(resolve, PROCESSING_POLL_MS));
     }
+  }
 
-    const attributes: Attribute[] = [
-      { key: CUSTOM_ART_ATTRIBUTE, value: artworkUrl },
-    ];
+  return { ok: true, urls };
+}
 
-    const trimmedCrop = crop?.trim();
-    if (trimmedCrop) {
-      attributes.push({
-        key: CUSTOM_CROP_ATTRIBUTE,
-        value: trimmedCrop.slice(0, 200),
-      });
+/** "Artwork", "Artwork 2" … so the first reads like any single custom print. */
+function numbered(key: string, index: number) {
+  return index === 0 ? key : `${key} ${index + 1}`;
+}
+
+export type CustomUploadPhoto = {
+  fileId: string;
+  /** Set only when the crop could not be baked into the uploaded file. */
+  crop?: string;
+};
+
+/**
+ * Step 3: add a custom-print variant to the cart, with the artwork's permanent
+ * address attached as a line-item attribute so it travels through to the order.
+ * A photo set (Retro Prints, Mini Pocket Prints) carries one photo per print:
+ * "Artwork", "Artwork 2" …, the same way the free gift does.
+ *
+ * The addresses are looked up from the files' ids, never accepted from the
+ * browser, and `processing: true` means the form should ask again — see
+ * artworkUrls.
+ *
+ * `variantId` is resolved on the client via `variantForOptions`; Shopify's
+ * cart is the price authority regardless of who picked it. It is checked here
+ * against the product only for how many photos it needs, so a set of 10 can't
+ * reach an order with 5.
+ */
+export async function addCustomUpload({
+  handle,
+  variantId,
+  photos,
+  note,
+  quantity = 1,
+}: {
+  handle: string;
+  variantId: string;
+  photos: CustomUploadPhoto[];
+  note?: string;
+  quantity?: number;
+}): Promise<CustomUploadResult> {
+  if (!variantId) return { ok: false, message: "Pick your options." };
+  if (
+    !Array.isArray(photos) ||
+    photos.length === 0 ||
+    photos.some((photo) => !ARTWORK_ID.test(photo?.fileId ?? ""))
+  ) {
+    return { ok: false, message: BAD_ARTWORK };
+  }
+
+  try {
+    const config = customProductConfig(handle);
+    const product = config ? await getProduct(handle) : null;
+    const variant = product?.variants.nodes.find((entry) => entry.id === variantId);
+    if (!config || !variant) return { ok: false, message: "Pick your options." };
+
+    const needed = photoCountFor(
+      config,
+      Object.fromEntries(variant.selectedOptions.map((o) => [o.name, o.value])),
+    );
+    if (photos.length !== needed) {
+      return {
+        ok: false,
+        message:
+          needed === 1
+            ? "Upload one image for this print."
+            : `Add ${needed} photos, one for each print.`,
+      };
     }
+
+    const artwork = await artworkUrls(photos.map((photo) => photo.fileId));
+    if (!artwork.ok) return artwork;
+
+    const attributes: Attribute[] = [];
+    artwork.urls.forEach((url, index) => {
+      attributes.push({ key: numbered(CUSTOM_ART_ATTRIBUTE, index), value: url });
+
+      const crop = photos[index].crop?.trim();
+      if (crop) {
+        attributes.push({
+          key: numbered(CUSTOM_CROP_ATTRIBUTE, index),
+          value: crop.slice(0, 200),
+        });
+      }
+    });
 
     const trimmedNote = note?.trim();
     if (trimmedNote) {
@@ -515,6 +527,144 @@ export async function addCustomUpload({
       quantity: Math.min(99, Math.max(1, Math.floor(quantity) || 1)),
       attributes,
     });
+  } catch (error) {
+    return toResult(error);
+  }
+}
+
+/* ------------------------------------------------------------------ gift */
+
+/** The gift packs the cart can offer right now: none until its code is live. */
+export async function fetchGiftOptionIds(): Promise<GiftOption["id"][]> {
+  try {
+    if (!(await giftOfferLive())) return [];
+
+    const variants = await Promise.all(GIFT_OPTIONS.map(giftVariant));
+    return GIFT_OPTIONS.filter((_, index) => variants[index]).map(
+      (option) => option.id,
+    );
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Picks which pack the gift is, and puts it (back) in the cart if the order
+ * qualifies. Also how a customer who removed the gift gets it back. Switching
+ * packs starts the photos again: the two print in different shapes.
+ */
+export async function setGiftPreference(id: string): Promise<CartActionResult> {
+  const option = GIFT_OPTIONS.find((entry) => entry.id === id);
+  if (!option) return { ok: false, message: "That isn't a gift option." };
+
+  try {
+    await setGiftChoice(option.id);
+    await setGiftDeclined(false);
+
+    let cart = await getCart();
+    if (cart) {
+      const other = cart.lines.nodes.filter(
+        (line) =>
+          isGiftLine(line) && line.merchandise.product.handle !== option.handle,
+      );
+      if (other.length > 0) {
+        cart = await removeCartLines(
+          cart.id,
+          other.map((line) => line.id),
+        );
+      }
+      await reconcileCart(cart);
+    }
+
+    revalidatePath("/", "layout");
+    return { ok: true };
+  } catch (error) {
+    return toResult(error);
+  }
+}
+
+export type GiftPhoto =
+  | {
+      /** A file the browser just uploaded. */
+      fileId: string;
+      /** Set only when the crop could not be baked into the uploaded file. */
+      crop?: string;
+    }
+  /** One of the photos already on the gift, by its position there. */
+  | { kept: number };
+
+/**
+ * Attaches the customer's photos to the gift already in the cart, replacing
+ * the set it had. A pack is printed from exactly GIFT_PHOTOS photos.
+ *
+ * New photos arrive as the ids of files the browser uploaded, and their
+ * addresses are looked up here. Photos the customer kept are named by position
+ * on the line, so only addresses already on it can be carried over.
+ */
+export async function setGiftPhotos(
+  photos: GiftPhoto[],
+): Promise<CustomUploadResult> {
+  if (!Array.isArray(photos) || photos.length !== GIFT_PHOTOS) {
+    return { ok: false, message: `Add ${GIFT_PHOTOS} photos, one for each print.` };
+  }
+  const fresh = photos.filter(
+    (photo): photo is Extract<GiftPhoto, { fileId: string }> =>
+      typeof photo === "object" && photo !== null && "fileId" in photo,
+  );
+  if (fresh.some((photo) => !ARTWORK_ID.test(photo.fileId))) {
+    return { ok: false, message: BAD_ARTWORK };
+  }
+
+  try {
+    const artwork =
+      fresh.length > 0
+        ? await artworkUrls(fresh.map((photo) => photo.fileId))
+        : ({ ok: true, urls: [] } as const);
+    if (!artwork.ok) return artwork;
+
+    const cart = await getCart();
+    const gift = cart?.lines.nodes.find(isGiftLine);
+    if (!cart || !gift) {
+      return { ok: false, message: "Your free prints aren't in the cart any more." };
+    }
+
+    const saved = giftPhotos(gift);
+    const uploaded = [...artwork.urls];
+    const final: { url: string; crop?: string }[] = [];
+
+    for (const photo of photos) {
+      if ("fileId" in photo) {
+        final.push({ url: uploaded.shift()!, crop: photo.crop });
+      } else {
+        const kept = Number.isInteger(photo?.kept) ? saved[photo.kept] : undefined;
+        if (!kept) {
+          return {
+            ok: false,
+            message: "Your photos changed in another tab. Please add them again.",
+          };
+        }
+        final.push(kept);
+      }
+    }
+
+    const attributes: Attribute[] = [{ key: GIFT_ATTRIBUTE, value: "1" }];
+    final.forEach(({ url, crop }, index) => {
+      attributes.push({ key: numbered(CUSTOM_ART_ATTRIBUTE, index), value: url });
+
+      const note = crop?.trim();
+      if (note) {
+        attributes.push({
+          key: numbered(CUSTOM_CROP_ATTRIBUTE, index),
+          value: note.slice(0, 200),
+        });
+      }
+    });
+
+    await reconcileCart(
+      await updateCartLines(cart.id, [{ id: gift.id, attributes }]),
+    );
+    revalidatePath("/", "layout");
+    return { ok: true };
   } catch (error) {
     return toResult(error);
   }

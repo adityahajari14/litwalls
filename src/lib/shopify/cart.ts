@@ -12,20 +12,23 @@ import {
   UPDATE_CART_LINES,
 } from "@/lib/shopify/queries";
 import {
-  appliedBundle,
   bundleQuantities,
   DEFAULT_GIFT_OPTION,
   earnedDiscountCodes,
   GIFT_ATTRIBUTE,
   GIFT_CHOICE_COOKIE,
+  GIFT_CODE,
+  GIFT_DECLINED_COOKIE,
   GIFT_OPTIONS,
-  GIFT_THRESHOLD,
-  MANAGED_DISCOUNT_CODES,
+  isGiftLine,
+  qualifiesForGift,
+  type GiftOption,
 } from "@/lib/offers";
+import { admin } from "@/lib/shopify/admin";
+import { getProduct } from "@/lib/shopify/products";
+import { variantForOptions } from "@/lib/shopify/types";
 import { CUSTOM_ART_ATTRIBUTE } from "@/lib/custom-poster";
 import { isCustomProduct } from "@/lib/product";
-import { getProduct } from "@/lib/shopify/products";
-import { defaultVariant } from "@/lib/shopify/types";
 import type {
   Attribute,
   Cart,
@@ -66,31 +69,94 @@ export async function setCartId(id: string) {
   });
 }
 
-export async function clearCartId() {
-  const store = await cookies();
-  store.delete(CART_COOKIE);
-}
-
-/** The customer's chosen gift, falling back to the default for anyone who
- *  hasn't picked yet (or whose cookie holds a since-removed option id). */
-export async function getGiftChoice(): Promise<string> {
+/** The pack the customer picked, or the default. */
+export async function getGiftChoice(): Promise<GiftOption> {
   const store = await cookies();
   const value = store.get(GIFT_CHOICE_COOKIE)?.value;
-  return GIFT_OPTIONS.some((option) => option.id === value)
-    ? value!
-    : DEFAULT_GIFT_OPTION;
+  return (
+    GIFT_OPTIONS.find((option) => option.id === value) ??
+    GIFT_OPTIONS.find((option) => option.id === DEFAULT_GIFT_OPTION)!
+  );
 }
 
 /** Only callable from a Server Action or Route Handler. */
-export async function setGiftChoice(id: string) {
+export async function setGiftChoice(id: GiftOption["id"]) {
   const store = await cookies();
   store.set(GIFT_CHOICE_COOKIE, id, {
-    // Not httpOnly — see the comment on GIFT_CHOICE_COOKIE in offers.ts.
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
     path: "/",
     maxAge: CART_COOKIE_MAX_AGE,
   });
+}
+
+async function giftDeclined(): Promise<boolean> {
+  const store = await cookies();
+  return store.get(GIFT_DECLINED_COOKIE)?.value === "1";
+}
+
+/** Only callable from a Server Action or Route Handler. */
+export async function setGiftDeclined(declined: boolean) {
+  const store = await cookies();
+  if (!declined) {
+    store.delete(GIFT_DECLINED_COOKIE);
+    return;
+  }
+  store.set(GIFT_DECLINED_COOKIE, "1", {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge: CART_COOKIE_MAX_AGE,
+  });
+}
+
+/** Remembered briefly: this is asked on every cart change. */
+let giftCodeStatus: { live: boolean; until: number } | null = null;
+
+/**
+ * Whether the gift's discount code exists and is active in Shopify. Without it
+ * the pack would be charged at full price, so the cart neither offers nor adds
+ * it. Lets the code go live before or after a deploy, in either order.
+ */
+export async function giftOfferLive(): Promise<boolean> {
+  if (giftCodeStatus && giftCodeStatus.until > Date.now()) {
+    return giftCodeStatus.live;
+  }
+
+  let live = false;
+  try {
+    const data = await admin<{
+      codeDiscountNodeByCode: {
+        codeDiscount: { status?: string } | null;
+      } | null;
+    }>(
+      `query($code: String!) {
+        codeDiscountNodeByCode(code: $code) {
+          codeDiscount { ... on DiscountCodeBasic { status } }
+        }
+      }`,
+      { code: GIFT_CODE },
+    );
+    live = data.codeDiscountNodeByCode?.codeDiscount?.status === "ACTIVE";
+  } catch (error) {
+    console.error("Couldn't check the gift code", error);
+  }
+
+  giftCodeStatus = { live, until: Date.now() + 5 * 60 * 1000 };
+  return live;
+}
+
+/** The cart line variant for a gift pack, if it can be bought right now. */
+export async function giftVariant(option: GiftOption) {
+  const product = await getProduct(option.handle);
+  const variant = product ? variantForOptions(product, option.selections) : null;
+  return variant?.availableForSale ? variant : null;
+}
+
+export async function clearCartId() {
+  const store = await cookies();
+  store.delete(CART_COOKIE);
 }
 
 function unwrap(payload: CartMutationPayload): Cart {
@@ -153,7 +219,7 @@ export async function addCartLines(
 
 export async function updateCartLines(
   cartId: string,
-  lines: { id: string; quantity: number }[],
+  lines: { id: string; quantity?: number; attributes?: Attribute[] }[],
 ): Promise<Cart> {
   const data = await storefront<{ cartLinesUpdate: CartMutationPayload }>(
     UPDATE_CART_LINES,
@@ -202,22 +268,20 @@ export async function updateCartDiscounts(
  *    comes back inapplicable and the cart is unchanged. The UI reads that flag
  *    rather than assuming the discount landed.
  *
- * 2. **Never clobber a code the customer typed.** A manually entered code
- *    (LIT100, a campaign code) is preserved; only codes this system owns are
- *    added and removed. Otherwise adding a fourth poster would silently strip
- *    the first-order discount someone had already applied.
+ * 2. **The cart holds only the codes this system owns.** Coupon codes
+ *    (LIT100 and the like) are entered at checkout, not in the cart, so any
+ *    other code found on the cart is dropped here. One left on would travel
+ *    to Fastrr inside the fixed discount, where the shopper could not remove
+ *    it, and would block Fastrr's own coupons (see fastrr-cart.ts).
  */
 export async function syncCartDiscounts(cart: Cart): Promise<Cart> {
   const earned = earnedDiscountCodes(bundleQuantities(cart));
 
-  // Everything this system owns, so we know which existing codes are ours to
-  // drop and which belong to the customer.
-  const managed = new Set(MANAGED_DISCOUNT_CODES);
-  const customerCodes = cart.discountCodes
-    .map((discount) => discount.code)
-    .filter((code) => !managed.has(code));
+  // The gift's code rides along with the gift line. enforceGift decides
+  // whether that line may be there at all.
+  if (cart.lines.nodes.some(isGiftLine)) earned.push(GIFT_CODE);
 
-  const next = [...customerCodes, ...earned];
+  const next = earned;
   const current = cart.discountCodes.map((discount) => discount.code);
 
   // Shopify replaces the whole list on every call, so skip the round trip when
@@ -279,17 +343,18 @@ export async function removeDiscountCode(
  * The upload form never produces such a line, but the cart is not the upload
  * form — any "add to cart" button that is handed a custom variant makes one.
  *
- * The free gift is exempt. It is added by this system, marked as such, and
- * happens to be one of the custom-print products.
+ * The gift is not judged here: it goes in before its photos, and the cart
+ * asks for them.
  */
 export function artlessCustomLines(cart: Cart): CartLine[] {
   return cart.lines.nodes.filter((line) => {
-    if (!isCustomProduct(line.merchandise.product)) return false;
+    if (!isCustomProduct(line.merchandise.product) || isGiftLine(line)) {
+      return false;
+    }
 
-    const has = (key: string) =>
-      line.attributes.some((attribute) => attribute.key === key && attribute.value);
-
-    return !has(CUSTOM_ART_ATTRIBUTE) && !has(GIFT_ATTRIBUTE);
+    return !line.attributes.some(
+      (attribute) => attribute.key === CUSTOM_ART_ATTRIBUTE && attribute.value,
+    );
   });
 }
 
@@ -312,122 +377,59 @@ export async function withoutArtlessCustomLines(
   };
 }
 
-/** Lines this system put in the cart, rather than the customer. */
-function giftLines(cart: Cart) {
-  return cart.lines.nodes.filter((line) =>
-    line.attributes.some((attribute) => attribute.key === GIFT_ATTRIBUTE),
-  );
-}
-
-/** What the customer actually chose, ignoring anything we added for them. */
-function customerSubtotal(cart: Cart): number {
-  return cart.lines.nodes
-    .filter(
-      (line) =>
-        !line.attributes.some((attribute) => attribute.key === GIFT_ATTRIBUTE),
-    )
-    .reduce((sum, line) => sum + Number(line.cost.subtotalAmount.amount), 0);
-}
-
 /**
- * Puts the free gift in the cart once the order qualifies, and takes it back
- * out when it no longer does.
- *
- * Shopify will not add a free item on its own — a buy-X-get-Y discount whose
- * "get" product isn't in the cart is inapplicable, full stop. So this adds the
- * line and the automatic gift discount in Shopify makes it cost nothing.
- *
- * If that discount doesn't exist in admin, or doesn't cover this basket,
- * `withoutChargedGift` takes the line straight back out rather than billing
- * someone for a gift. That guard was described here for a long time without
- * existing: the line stayed in the cart at full price while the drawer
- * labelled it "Free".
+ * Makes the cart's free gift match what the order has earned: one pack while
+ * the order qualifies, none otherwise.
  *
  * Expects a cart whose bundle codes are already settled (syncCartDiscounts
- * runs first) — whether a bundle is being taken is read off Shopify's verdict,
- * and Shopify applies only one buy-X-get-Y per order, so a cart taking a
- * bundle gets no gift line at all.
+ * runs first), because the threshold counts what is paid after them. The pack
+ * goes in without photos; the cart then asks for them.
  *
- * The threshold is measured on what the CUSTOMER chose. Counting the gift's
- * own value toward the threshold would let a ₹300 order qualify on the
- * strength of the gift it hasn't earned.
- *
- * Which product is added follows `getGiftChoice()` — the customer picks
- * between GIFT_OPTIONS in the cart drawer, and every reconcile re-checks that
- * the cart actually holds the one they most recently chose, swapping it out
- * if not (a poster added after they picked doesn't re-run this on its own).
+ * Not added when the customer removed it themselves, or while the gift's code
+ * isn't live in Shopify (the pack would be charged).
  */
-export async function syncCartGift(cart: Cart): Promise<Cart> {
-  const existing = giftLines(cart);
+export async function enforceGift(cart: Cart): Promise<Cart> {
+  const gifts = cart.lines.nodes.filter(isGiftLine);
+  const qualifies = qualifiesForGift(cart);
+  const keep = qualifies ? gifts[0] : undefined;
 
-  const qualifies =
-    appliedBundle(cart) === null && customerSubtotal(cart) >= GIFT_THRESHOLD;
+  const extra = gifts.filter((line) => line !== keep).map((line) => line.id);
+  if (extra.length > 0) cart = await removeCartLines(cart.id, extra);
 
-  if (!qualifies) {
-    if (existing.length === 0) return cart;
-    return removeCartLines(
-      cart.id,
-      existing.map((line) => line.id),
-    );
+  if (keep && keep.quantity !== 1) {
+    cart = await updateCartLines(cart.id, [{ id: keep.id, quantity: 1 }]);
   }
 
-  const chosenId = await getGiftChoice();
-  const chosen =
-    GIFT_OPTIONS.find((option) => option.id === chosenId) ?? GIFT_OPTIONS[0];
-
-  // Already exactly right — the chosen product, alone, and actually free.
-  // Anything else (wrong product, a stale second line, one Shopify is
-  // charging for because the discount isn't configured) gets cleared below
-  // and re-added, rather than patched in place.
-  if (
-    existing.length === 1 &&
-    existing[0].merchandise.product.handle === chosen.handle &&
-    Number(existing[0].cost.totalAmount.amount) === 0
-  ) {
-    return cart;
+  if (!keep && qualifies && !(await giftDeclined()) && (await giftOfferLive())) {
+    const variant = await giftVariant(await getGiftChoice());
+    if (variant) {
+      cart = await addCartLines(cart.id, [
+        {
+          merchandiseId: variant.id,
+          quantity: 1,
+          attributes: [{ key: GIFT_ATTRIBUTE, value: "1" }],
+        },
+      ]);
+    }
   }
 
-  if (existing.length > 0) {
-    cart = await removeCartLines(
-      cart.id,
-      existing.map((line) => line.id),
-    );
-  }
-
-  const product = await getProduct(chosen.handle);
-  const variant = product ? defaultVariant(product) : null;
-
-  // No gift product published, or it's out of stock. Say nothing and carry on
-  // — the order is still perfectly valid without it.
-  if (!variant?.availableForSale) return cart;
-
-  const withGift = await addCartLines(cart.id, [
-    {
-      merchandiseId: variant.id,
-      quantity: 1,
-      attributes: [{ key: GIFT_ATTRIBUTE, value: "1" }],
-    },
-  ]);
-
-  return withoutChargedGift(withGift);
+  return cart;
 }
 
 /**
- * Removes any gift line Shopify is charging for.
- *
- * The storefront can add the line; only a Shopify discount can make it free.
- * If the automatic gift discount is missing, paused, or scoped so that it
- * doesn't cover this basket, the line comes back at full price — and a "free
- * gift" that adds ₹99 to the total is far worse than no gift.
+ * Takes the gift back out if Shopify is charging for it after all: its code
+ * was refused (not combinable with this basket, or switched off). A "free"
+ * pack that adds ₹99 to the total is worse than none.
  */
-async function withoutChargedGift(cart: Cart): Promise<Cart> {
-  const charged = giftLines(cart).filter(
-    (line) => Number(line.cost.totalAmount.amount) > 0,
-  );
-  if (charged.length === 0) return cart;
+export async function withoutChargedGift(cart: Cart): Promise<Cart> {
+  const gift = cart.lines.nodes.find(isGiftLine);
+  if (!gift || Number(gift.cost.totalAmount.amount) === 0) return cart;
 
-  return removeCartLines(
-    cart.id,
-    charged.map((line) => line.id),
+  const codeApplies = cart.discountCodes.some(
+    (discount) => discount.code === GIFT_CODE && discount.applicable,
   );
+  if (codeApplies) return cart;
+
+  console.warn("Free gift was charged; removed it", cart.discountCodes);
+  return removeCartLines(cart.id, [gift.id]);
 }

@@ -1,0 +1,108 @@
+{
+  "generator": "Built-in image_gen tool",
+  "assets": [
+    {
+      "prompt": "Use case: product-mockup. Photorealistic product photography for Litwalls, independent print shop. Portrait 4:5 crop, warm natural window light, creamy plaster, wood and a rust or terracotta accent. Reference shows the product format and art direction. Produce a different angle and composition. Soft shadows, convincing matte cardstock, sharp image detail, coordinated natural colors, clean e-commerce styling. Keep product edges and details clearly legible on phone product pages. No logos, frame, packaging, labels or added marketing text. Wide lived-in room view of the reference single unframed portrait poster with white margin above a compact walnut reading bench, warm cream cushions and simple amber lamp. One A3-proportion poster only, readable bold black text in three lines exactly YOUR / DESIGN / HERE. Show enough furniture to convey scale, poster occupies around 42 percent of the photograph width. No visible mounting hardware.",
+      "reference": "public/brand/custom-print-mockups/custom-poster.webp",
+      "output": "public/brand/custom-print-mockups/custom-poster-room.webp",
+      "width": 960,
+      "height": 1200,
+      "altText": "Single custom wall poster above a walnut reading bench"
+    },
+    {
+      "prompt": "Use case: product-mockup. Photorealistic product photography for Litwalls, independent print shop. Portrait 4:5 crop, warm natural window light, creamy plaster, wood and a rust or terracotta accent. Reference shows the product format and art direction. Produce a different angle and composition. Soft shadows, convincing matte cardstock, sharp image detail, coordinated natural colors, clean e-commerce styling. Keep product edges and details clearly legible on phone product pages. No logos, frame, packaging, labels or added marketing text. Close oblique product detail of one loose standard custom poster on walnut. Show one clean white paper corner, the narrow white border along the art, very thin paper edge and natural matte paper texture at raking light. Crop tighter than the reference, with a portion of its authentic big black placeholder lettering in the upper half. Keep the sheet flat and unmounted with no board, glossy glare or thick edges.",
+      "reference": "public/brand/custom-print-mockups/custom-poster.webp",
+      "output": "public/brand/custom-print-mockups/custom-poster-detail.webp",
+      "width": 960,
+      "height": 1200,
+      "altText": "Close-up of a single poster’s matte paper and white border"
+    },
+    {
+      "prompt": "Use case: product-mockup. Photorealistic product photography for Litwalls, independent print shop. Portrait 4:5 crop, warm natural window light, creamy plaster, wood and a rust or terracotta accent. Reference shows the product format and art direction. Produce a different angle and composition. Soft shadows, convincing matte cardstock, sharp image detail, coordinated natural colors, clean e-commerce styling. Keep product edges and details clearly legible on phone product pages. No logos, frame, packaging, labels or added marketing text. Wide room view of exactly three separate equal borderless portrait paper panels aligned over a low walnut sofa console with a small warm light and no furniture obstructing them. Each panel width to height 0.707, the full arrangement about 2.14 times as wide as tall. Two narrow real wall gaps. The same simple terracotta dunes continue across all three. Text on each panel exactly YOUR / DESIGN / HERE, one word per panel. Show real relative scale over the console.",
+      "reference": "public/brand/custom-print-mockups/custom-split-poster.webp",
+      "output": "public/brand/custom-print-mockups/custom-split-poster-room.webp",
+      "width": 960,
+      "height": 1200,
+      "altText": "Three custom split poster panels mounted above a walnut console"
+    },
+    {
+      "prompt": "Use case: product-mockup. Photorealistic product photography for Litwalls, independent print shop. Portrait 4:5 crop, warm natural window light, creamy plaster, wood and a rust or terracotta accent. Reference shows the product format and art direction. Produce a different angle and composition. Soft shadows, convincing matte cardstock, sharp image detail, coordinated natural colors, clean e-commerce styling. Keep product edges and details clearly legible on phone product pages. No logos, frame, packaging, labels or added marketing text. Close oblique view of the two adjoining borderless matte sheets of a custom split poster, focusing on one narrow vertical wall gap, flush paper edges, and the continuous terracotta dune art aligning neatly across the gap. Crop closely so the third panel may be outside frame. Both sheets flat against wall, minimal paper thickness, no frame, no white perimeter line, no title in this detail composition.",
+      "reference": "public/brand/custom-print-mockups/custom-split-poster.webp",
+      "output": "public/brand/custom-print-mockups/custom-split-poster-detail.webp",
+      "width": 960,
+      "height": 1200,
+      "altText": "Aligned artwork and a narrow gap between unframed split panels"
+    },
+    {
+      "prompt": "Use case: product-mockup. Photorealistic product photography for Litwalls, independent print shop. Portrait 4:5 crop, warm natural window light, creamy plaster, wood and a rust or terracotta accent. Reference shows the product format and art direction. Produce a different angle and composition. Soft shadows, convincing matte cardstock, sharp image detail, coordinated natural colors, clean e-commerce styling. Keep product edges and details clearly legible on phone product pages. No logos, frame, packaging, labels or added marketing text. Natural hand holding one loose retro instant photo print above a walnut surface, with four more of the same format laid nearby. Realistic approximately 89 mm × 107 mm print, broad white lower border, thin white top and side borders, dimensions visibly larger than a credit card. Use art from the reference, sea sunset, ginger cat, olive grove and warm travel photos. Clean composition with five prints total, no equipment or included accessories.",
+      "reference": "public/brand/custom-print-mockups/retro-prints.webp",
+      "output": "public/brand/custom-print-mockups/retro-prints-scale.webp",
+      "width": 960,
+      "height": 1200,
+      "altText": "Retro photo print held for scale with four more loose prints"
+    },
+    {
+      "prompt": "Use case: product-mockup. Photorealistic product photography for Litwalls, independent print shop. Portrait 4:5 crop, warm natural window light, creamy plaster, wood and a rust or terracotta accent. Reference shows the product format and art direction. Produce a different angle and composition. Soft shadows, convincing matte cardstock, sharp image detail, coordinated natural colors, clean e-commerce styling. Keep product edges and details clearly legible on phone product pages. No logos, frame, packaging, labels or added marketing text. Macro close-up at a low overhead angle, two loose instant-style retro photo prints slightly offset on linen and wood, close enough to show white footer and subtle matte paper fibers. One warm sunset image and one cat picture. Square-ish 3.5 × 4.2 inch sheets with a broad blank white bottom border, slightly thinner top and side borders. Use natural highlights and a shallow depth of field, no glossy reflections.",
+      "reference": "public/brand/custom-print-mockups/retro-prints.webp",
+      "output": "public/brand/custom-print-mockups/retro-prints-detail.webp",
+      "width": 960,
+      "height": 1200,
+      "altText": "Close-up of the matte surface and wide white footer on Retro Prints"
+    },
+    {
+      "prompt": "Use case: product-mockup. Photorealistic product photography for Litwalls, independent print shop. Portrait 4:5 crop, warm natural window light, creamy plaster, wood and a rust or terracotta accent. Reference shows the product format and art direction. Produce a different angle and composition. Soft shadows, convincing matte cardstock, sharp image detail, coordinated natural colors, clean e-commerce styling. Keep product edges and details clearly legible on phone product pages. No logos, frame, packaging, labels or added marketing text. Exactly five wallet-sized 2.5 × 3.5 inch portrait photo prints arranged neatly on a sunlit walnut desk, four loosely arranged and the fifth next to a partially visible plain phone entering the edge of the composition for scale. The phone is larger than the print and is just a background prop. Small white edge with slightly taller footer. Photos feature a cat, mountain trail, sea, citrus and blue pool. Small prints take centre stage, no album or sleeves, no display text.",
+      "reference": "public/brand/custom-print-mockups/mini-pocket-prints-pack-of-5.webp",
+      "output": "public/brand/custom-print-mockups/mini-pocket-prints-room.webp",
+      "width": 960,
+      "height": 1200,
+      "altText": "Five Mini Pocket Prints on a desk beside a phone for scale"
+    },
+    {
+      "prompt": "Create a new premium photorealistic Litwalls product gallery photograph, final composition portrait 4:5. Reference 1 shows the fit, authentic paper proportions, and how a small photo print sits beneath a transparent phone case. Reference 2 supplies the warm editorial walnut, oatmeal linen, sidelight, and bordered photo-print styling shared by the current product gallery. Overhead composition on a warm walnut table with a pale linen edge, gentle afternoon window light, and a softly defined cast shadow. One large ivory smartphone lies back-up at a slight angle, visibly fitted inside a snug transparent case with a clear continuous back and subtle raised transparent perimeter around the entire phone. A single real 2.5 by 3.5 inch thin matte Mini Pocket Print is sandwiched completely beneath the transparent back of the case and flat against the back of the phone. The camera at top left is fully clear of the print. Flat card, four straight square corners and even white left and right borders, a modest white top border, and a deeper blank white bottom border matching the reference; example artwork on the little card is an original realistic orange sunset over the sea. Physically convincing relative scale: the paper is a 5:7 rectangle, about 80 percent of the large phone's width and 55 percent of its height, leaves visible phone surface on all four sides, and is centered immediately below the camera module. Subtle clear-plastic reflection grazing the phone perimeter and crossing a small part of the photo so it clearly reads as under a clear case, keep the artwork legible, avoid heavy glare. Frame the full phone and case with ample breathing room top and bottom in the central 80 percent, phone and print are the only subjects, photographic detail visible as a product thumbnail. No hands, no tape, no stickers, no placeholder type, no logos or text, no floating card, no frame, no packaging, no extra prints.",
+      "reference": "assets/hero-refresh-references/mini-detail-2.jpg",
+      "styleReference": "public/brand/custom-print-mockups/mini-pocket-prints-pack-of-5.webp",
+      "output": "public/brand/custom-print-mockups/mini-pocket-prints-phone-case.webp",
+      "width": 960,
+      "height": 1200,
+      "altText": "Mini Pocket Print tucked under a clear phone case"
+    },
+    {
+      "prompt": "Use case: product-mockup. Photorealistic product photography for Litwalls, independent print shop. Portrait 4:5 crop, warm natural window light, creamy plaster, wood and a rust or terracotta accent. Reference shows the product format and art direction. Produce a different angle and composition. Soft shadows, convincing matte cardstock, sharp image detail, coordinated natural colors, clean e-commerce styling. Keep product edges and details clearly legible on phone product pages. No logos, frame, packaging, labels or added marketing text. Photorealistic close-up of two overlapping loose wallet-sized 2.5 × 3.5 inch mini matte print cards at a slight diagonal on oatmeal cloth over walnut. Show a clean white lower edge, subtle cardstock grain, precise trimmed corners and one sharp blue pool image. The card stack is thin and flexible, no protective sleeve. Gentle morning side light.",
+      "reference": "public/brand/custom-print-mockups/mini-pocket-prints-pack-of-5.webp",
+      "output": "public/brand/custom-print-mockups/mini-pocket-prints-detail.webp",
+      "width": 960,
+      "height": 1200,
+      "altText": "Close-up of Mini Pocket Prints showing their trimmed edges and matte finish"
+    },
+    {
+      "prompt": "Use case: product-mockup. Photorealistic product photography for Litwalls, independent print shop. Portrait 4:5 crop, warm natural window light, creamy plaster, wood and a rust or terracotta accent. Reference shows the product format and art direction. Produce a different angle and composition. Soft shadows, convincing matte cardstock, sharp image detail, coordinated natural colors, clean e-commerce styling. Keep product edges and details clearly legible on phone product pages. No logos, frame, packaging, labels or added marketing text. Wide landscape 4:3 empty lifestyle background for a live product visualization. Completely straight front-facing view of a lightly textured warm cream plaster wall. Large smooth unobstructed space between x=12% and x=88%, y=6% and y=69% for a user-design product to be inserted via code. Along the bottom 19 percent a low walnut console with a few books and a narrow amber ceramic vase at the far right outside the central area. Very soft natural warm sidelight. The large empty wall is almost even light and free of strong shadows. No artwork, frames, posters, string, furniture over the central plaster, writing or people.",
+      "reference": null,
+      "output": "public/brand/custom-print-mockups/wall-preview.webp",
+      "width": 960,
+      "height": 720,
+      "altText": "Warm plaster wall above a walnut console"
+    },
+    {
+      "prompt": "Use case: product-mockup. Photorealistic product photography for Litwalls, independent print shop. Portrait 4:5 crop, warm natural window light, creamy plaster, wood and a rust or terracotta accent. Reference shows the product format and art direction. Produce a different angle and composition. Soft shadows, convincing matte cardstock, sharp image detail, coordinated natural colors, clean e-commerce styling. Keep product edges and details clearly legible on phone product pages. No logos, frame, packaging, labels or added marketing text. Wide landscape 4:3 empty overhead lifestyle background for a live photo-print product visualization. Straight top-down view of a clean medium warm walnut table with restrained wood grain and soft sidelight. Leave the central 78 percent unobstructed and evenly lit for user-photo cards to be composited later. An oatmeal linen cloth peeks from lower-left corner and a small terracotta dish peeks from upper right, both along extreme edges. No photos, paper, letters, labels, people or frames. Simple coordinated Litwalls editorial product studio photography.",
+      "reference": null,
+      "output": "public/brand/custom-print-mockups/table-preview.webp",
+      "width": 960,
+      "height": 720,
+      "altText": "Walnut tabletop with soft daylight"
+    }
+  ],
+  "catalogueReferences": [
+    {
+      "reference": "https://cdn.shopify.com/s/files/1/0684/9826/0142/files/mockup3_c52244dd-a4a8-49f0-9858-3bdbc5e6df59.png?v=1795896091",
+      "output": "public/brand/custom-print-mockups/paper-quality.webp",
+      "width": 960,
+      "height": 1200
+    },
+    {
+      "reference": "https://cdn.shopify.com/s/files/1/0684/9826/0142/files/mockup4_a14a20da-89ab-41d1-9a65-788f44bbda19.png?v=1795896092",
+      "output": "public/brand/custom-print-mockups/standard-poster-sizes.webp",
+      "width": 960,
+      "height": 1200
+    }
+  ]
+}

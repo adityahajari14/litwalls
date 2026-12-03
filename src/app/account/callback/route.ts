@@ -51,5 +51,9 @@ export async function GET(request: Request) {
     return redirectToLoginError(request, "token_exchange_failed");
   }
 
-  return NextResponse.redirect(new URL("/account", request.url));
+  // `signed_in` tells the account page this visit is the return from Shopify,
+  // so if the session somehow didn't stick it shows an error instead of
+  // sending the customer back to sign in, which Shopify would complete
+  // instantly, forever.
+  return NextResponse.redirect(new URL("/account?signed_in=1", request.url));
 }

@@ -4,15 +4,13 @@
  * These are legal and contractual claims, not copy. Anything here that is
  * wrong is a promise the business is making and cannot keep, so it lives in
  * one place rather than being retyped across seven pages.
- *
- * The BLANKS below are deliberately unfilled: they cannot be inferred from the
- * codebase, and inventing them would put a fabricated legal entity on a real
- * customer-facing contract. Fill them in before launch.
  */
 
-export const SUPPORT_EMAIL = "hello@litwalls.in";
+export const SUPPORT_EMAIL = "support@litwalls.in";
 export const INSTAGRAM_URL = "https://www.instagram.com/litwalls.in/";
 export const INSTAGRAM_HANDLE = "@litwalls.in";
+export const SUPPORT_PHONE = "+918788430326";
+export const SUPPORT_PHONE_DISPLAY = "+91 87884 30326";
 export const SUPPORT_HOURS = "Monday to Saturday, 10am–7pm IST";
 
 /** How quickly a human actually replies. Claimed on the FAQ and contact page. */
@@ -46,17 +44,16 @@ export const DAMAGE_PROOF_SENTENCE = "Send us a short video";
  */
 export { FLAT_SHIPPING_FEE } from "@/lib/offers";
 
-/** Orders dispatch within this many hours. Claimed on the FAQ. */
-export const DISPATCH_HOURS = 24;
+/** Printing and dispatch take up to this many days. */
+export const DISPATCH_DAYS = 2;
 
-export const BULK_MIN_QUANTITY = 25;
+export const BULK_MIN_QUANTITY = 50;
+export const BULK_WHATSAPP_NUMBER = SUPPORT_PHONE;
 
 /**
- * TODO(before launch): these must be filled in from the actual business
- * registration. A privacy policy or terms page naming no legal entity, and
- * no jurisdiction, is not enforceable — and Shopify Payments and Razorpay both
- * ask for them during onboarding.
+ * Who operates the site, as named in the privacy policy and terms.
+ *
+ * There is no published business address, GSTIN or grievance officer. Prices
+ * carry no GST, so no page may say that tax is included.
  */
-export const LEGAL_ENTITY = "[Registered business name]";
-export const REGISTERED_ADDRESS = "[Registered address]";
-export const JURISDICTION = "[City], India";
+export const LEGAL_ENTITY = "Litwalls";

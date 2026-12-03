@@ -6,9 +6,8 @@ import {
   type FastrrOrder,
 } from "@/lib/checkout/fastrr-api";
 import { shopifyVariantId } from "@/lib/checkout/fastrr-cart";
-import { cartIdForOrder } from "@/lib/checkout/fastrr-return";
+import { cartIdForOrder, orderDiscountCode } from "@/lib/checkout/fastrr-return";
 import { CUSTOM_ART_ATTRIBUTE } from "@/lib/custom-poster";
-import { GIFT_ATTRIBUTE } from "@/lib/offers";
 import { isCustomProduct } from "@/lib/product";
 import { getCartById } from "@/lib/shopify/cart";
 import type { CartLine } from "@/lib/shopify/types";
@@ -324,11 +323,8 @@ async function buildOrder(
     const has = (name: string) =>
       line.properties?.some((property) => property.name === name && property.value);
 
-    if (
-      isCustomProduct({ tags: variant.tags }) &&
-      !has(CUSTOM_ART_ATTRIBUTE) &&
-      !has(GIFT_ATTRIBUTE)
-    ) {
+    // The free gift is a custom print too, and needs its photos like any other.
+    if (isCustomProduct({ tags: variant.tags }) && !has(CUSTOM_ART_ATTRIBUTE)) {
       missingArtwork += line.quantity;
     }
   }
@@ -464,7 +460,7 @@ async function buildOrder(
       ? {
           discountCode: {
             itemFixedDiscountCode: {
-              code: order.coupon_codes?.join("+") || "FASTRR",
+              code: orderDiscountCode(order),
               amountSet: inr(discount),
             },
           },

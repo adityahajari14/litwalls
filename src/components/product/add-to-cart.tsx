@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 
 import { SubscribeForm } from "@/components/marketing/subscribe-form";
+import { OffersBlock } from "@/components/product/offers-block";
 import { Button } from "@/components/ui/button";
 import { Price } from "@/components/ui/price";
 import { QuantityStepper } from "@/components/product/quantity-stepper";
@@ -11,10 +12,11 @@ import { trackGaAddToCart } from "@/lib/analytics/google-analytics";
 import { trackAddToCart } from "@/lib/analytics/shopify";
 import { trackMetaAddToCart } from "@/lib/analytics/meta-pixel";
 import { startCheckout } from "@/lib/checkout/start-checkout";
-import { LOW_STOCK_THRESHOLD } from "@/lib/marketing";
+import { printSizeForOption } from "@/lib/custom-poster";
 import { formatMoney } from "@/lib/money";
 import { addItem } from "@/lib/shopify/actions";
 import { useCart } from "@/components/cart/cart-provider";
+import { giftNeedsPhotos } from "@/lib/offers";
 import {
   hasSizeChoice,
   SIZE_OPTION,
@@ -32,27 +34,15 @@ function sizeOf(variant: ProductVariant): string {
   );
 }
 
-/**
- * Real millimetre dimensions for a size value, so the selector shows "210 ×
- * 297 mm" under "A4" rather than making the customer look it up. Matches the
- * SizeGuide / PRINT_SIZES numbers. Unknown values just render without a
- * dimension line.
- */
-const SIZE_DIMENSIONS: Record<string, string> = {
-  A5: "148 × 210 mm",
-  A4: "210 × 297 mm",
-  A3: "297 × 420 mm",
-  '13″ × 19″': "330 × 483 mm",
-  '13" x 19"': "330 × 483 mm",
-  '13" × 19"': "330 × 483 mm",
-};
-
 export function AddToCart({
   product,
   variant,
   available,
   maxQuantity,
   quantityBySize,
+  sizeGuide,
+  className,
+  children,
 }: {
   product: Product;
   /** The initially selected variant — the cheapest, for multi-size products. */
@@ -61,6 +51,9 @@ export function AddToCart({
   maxQuantity: number | null;
   /** Stock per variant id. Stock differs by size, so the stepper follows it. */
   quantityBySize?: Record<string, number | null>;
+  sizeGuide?: React.ReactNode;
+  className: string;
+  children: React.ReactNode;
 }) {
   // Selection lives here because everything downstream of it — price, stock,
   // the sticky bar, what actually goes in the basket — has to move together.
@@ -69,6 +62,12 @@ export function AddToCart({
   const [selectedId, setSelectedId] = useState<string | null>(variant?.id ?? null);
   const selected =
     product.variants.nodes.find((v) => v.id === selectedId) ?? variant;
+  const displayPrice = selected?.price ?? product.priceRange.minVariantPrice;
+  const offers = (
+    <div className="mt-3 md:max-xl:col-span-2 md:max-xl:mt-0">
+      <OffersBlock product={product} price={displayPrice} />
+    </div>
+  );
 
   const sizes = sizeOptions(product);
   const showSizes = hasSizeChoice(product) && sizes.length > 1;
@@ -105,43 +104,50 @@ export function AddToCart({
     const node = actionsRef.current;
     if (!node) return;
 
-    const observer = new IntersectionObserver(
-      ([entry]) => setShowSticky(!entry.isIntersecting),
-      // Fire as the buttons clear the top of the viewport, not the moment a
-      // single pixel of them leaves the bottom — otherwise the bar flashes in
-      // while the buttons are still perfectly usable.
-      { rootMargin: "-72px 0px 0px 0px" },
-    );
-
-    observer.observe(node);
-    return () => observer.disconnect();
+    const phone = window.matchMedia("(width < 640px)");
+    const updateSticky = () => {
+      setShowSticky(phone.matches && node.getBoundingClientRect().bottom <= 72);
+    };
+    const frame = window.requestAnimationFrame(updateSticky);
+    window.addEventListener("scroll", updateSticky, { passive: true });
+    window.addEventListener("resize", updateSticky);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", updateSticky);
+      window.removeEventListener("resize", updateSticky);
+    };
   }, [available, merchandiseId]);
 
   if (!available || !merchandiseId) {
     return (
-      <div className="space-y-4">
-        <Button disabled variant="secondary" size="lg" className="w-full">
-          Sold out
-        </Button>
+      <>
+        <section className={className}>
+          {children}
+          <Button disabled variant="secondary" size="lg" className="w-full">
+            Sold out
+          </Button>
 
-        {/* Someone who wanted this specific poster enough to reach this page is
-            the highest-intent visitor there is, and the page used to ask them
-            to remember to come back on their own. */}
-        <div className="rounded-card border border-ink-200 bg-white p-4">
-          <p className="text-sm font-medium text-ink-950">
-            Tell me when it&apos;s back
-          </p>
-          <p className="mt-1 text-sm text-ink-600 text-pretty">
-            We print to order, so this one usually returns within a week. Leave
-            your email and you&apos;ll be first to know.
-          </p>
-          <SubscribeForm
-            id={`back-in-stock-${product.handle}`}
-            className="mt-3"
-            source={`back-in-stock:${product.handle}`}
-          />
-        </div>
-      </div>
+          {/* Someone who wanted this specific poster enough to reach this page is
+              the highest-intent visitor there is, and the page used to ask them
+              to remember to come back on their own. */}
+          <div className="rounded-card border border-ink-200 bg-white p-4">
+            <p className="text-sm font-medium text-ink-950">
+              Tell me when it&apos;s back
+            </p>
+            <p className="mt-1 text-sm text-ink-600 text-pretty">
+              We print to order, so this one usually returns within a week. Leave
+              your email and you&apos;ll be first to know.
+            </p>
+            <SubscribeForm
+              id={`back-in-stock-${product.handle}`}
+              className="mt-3"
+              source={`back-in-stock:${product.handle}`}
+            />
+          </div>
+          {sizeGuide}
+        </section>
+        {offers}
+      </>
     );
   }
 
@@ -171,7 +177,11 @@ export function AddToCart({
         trackGaAddToCart(product, selected, quantity);
       }
 
-      if (then === "checkout") {
+      // An order that has just earned the free prints stops at the cart, where
+      // their photos are added, rather than going straight past them.
+      const giftFirst = then === "checkout" && giftNeedsPhotos(cart) !== null;
+
+      if (then === "checkout" && !giftFirst) {
         if (cart?.checkoutUrl) {
           // Fastrr when the cart can be represented in it, Shopify otherwise —
           // see startCheckout. Analytics fire inside, for both destinations.
@@ -187,6 +197,7 @@ export function AddToCart({
         return;
       }
 
+      setBuying(false);
       router.refresh();
       open();
     });
@@ -203,19 +214,17 @@ export function AddToCart({
   // A count is only meaningful when Shopify is actually tracking inventory for
   // this variant. A null (missing scope) OR a zero (inventory not tracked, the
   // whole live catalogue right now) both mean "no known limit" — cap nothing
-  // and make no scarcity claim, rather than locking the stepper at one and
-  // quietly breaking every buy-more-than-one bundle.
+  // rather than locking the stepper at one and breaking bundles.
   const tracked = rawStock !== null && rawStock > 0;
   const stepperMax = tracked ? rawStock : undefined;
-  const lowStock = tracked && rawStock <= LOW_STOCK_THRESHOLD;
 
-  const displayPrice = selected?.price ?? product.priceRange.minVariantPrice;
   const displayCompareAt =
     selected?.compareAtPrice ?? product.compareAtPriceRange.minVariantPrice;
 
   return (
     <>
-      <div className="space-y-5">
+      <section className={className}>
+        {children}
         <div>
           <Price
             price={displayPrice}
@@ -223,24 +232,28 @@ export function AddToCart({
             size="xl"
           />
           <p className="mt-1 text-sm text-ink-500">
-            Inclusive of all taxes. Shipping calculated at checkout.
+            Shipping calculated at checkout.
           </p>
         </div>
 
         {showSizes ? (
-          <fieldset>
-            <legend className="mb-2 flex items-baseline gap-2 text-sm font-medium text-ink-900">
-              Size
-              {selected ? (
-                <span className="font-normal text-ink-500">{sizeOf(selected)}</span>
-              ) : null}
-            </legend>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <fieldset className="@container">
+            <legend className="sr-only">Size</legend>
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+              <p aria-hidden="true" className="flex items-baseline gap-2 text-sm font-medium text-ink-900">
+                Size
+                {selected ? (
+                  <span className="font-normal text-ink-500">{sizeOf(selected)}</span>
+                ) : null}
+              </p>
+              {sizeGuide}
+            </div>
+            <div className="grid grid-cols-2 gap-2 @min-[25rem]:grid-cols-4">
               {sizes.map((size) => {
                 const candidate = variantForSize(product, size);
                 const isSelected = candidate?.id === selected?.id;
                 const soldOut = candidate ? !candidate.availableForSale : true;
-                const dimension = SIZE_DIMENSIONS[size];
+                const dimension = printSizeForOption(size)?.mm;
 
                 return (
                   <button
@@ -249,7 +262,7 @@ export function AddToCart({
                     onClick={() => chooseSize(size)}
                     disabled={busy || !candidate || soldOut}
                     aria-pressed={isSelected}
-                    className={`flex flex-col gap-0.5 rounded-card border px-3 py-2.5 text-left transition-colors disabled:cursor-not-allowed ${
+                    className={`flex flex-col gap-0.5 rounded-card border px-2 py-2.5 text-left transition-colors disabled:cursor-not-allowed xl:px-3 ${
                       isSelected
                         ? "border-ink-900 bg-ink-900 text-paper"
                         : "border-ink-200 text-ink-800 hover:border-ink-400"
@@ -273,7 +286,7 @@ export function AddToCart({
                         ) : null}
                         {priceVaries && candidate ? (
                           <span
-                            className={`text-[11px] font-medium ${isSelected ? "text-paper" : "text-ink-700"}`}
+                            className={`mt-auto text-[11px] font-medium ${isSelected ? "text-paper" : "text-ink-700"}`}
                           >
                             {formatMoney(candidate.price)}
                           </span>
@@ -285,7 +298,7 @@ export function AddToCart({
               })}
             </div>
           </fieldset>
-        ) : null}
+        ) : sizeGuide}
 
         <div className="flex flex-wrap items-center gap-3">
           <QuantityStepper
@@ -294,32 +307,25 @@ export function AddToCart({
             max={stepperMax}
             disabled={busy}
           />
-          {lowStock ? (
-            <p className="flex items-center gap-1.5 text-sm font-medium text-brand-600">
-              <span className="size-1.5 animate-pulse rounded-full bg-brand-500" />
-              Only {rawStock} left
-            </p>
-          ) : (
-            <p className="flex items-center gap-1.5 text-sm text-ink-600">
-              <span className="size-1.5 rounded-full bg-success" />
-              In stock
-            </p>
-          )}
+          <p className="flex items-center gap-1.5 text-sm text-ink-600">
+            <span className="size-1.5 rounded-full bg-success" />
+            In stock
+          </p>
         </div>
 
-        <div ref={actionsRef} className="flex flex-col gap-3 sm:flex-row">
+        <div ref={actionsRef} className="grid grid-cols-2 gap-2.5">
           <Button
-            size="lg"
-            className="flex-1"
+            size="md"
+            className="min-w-0 px-2.5 text-center leading-tight sm:h-12"
             disabled={busy}
             onClick={() => submit("drawer")}
           >
             {pending && !buying ? "Adding…" : "Add to cart"}
           </Button>
           <Button
-            size="lg"
+            size="md"
             variant="secondary"
-            className="flex-1"
+            className="min-w-0 px-2.5 text-center leading-tight sm:h-12"
             disabled={busy}
             onClick={() => submit("checkout")}
           >
@@ -332,7 +338,9 @@ export function AddToCart({
             {error}
           </p>
         ) : null}
-      </div>
+      </section>
+
+      {offers}
 
       {/* On a phone the buy button is a screen or two above the fold by the
           time anyone has read the description — this keeps it one thumb-reach

@@ -7,12 +7,15 @@ import {
   type ShopifyWebhookCollection,
   type ShopifyWebhookProduct,
 } from "@/lib/checkout/fastrr-catalog";
+import { syncProductBundleList } from "@/lib/shopify/bundle-lists";
 
 /**
- * Keeps Fastrr's copy of the catalogue current between its full syncs.
+ * What happens when a product or collection changes in Shopify: a product is
+ * put on the right bundle list (shopify/bundle-lists.ts), and the change is
+ * passed on to keep Fastrr's copy of the catalogue current between its full
+ * syncs.
  *
- * Shopify calls this when a product or collection changes; it is translated
- * and passed on to Fastrr's catalogue webhook. Point Shopify at it from
+ * Point Shopify at it from
  * Settings → Notifications → Webhooks, for these four events, JSON format:
  *
  *   Product creation · Product update · Collection creation · Collection update
@@ -37,7 +40,7 @@ function verified(body: string, signature: string | null, secret: string) {
 export async function POST(request: Request) {
   const secret = process.env.SHOPIFY_WEBHOOK_SECRET;
 
-  if (!secret || !fastrrApiConfigured()) {
+  if (!secret) {
     return Response.json({ ok: false, error: "Not configured" }, { status: 503 });
   }
 
@@ -54,7 +57,17 @@ export async function POST(request: Request) {
   try {
     const payload: unknown = JSON.parse(body);
 
-    if (topic === "products/create" || topic === "products/update") {
+    const isProduct = topic === "products/create" || topic === "products/update";
+
+    // First, and whether or not Fastrr is set up: the bundle discounts depend
+    // on it. A failure is reported to Shopify below, which retries.
+    if (isProduct) {
+      await syncProductBundleList((payload as ShopifyWebhookProduct).id);
+    }
+
+    if (!fastrrApiConfigured()) return Response.json({ ok: true });
+
+    if (isProduct) {
       await pushCatalogUpdate(
         "product",
         fromShopifyWebhookProduct(payload as ShopifyWebhookProduct),
@@ -72,7 +85,7 @@ export async function POST(request: Request) {
   } catch (error) {
     // Non-2xx on purpose: Shopify retries, which is the behaviour wanted when
     // Fastrr was briefly unreachable.
-    console.error(`Fastrr catalogue push failed (${topic})`, error);
+    console.error(`Catalogue webhook failed (${topic})`, error);
     return Response.json({ ok: false }, { status: 502 });
   }
 }

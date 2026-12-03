@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useId, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 
 import {
   BagIcon,
@@ -13,17 +13,20 @@ import {
   GiftIcon,
   LockIcon,
   TagIcon,
-  TruckIcon,
 } from "@/components/icons";
 import { useCart } from "@/components/cart/cart-provider";
 import { FreeShippingBar } from "@/components/cart/free-shipping-bar";
-import { GiftMilestoneBar } from "@/components/cart/gift-milestone-bar";
+import { GiftCard } from "@/components/cart/gift-card";
+import { GiftPhotos } from "@/components/cart/gift-photos";
+import { artworkThumbnail } from "@/lib/artwork-thumbnail";
+import { useGiftOptionIds } from "@/components/cart/use-gift-options";
 import { ButtonLink } from "@/components/ui/button";
 import { Overlay } from "@/components/ui/overlay";
 import { startCheckout } from "@/lib/checkout/start-checkout";
 import { cn } from "@/lib/cn";
 import { REPLACEMENT_WINDOW_DAYS } from "@/lib/company";
-import { amountToFreeShipping, deliveryEstimate } from "@/lib/marketing";
+import { PincodeCheck } from "@/components/product/pincode-check";
+import { amountToFreeShipping } from "@/lib/marketing";
 import { CUSTOM_ART_ATTRIBUTE, CUSTOM_CROP_ATTRIBUTE } from "@/lib/custom-poster";
 import { formatMoney } from "@/lib/money";
 import {
@@ -31,26 +34,26 @@ import {
   bundleForQuantity,
   bundleFreeCount,
   bundleQuantities,
-  FIRST_ORDER_CODE,
-  FIRST_ORDER_DISCOUNT,
-  FIRST_ORDER_MINIMUM,
-  GIFT_ATTRIBUTE,
-  GIFT_OPTIONS,
-  MANAGED_DISCOUNT_CODES,
+  COD_FEE,
+  PREPAID_DISCOUNT_PERCENT,
+  GIFT_PHOTOS,
+  giftNeedsPhotos,
+  giftOptionForLine,
+  giftPhotos,
+  isGiftLine,
   nextBundle,
+  GIFT_CODE,
   SINGLE_BUNDLES,
   SPLIT_BUNDLES,
   type Bundle,
 } from "@/lib/offers";
 import {
-  applyDiscount,
-  removeDiscount,
   removeItem,
-  setGiftPreference,
   updateItemQuantity,
   type CartActionResult,
 } from "@/lib/shopify/actions";
 import {
+  cartDiscountBreakdown,
   cartDiscountTotal,
   cartUndiscountedTotal,
   type Cart,
@@ -61,6 +64,14 @@ import styles from "./cart-drawer.module.css";
 /** "Buy 4, get 3 free" — the same words the offer is advertised with. */
 function bundleLabel(bundle: Bundle) {
   return `Buy ${bundle.pay}, get ${bundleFreeCount(bundle)} free`;
+}
+
+/** A row of the discount breakdown, in words rather than codes the site applies by itself. */
+function discountName(name: string) {
+  if (name === GIFT_CODE) return "Free gift";
+  const bundle = [...SINGLE_BUNDLES, ...SPLIT_BUNDLES].find((entry) => entry.code === name);
+  if (bundle) return `Bundle: ${bundleLabel(bundle).toLowerCase()}`;
+  return name || "Other discounts";
 }
 
 /**
@@ -133,7 +144,7 @@ function BundleNudge({ cart }: { cart: Cart }) {
         <span className={styles.rewardCount}>{target.have} / {bundle.total} {target.unit === "split set" ? "sets" : "posters"}</span>
       </div>
       <p className={styles.rewardDescription}>
-        <strong>Add {target.needed} more {units}</strong>{restAreFree ? " — on us." : ` to unlock ${free} free.`}
+        <strong>Add {target.needed} more {units}</strong>{restAreFree ? ", on us." : ` to unlock ${free} free.`}
       </p>
       <div role="progressbar" aria-label={`Progress toward ${target.unit} bundle`} aria-valuemin={0} aria-valuemax={bundle.total} aria-valuenow={Math.min(target.have, bundle.total)} aria-valuetext={`${target.have} of ${bundle.total} ${target.unit}s. Add ${target.needed} more; pay for ${bundle.pay} in total.`} className={styles.rewardTrack}>
         <span style={{ width: `${Math.min(100, Math.max(0, target.have / bundle.total * 100))}%` }} />
@@ -142,64 +153,13 @@ function BundleNudge({ cart }: { cart: Cart }) {
   );
 }
 
-/**
- * "You qualify for ₹100 off — Apply LIT100."
- *
- * Deliberately not auto-applied. The other two auto-applying offers (bundles,
- * the gift) each change what's physically in the cart — more posters, a gift
- * line — so applying them without asking is just completing an action the
- * customer's own basket already implies. LIT100 doesn't: it's a discount on
- * money already being spent, and silently taking ₹100 off a total the
- * customer was about to accept can read as the price being unstable, not as a
- * win. Surfacing it and asking for one tap keeps the customer in control of
- * when the total changes.
- *
- * Hidden once applied (the code appears in DiscountForm's applied list
- * instead) and hidden below the threshold — no point suggesting a discount
- * the cart doesn't yet qualify for.
- */
-function DiscountSuggestion({ cart }: { cart: Cart }) {
-  const { refresh } = useCart();
-  const [pending, startTransition] = useTransition();
-  const [dismissed, setDismissed] = useState(false);
-
-  const alreadyApplied = cart.discountCodes.some(
-    (discount) => discount.code === FIRST_ORDER_CODE,
-  );
-  const qualifies =
-    Number(cart.cost.subtotalAmount.amount) >= FIRST_ORDER_MINIMUM;
-
-  if (alreadyApplied || !qualifies || dismissed) return null;
-
-  return (
-    <div className={styles.discountSuggestion}>
-      <TagIcon className="mt-px size-3.5 shrink-0" />
-      <span className="flex-1">
-        You qualify for ₹{FIRST_ORDER_DISCOUNT} off with{" "}
-        <span className="font-semibold">{FIRST_ORDER_CODE}</span>.
-      </span>
-      <button
-        type="button"
-        disabled={pending}
-        onClick={() =>
-          startTransition(async () => {
-            const result = await applyDiscount(FIRST_ORDER_CODE);
-            // A failed apply (code doesn't exist in Shopify yet, or was
-            // already used) should stop the banner from offering it again
-            // this session rather than nag on every render.
-            if (!result.ok) setDismissed(true);
-            await refresh();
-          })
-        }
-        className={styles.offerApply}
-      >
-        {pending ? "Applying…" : "Apply"}
-      </button>
-    </div>
-  );
-}
-
-function LineItem({ line, index }: { line: CartLine; index: number }) {
+function LineItem({ line, index, photosOpen = false, setPhotosOpen }: {
+  line: CartLine;
+  index: number;
+  /** The gift line only: whether its photo panel is open. */
+  photosOpen?: boolean;
+  setPhotosOpen?: (open: boolean) => void;
+}) {
   const { refresh } = useCart();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -218,11 +178,21 @@ function LineItem({ line, index }: { line: CartLine; index: number }) {
 
   const { product } = line.merchandise;
   const title = product.title.split("|")[0].trim();
-  const isGift = line.attributes.some((attribute) => attribute.key === GIFT_ATTRIBUTE);
-  const isBundleFree = !isGift && Number(line.cost.totalAmount.amount) === 0 && Number(line.cost.subtotalAmount.amount) > 0;
-  const artwork = line.attributes.find((attribute) => attribute.key === CUSTOM_ART_ATTRIBUTE)?.value;
+  const isGift = isGiftLine(line);
+  const isFree = Number(line.cost.totalAmount.amount) === 0 && Number(line.cost.subtotalAmount.amount) > 0;
+  const isBundleFree = !isGift && isFree;
+  const giftOption = isGift ? giftOptionForLine(line) : null;
+  const savedPhotos = isGift ? giftPhotos(line) : [];
+  const photos = savedPhotos.length;
+  // A photo set (Retro Prints, Mini Pocket Prints) carries one per print.
+  const setPhotos = isGift ? [] : giftPhotos(line);
+  // The gift keeps its product photo; its prints show in their own row.
+  const artwork = isGift ? undefined : line.attributes.find((attribute) => attribute.key === CUSTOM_ART_ATTRIBUTE)?.value;
+  // "Artwork", "Artwork 2" … are file links, not something to read.
+  const isFileKey = (key: string) =>
+    [CUSTOM_ART_ATTRIBUTE, CUSTOM_CROP_ATTRIBUTE].includes(key.replace(/ \d+$/, ""));
   const details = line.attributes.filter((attribute) =>
-    attribute.key !== CUSTOM_ART_ATTRIBUTE && attribute.key !== CUSTOM_CROP_ATTRIBUTE && !attribute.key.startsWith("_"),
+    !isFileKey(attribute.key) && !attribute.key.startsWith("_"),
   );
   const variant = line.merchandise.title !== "Default Title" ? line.merchandise.title : null;
 
@@ -240,7 +210,7 @@ function LineItem({ line, index }: { line: CartLine; index: number }) {
       <div className={styles.itemContent}>
         <div className={styles.itemHeading}>
           <Link href={`/products/${product.handle}`} className={styles.itemTitle}>{title}</Link>
-          {!isGift ? <button type="button" onClick={() => mutate(() => removeItem(line.id))} disabled={pending} aria-label={`Remove ${product.title}`} className={styles.remove}><CloseIcon className="size-4" aria-hidden="true" /></button> : null}
+          <button type="button" onClick={() => mutate(() => removeItem(line.id))} disabled={pending} aria-label={`Remove ${product.title}`} className={styles.remove}><CloseIcon className="size-4" aria-hidden="true" /></button>
         </div>
         {variant ? <p className={styles.variant}>{variant}</p> : null}
         {isGift || isBundleFree ? (
@@ -261,79 +231,44 @@ function LineItem({ line, index }: { line: CartLine; index: number }) {
             </div>
           )}
           <div className={styles.itemPrice}>
-            {isGift || isBundleFree ? <><span className={styles.originalPrice}>{formatMoney(line.cost.subtotalAmount)}</span><strong className={styles.free}>Free</strong></> : <strong>{formatMoney(line.cost.totalAmount)}</strong>}
+            {isFree ? <><span className={styles.originalPrice}>{formatMoney(line.cost.subtotalAmount)}</span><strong className={styles.free}>Free</strong></> : <strong>{formatMoney(line.cost.totalAmount)}</strong>}
           </div>
         </div>
-        {isGift ? (
-          <div className={styles.giftChoices} role="group" aria-label="Choose your free gift">
-            {GIFT_OPTIONS.map((option) => <button key={option.id} type="button" disabled={pending || product.handle === option.handle} aria-pressed={product.handle === option.handle} onClick={() => mutate(() => setGiftPreference(option.id))}>{option.label}</button>)}
+        {giftOption && !photosOpen ? (
+          <div className={styles.giftLinePhotos}>
+            {photos > 0 ? (
+              // Tapping any of them reopens the set, ready to change.
+              <button type="button" className={styles.giftLineThumbs} disabled={pending} onClick={() => setPhotosOpen?.(true)} aria-label="Change your photos">
+                {savedPhotos.map((photo) => (
+                  // Already resized by Shopify's CDN.
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img key={photo.url} src={artworkThumbnail(photo.url, 120)} alt="" />
+                ))}
+              </button>
+            ) : null}
+            <span>{photos >= GIFT_PHOTOS ? `${GIFT_PHOTOS} photos added` : photos > 0 ? `${photos} of ${GIFT_PHOTOS} photos added` : `Needs ${GIFT_PHOTOS} photos`}</span>
+            <button type="button" className={photos >= GIFT_PHOTOS ? styles.offerApply : styles.giftSubmit} disabled={pending} onClick={() => setPhotosOpen?.(true)}>
+              {photos >= GIFT_PHOTOS ? "Change photos" : "Add photos"}
+            </button>
+          </div>
+        ) : null}
+        {setPhotos.length > 1 ? (
+          <div className={styles.giftLinePhotos}>
+            <div className={styles.giftLineThumbs}>
+              {setPhotos.map((photo, photoIndex) => (
+                // Already resized by Shopify's CDN.
+                // eslint-disable-next-line @next/next/no-img-element
+                <img key={photoIndex} src={artworkThumbnail(photo.url, 120)} alt="" />
+              ))}
+            </div>
+            <span>{setPhotos.length} photos added</span>
           </div>
         ) : null}
         {error ? <p className={styles.error} role="alert">{error}</p> : null}
       </div>
+      {giftOption && photosOpen ? <GiftPhotos option={giftOption} saved={savedPhotos} onClose={() => setPhotosOpen?.(false)} /> : null}
     </li>
   );
-}
-
-function DiscountForm({ cart }: { cart: Cart }) {
-  const { refresh } = useCart();
-  const formId = useId();
-  const [code, setCode] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [pending, startTransition] = useTransition();
-  const [open, setOpen] = useState(false);
-  // Managed bundle and gift codes are explained in plain language elsewhere.
-  const managed = new Set(MANAGED_DISCOUNT_CODES);
-  const applied = cart.discountCodes.filter((discount) => discount.applicable && !managed.has(discount.code));
-
-  function submit(event: React.FormEvent) {
-    event.preventDefault();
-    if (!code.trim() || pending) return;
-    setError(null);
-    startTransition(async () => {
-      try {
-        const result = await applyDiscount(code);
-        if (result.ok) setCode("");
-        else setError(result.message);
-        await refresh();
-      } catch {
-        setError("We couldn't apply this code. Please try again.");
-      }
-    });
-  }
-
-  return (
-    <div className={styles.discounts}>
-      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls={formId} className={styles.disclosure}>
-        <span><TagIcon className="size-4" aria-hidden="true" />Add a discount code</span><ChevronDownIcon className="size-4" aria-hidden="true" />
-      </button>
-      <div id={formId} hidden={!open}>
-        <form onSubmit={submit} className={styles.codeForm}>
-          <label htmlFor={`${formId}-input`} className="sr-only">Discount code</label>
-          <input id={`${formId}-input`} value={code} disabled={pending} onChange={(event) => { setCode(event.target.value); setError(null); }} placeholder="Enter code" autoComplete="off" autoCapitalize="characters" aria-invalid={Boolean(error)} aria-describedby={error ? `${formId}-error` : undefined} />
-          <button type="submit" disabled={pending || !code.trim()}>{pending ? "Applying…" : "Apply"}</button>
-        </form>
-        {error ? <p id={`${formId}-error`} role="alert" className={styles.error}>{error}</p> : null}
-      </div>
-      {applied.length > 0 ? <ul className={styles.appliedCodes}>{applied.map((discount) => <li key={discount.code}>
-        <CheckIcon className="size-3.5" aria-hidden="true" /><span>{discount.code}</span>
-        <button type="button" aria-label={`Remove ${discount.code}`} disabled={pending} onClick={() => startTransition(async () => {
-          try { const result = await removeDiscount(discount.code); if (!result.ok) { setOpen(true); setError(result.message); } await refresh(); }
-          catch { setOpen(true); setError("We couldn't remove this code. Please try again."); }
-        })}><CloseIcon className="size-3.5" aria-hidden="true" /></button>
-      </li>)}</ul> : null}
-    </div>
-  );
-}
-
-/** The customer's own uploaded artwork, resized without changing fulfilment. */
-function artworkThumbnail(url: string): string {
-  try {
-    const parsed = new URL(url);
-    if (parsed.hostname !== "cdn.shopify.com") return url;
-    parsed.searchParams.set("width", "240");
-    return parsed.toString();
-  } catch { return url; }
 }
 
 export function CartDrawer() {
@@ -345,16 +280,30 @@ function CartContents() {
   const { cart, close } = useCart();
   const [checkingOut, setCheckingOut] = useState(false);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
+  const [askGift, setAskGift] = useState(false);
+  const [giftPhotosOpen, setGiftPhotosOpen] = useState(false);
+  const giftOptionIds = useGiftOptionIds();
   const lines = cart?.lines.nodes ?? [];
-  // Exclude the free gift's original price from both the subtotal and savings.
-  // All amounts remain Shopify's confirmed figures, including order discounts.
-  const giftValue = lines.filter((line) => line.attributes.some((attribute) => attribute.key === GIFT_ATTRIBUTE) && Number(line.cost.totalAmount.amount) === 0)
-    .reduce((sum, line) => sum + Number(line.cost.subtotalAmount.amount), 0);
-  const discount = cart ? Math.max(0, cartDiscountTotal(cart) - giftValue) : 0;
+  // All amounts are Shopify's confirmed figures, including order discounts.
+  const discount = cart ? cartDiscountTotal(cart) : 0;
   const currency = cart?.cost.totalAmount.currencyCode ?? "INR";
-  const undiscounted = cart ? cartUndiscountedTotal(cart) - giftValue : 0;
+  const undiscounted = cart ? cartUndiscountedTotal(cart) : 0;
   const isEmpty = lines.length === 0;
-  const hasGift = lines.some((line) => line.attributes.some((attribute) => attribute.key === GIFT_ATTRIBUTE));
+  // In the cart but not yet printable: worth one question before checkout.
+  const unprintedGift = giftNeedsPhotos(cart);
+  const { refresh } = useCart();
+
+  async function checkout(target: Cart) {
+    setCheckingOut(true);
+    setCheckoutError(null);
+    try {
+      const outcome = await startCheckout(target);
+      if (outcome.via === "fastrr") setCheckingOut(false);
+    } catch {
+      setCheckingOut(false);
+      setCheckoutError("We couldn't open checkout. Please try again.");
+    }
+  }
   const bundle = cart ? appliedBundle(cart) : null;
   const freeShipping = cart?.cost.subtotalAmount.currencyCode === "INR" && amountToFreeShipping(Number(cart.cost.subtotalAmount.amount)) === 0;
   const money = (amount: number) => formatMoney({ amount: String(amount), currencyCode: currency });
@@ -375,35 +324,46 @@ function CartContents() {
         {cart ? <div className={styles.rewardTargets}>
           {bundle ? <p className={styles.appliedBundle}><CheckIcon className="size-4" aria-hidden="true" />{bundleLabel(bundle)} applied automatically.</p> : null}
           <BundleNudge cart={cart} />
-          <GiftMilestoneBar subtotal={cart.cost.subtotalAmount} bundleApplied={Boolean(bundle)} giftAdded={hasGift} />
+          <GiftCard cart={cart} optionIds={giftOptionIds} />
         </div> : null}
-        <ul className={`${styles.items} stagger-in`} aria-label="Cart items">{lines.map((line, index) => <LineItem key={line.id} line={line} index={index} />)}</ul>
+        <ul className={`${styles.items} stagger-in`} aria-label="Cart items">{lines.map((line, index) => <LineItem key={line.id} line={line} index={index} {...(isGiftLine(line) ? { photosOpen: giftPhotosOpen, setPhotosOpen: setGiftPhotosOpen } : {})} />)}</ul>
         {cart ? <div className={styles.extras}>
-          <DiscountSuggestion cart={cart} />
-          <DiscountForm cart={cart} />
-          <p className={styles.delivery}><TruckIcon className="size-4" aria-hidden="true" />Estimated arrival <strong>{deliveryEstimate().range}</strong></p>
+          <p className={styles.discountSuggestion}>
+            <TagIcon className="mt-px size-3.5 shrink-0" aria-hidden="true" />
+            <span>Have a coupon? Apply it at checkout.</span>
+          </p>
+          <PincodeCheck showEstimate className="mt-3.5 p-3" />
         </div> : null}
       </div>
       <footer className={styles.summary}>
         {discount > 0 ? <dl className={styles.breakdown}>
           <div><dt>Items subtotal</dt><dd>{money(undiscounted)}</dd></div>
-          <div className={styles.savings}><dt>Discounts</dt><dd>−{money(discount)}</dd></div>
+          {cart ? cartDiscountBreakdown(cart).map((part) => (
+            <div key={part.name} className={styles.savings}><dt>{discountName(part.name)}</dt><dd>−{money(part.amount)}</dd></div>
+          )) : null}
         </dl> : null}
-        <div className={styles.total} aria-live="polite" aria-atomic="true"><span>Total</span><strong>{cart ? formatMoney(cart.cost.totalAmount) : "—"}</strong></div>
-        <p className={styles.totalNote}>Tax included. {freeShipping ? "Free shipping." : "Shipping calculated at checkout."}</p>
+        <div className={styles.total} aria-live="polite" aria-atomic="true"><span>Total</span><strong>{cart ? formatMoney(cart.cost.totalAmount) : "…"}</strong></div>
+        <p className={styles.totalNote}>{freeShipping ? "Free shipping." : "Shipping calculated at checkout."} Extra {PREPAID_DISCOUNT_PERCENT}% off when you pay online; ₹{COD_FEE} fee on cash on delivery.</p>
+        {askGift && unprintedGift ? <div className={styles.giftPrompt} role="alert">
+          <p>Your free prints need {GIFT_PHOTOS} photos, one for each print.</p>
+          <div>
+            <button type="button" className={styles.giftSubmit} onClick={() => { setAskGift(false); setGiftPhotosOpen(true); }}>Add photos</button>
+            <button type="button" className={styles.offerApply} disabled={checkingOut} onClick={async () => {
+              setAskGift(false);
+              setCheckingOut(true);
+              await removeItem(unprintedGift.id);
+              const next = await refresh();
+              if (next?.checkoutUrl) await checkout(next);
+              else setCheckingOut(false);
+            }}>Continue without them</button>
+          </div>
+        </div> : null}
         {checkoutError ? <p role="alert" className={styles.error}>{checkoutError}</p> : null}
         <a href={cart?.checkoutUrl ?? "#"} aria-disabled={!cart?.checkoutUrl || checkingOut} aria-busy={checkingOut} className={styles.checkout} onClick={async (event) => {
           if (!cart?.checkoutUrl || checkingOut) { event.preventDefault(); return; }
           event.preventDefault();
-          setCheckingOut(true);
-          setCheckoutError(null);
-          try {
-            const outcome = await startCheckout(cart);
-            if (outcome.via === "fastrr") setCheckingOut(false);
-          } catch {
-            setCheckingOut(false);
-            setCheckoutError("We couldn't open checkout. Please try again.");
-          }
+          if (unprintedGift) { setAskGift(true); return; }
+          await checkout(cart);
         }}><LockIcon className="size-4" aria-hidden="true" />{checkingOut ? "Opening checkout…" : "Checkout"}<ArrowRightIcon className="size-4" aria-hidden="true" /></a>
         <p className={styles.reassurance}>Secure checkout <span aria-hidden="true">·</span> {REPLACEMENT_WINDOW_DAYS}-day replacement</p>
       </footer>

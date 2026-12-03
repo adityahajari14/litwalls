@@ -11,16 +11,28 @@
  * one unit — "buy 2, get 8" means 8 sets (24 panels total), not 8 panels.
  */
 
-import { isCustomSinglePoster } from "@/lib/custom-products";
+import { bundleLadderFor } from "@/lib/bundle-ladder.mjs";
+import { CUSTOM_ART_ATTRIBUTE, CUSTOM_CROP_ATTRIBUTE } from "@/lib/custom-poster";
 import { ENTRY_PRICE } from "@/lib/pricing";
-import { isCustomProduct, isSplitProduct } from "@/lib/product";
-import type { Cart } from "@/lib/shopify/types";
+import type { Cart, CartLine } from "@/lib/shopify/types";
 
 /** Must match the "Free shipping" rate's minimum in Settings → Shipping. */
 export const FREE_SHIPPING_THRESHOLD = 349;
 
 /** Flat rate below the threshold. Must match Shopify's shipping profile. */
 export const FLAT_SHIPPING_FEE = 80;
+
+/**
+ * Added to cash on delivery orders. Must match Fastrr → Settings → Shipping
+ * Settings → Default value → COD Charges, which is what actually charges it.
+ */
+export const COD_FEE = 49;
+
+/**
+ * Taken off orders paid online. Must match the Prepaid Discount percentage on
+ * the same Fastrr screen. Shopify's fallback checkout applies neither of these.
+ */
+export const PREPAID_DISCOUNT_PERCENT = 5;
 
 /** First-order flat discount. Must match a real Shopify code. */
 export const FIRST_ORDER_DISCOUNT = 100;
@@ -85,60 +97,147 @@ export function bundleFreeCount(bundle: Bundle): number {
 }
 
 /**
- * The gift-with-purchase.
+ * The gift-with-purchase: a pack of 5 photo prints.
  *
- * Kept as a separate concept from the bundle ladders because it is the one
- * lever here that costs almost nothing and does real work: a pack of 5 mini
- * prints is cheap to
- * produce, it puts the custom-print products in the customer's hands, and the
- * customer who has held one is the one who orders a ₹149 pack next time. That
- * makes it an acquisition cost, not a discount.
+ * A pack costs little to produce, puts the custom-print range in the
+ * customer's hands, and the customer who has held one is the one who orders a
+ * pack next time. Its own milestone, well past a typical single-poster order,
+ * so reaching it means the customer built a real basket.
  *
- * Its own milestone, not tied to the free-shipping threshold — the two used
- * to share a number by coincidence (both were 349), which read as one offer
- * with two names instead of two separate reasons to spend more. ₹799 is
- * comfortably past a typical single-poster order, so reaching it means the
- * customer built a real basket rather than adding one extra ₹79 print to
- * trip a threshold that happened to be nearby.
- *
- * A milestone on the ORDER, not on being a first order: anyone's basket
- * qualifies, not just someone who has never bought before. See
- * customerSubtotal in cart.ts for what counts toward it.
+ * It stacks with everything: a bundle discount and LIT100 included. The
+ * threshold is measured on what the cart charges, after bundle discounts.
+ * LIT100 is entered at checkout, so it isn't counted here.
  */
-export const GIFT_THRESHOLD = 799;
+export const GIFT_THRESHOLD = 798;
 
 /** One line describing the gift as a whole, for copy that doesn't need to
  *  single out either option. */
 export const GIFT_DESCRIPTION = "5 mini pocket prints or retro prints";
 
+/** Prints in a pack. The customer adds one photo for each, all of them. */
+export const GIFT_PHOTOS = 5;
+
 /**
- * The free gift, and the two Shopify behaviours that shape how it works.
+ * How the gift is made free, and why it is not a buy-X-get-Y.
  *
- * 1. **Shopify never adds the free item itself.** A buy-X-get-Y discount whose
- *    "get" product is absent from the cart is simply inapplicable. So the
- *    storefront adds the line (see syncCartGift) and the Shopify discount
- *    makes it cost nothing. Both halves are required.
- *
- * 2. **Only one buy-X-get-Y discount applies per order.** Verified on the live
- *    store 2026-08-20 across every combination: two BXGY discounts never both
- *    apply, whether both are codes, or one is an automatic discount, and
- *    regardless of what `combinesWith` says. With LIT4FOR7 on the cart the
- *    gift stayed at full price; with no bundle code it dropped to ₹0.
- *
- * Consequence: the gift is set up in Shopify as an AUTOMATIC discount (no code
- * to type) and it applies to orders that are not already taking a bundle. A
- * customer buying 7 posters gets the bundle, which is worth far more than the
- * gift — so this is the right way round, but it must be said honestly on the
- * site rather than implying the two stack.
+ * Shopify applies only one buy-X-get-Y per order, so a gift made that way
+ * could never be had together with a bundle. Instead the cart adds the real
+ * pack, marked GIFT_ATTRIBUTE, and puts this code on the cart: a fixed amount
+ * off the two gift variants, once per order, that combines with the bundles
+ * and LIT100. The site applies it only while the order qualifies and takes it
+ * off the moment it doesn't (enforceGift in shopify/cart.ts), and refuses it
+ * when typed. scripts/sync-discounts.mjs creates it.
  */
+export const GIFT_CODE = "LWG-L35BDKFSE6D5";
+
+export type GiftOption = {
+  /** Stable key stored in the preference cookie, never shown. */
+  id: "mini" | "retro";
+  label: string;
+  /** The real custom-print product. */
+  handle: string;
+  /** Which of its variants is the gift: the pack of 5. */
+  selections: Record<string, string>;
+};
+
+export const GIFT_OPTIONS: GiftOption[] = [
+  {
+    id: "mini",
+    label: "Mini pocket prints",
+    handle: "mini-pocket-prints-pack-of-5",
+    selections: { Quantity: "Set of 5" },
+  },
+  {
+    id: "retro",
+    label: "Retro prints",
+    handle: "retro-prints",
+    selections: { Size: '3.5" × 4.2"', Quantity: "Set of 5" },
+  },
+];
+
+export const DEFAULT_GIFT_OPTION: GiftOption["id"] = "mini";
+
+/**
+ * Which pack the customer picked. Not httpOnly: the cart drawer reads it to
+ * highlight the current choice without a round trip.
+ */
+export const GIFT_CHOICE_COOKIE = "litwalls_gift_choice";
+
+/** Set when the customer removes the gift, so the cart doesn't put it back. */
+export const GIFT_DECLINED_COOKIE = "litwalls_gift_declined";
+
+/** Marks a cart line as the gift, and travels onto the order. */
+export const GIFT_ATTRIBUTE = "_gift";
+
+export function isGiftLine(line: CartLine): boolean {
+  return line.attributes.some((attribute) => attribute.key === GIFT_ATTRIBUTE);
+}
+
+export function giftOptionForLine(line: CartLine): GiftOption | null {
+  return (
+    GIFT_OPTIONS.find(
+      (option) => option.handle === line.merchandise.product.handle,
+    ) ?? null
+  );
+}
+
+/** "Artwork 3" → 2; "Artwork" → 0. Null for any other key. */
+function photoIndex(key: string, name: string): number | null {
+  if (key === name) return 0;
+  const match = key.match(/ (\d+)$/);
+  return match && key === `${name} ${match[1]}` ? Number(match[1]) - 1 : null;
+}
+
+export type SavedGiftPhoto = { url: string; crop?: string };
+
+/**
+ * The photos attached to a line, in print order: "Artwork", "Artwork 2" …,
+ * each with its "Crop n" note if the crop could not be baked into the file.
+ */
+export function giftPhotos(line: CartLine): SavedGiftPhoto[] {
+  const photos: SavedGiftPhoto[] = [];
+  const crops = new Map<number, string>();
+
+  for (const { key, value } of line.attributes) {
+    const art = photoIndex(key, CUSTOM_ART_ATTRIBUTE);
+    if (art !== null && value) photos[art] = { url: value };
+    const crop = photoIndex(key, CUSTOM_CROP_ATTRIBUTE);
+    if (crop !== null && value) crops.set(crop, value);
+  }
+
+  return photos.flatMap((photo, index) =>
+    photo ? [{ ...photo, ...(crops.has(index) ? { crop: crops.get(index) } : {}) }] : [],
+  );
+}
+
+export function giftPhotoCount(line: CartLine): number {
+  return giftPhotos(line).length;
+}
+
+/** The gift line, if it is still waiting for some of its photos. */
+export function giftNeedsPhotos(cart: Cart | null): CartLine | null {
+  const gift = cart?.lines.nodes.find(isGiftLine);
+  return gift && giftPhotoCount(gift) < GIFT_PHOTOS ? gift : null;
+}
+
+/** What the customer is paying for everything except the gift. */
+export function giftQualifyingTotal(cart: Cart): number {
+  const gifts = cart.lines.nodes
+    .filter(isGiftLine)
+    .reduce((sum, line) => sum + Number(line.cost.totalAmount.amount), 0);
+
+  return Math.max(0, Number(cart.cost.totalAmount.amount) - gifts);
+}
+
+export function qualifiesForGift(cart: Cart): boolean {
+  return giftQualifyingTotal(cart) >= GIFT_THRESHOLD;
+}
+
 /**
  * The bundle Shopify has actually applied to this cart, if any.
  *
  * Read off `discountCodes[].applicable` — Shopify's verdict — not off how many
- * posters are in the basket. The gift used to be withheld whenever a cart had
- * merely *reached a rung's "buy" count*, so six posters (no bundle yet, that
- * needs seven) lost the gift for a discount they were not getting. Only a
- * bundle that is really being taken blocks the gift.
+ * posters are in the basket.
  */
 export function appliedBundle(cart: Cart): Bundle | null {
   for (const discount of cart.discountCodes) {
@@ -148,39 +247,6 @@ export function appliedBundle(cart: Cart): Bundle | null {
   }
   return null;
 }
-
-export type GiftOption = {
-  /** Stable key stored in the preference cookie — never shown to the customer. */
-  id: string;
-  label: string;
-  /** Must exist in Shopify and be in stock. */
-  handle: string;
-};
-
-/**
- * The two products a customer can choose between as their free gift. Both are
- * real, published Shopify products — `defaultVariant` (shopify/types.ts) picks
- * the cheapest variant of whichever one is chosen, which is the "5" both
- * descriptions promise (the Set of 5 tier on each).
- */
-export const GIFT_OPTIONS: GiftOption[] = [
-  { id: "mini", label: "Mini pocket prints", handle: "mini-pocket-prints-pack-of-5" },
-  { id: "retro", label: "Retro prints", handle: "retro-prints" },
-];
-
-export const DEFAULT_GIFT_OPTION = GIFT_OPTIONS[0].id;
-
-/**
- * Where the customer's pick is remembered. Not httpOnly: it's a display
- * preference, not a credential, and the cart drawer reads it straight off
- * `document.cookie` to highlight the current choice without a round trip —
- * `syncCartGift` (shopify/cart.ts) is the only place that treats it as
- * authoritative.
- */
-export const GIFT_CHOICE_COOKIE = "litwalls_gift_choice";
-
-/** Marks the line as ours, so the cart can withdraw it if the basket shrinks. */
-export const GIFT_ATTRIBUTE = "_gift";
 
 /** The cheapest thing on the site, for "from ₹X" copy. Re-exported so that
  *  offer components need only one import. */
@@ -197,6 +263,7 @@ const ALL_BUNDLES: Bundle[] = [...SINGLE_BUNDLES, ...SPLIT_BUNDLES];
 
 export const MANAGED_DISCOUNT_CODES: string[] = [
   ...ALL_BUNDLES.map((bundle) => bundle.code),
+  GIFT_CODE,
   ...RETIRED_BUNDLE_CODES,
 ];
 
@@ -212,11 +279,9 @@ export const MANAGED_DISCOUNT_CODES: string[] = [
  * A custom poster is a single poster like any other and counts on the single
  * ladder; the custom split poster counts on the split one.
  *
- * Not counted on either ladder:
- *   - the gift line, so a gift the cart handed out can never be what tips
- *     someone onto a rung;
- *   - mini and retro prints, which are packs of small prints rather than
- *     posters and are not covered by the bundle discounts in Shopify.
+ * Not counted on either ladder: the gift, accessories, and mini and retro
+ * prints, which are packs of small prints rather than posters. The rule is
+ * bundleLadderFor, shared with the Shopify lists the discounts point at.
  */
 export function bundleQuantities(cart: Cart): {
   singleQuantity: number;
@@ -226,16 +291,11 @@ export function bundleQuantities(cart: Cart): {
   let splitQuantity = 0;
 
   for (const line of cart.lines.nodes) {
-    if (line.attributes.some((attribute) => attribute.key === GIFT_ATTRIBUTE)) {
-      continue;
-    }
+    if (isGiftLine(line)) continue;
 
-    const { product } = line.merchandise;
-    if (isSplitProduct(product)) {
-      splitQuantity += line.quantity;
-    } else if (!isCustomProduct(product) || isCustomSinglePoster(product.handle)) {
-      singleQuantity += line.quantity;
-    }
+    const ladder = bundleLadderFor(line.merchandise.product);
+    if (ladder === "split") splitQuantity += line.quantity;
+    if (ladder === "single") singleQuantity += line.quantity;
   }
 
   return { singleQuantity, splitQuantity };

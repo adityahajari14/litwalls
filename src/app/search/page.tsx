@@ -50,7 +50,7 @@ export default async function SearchPage({
 
       {!term ? (
         <p className="mt-10 text-ink-600">
-          Search by title, character, film, band — anything on the poster.
+          Search by title, character, film, band or anything on the poster.
         </p>
       ) : products.length === 0 ? (
         <div className="mt-10">
@@ -59,7 +59,7 @@ export default async function SearchPage({
             <span className="font-medium">“{term}”</span>.
           </p>
           <p className="mt-1 text-ink-600 text-pretty">
-            Try a broader word — or have us print exactly what you had in mind.
+            Try a broader word, or have us print exactly what you had in mind.
           </p>
           <div className="mt-6 flex flex-wrap gap-3">
             <ButtonLink href="/products" variant="ghost">

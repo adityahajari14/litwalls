@@ -8,10 +8,10 @@
 .body { min-height: 0; flex: 1; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
 .shipping { padding: 18px 24px; border-bottom: 1px solid var(--color-ink-100); }
 .items { padding-inline: 24px; }
-.line { display: flex; gap: 16px; padding-block: 22px; border-bottom: 1px solid var(--color-ink-100); transition: opacity 180ms; }
+.line { display: flex; flex-wrap: wrap; gap: 16px; padding-block: 22px; border-bottom: 1px solid var(--color-ink-100); transition: opacity 180ms; }
 .pending { opacity: 0.55; }
 .thumbnail { position: relative; display: grid; width: 80px; height: 104px; flex-shrink: 0; overflow: hidden; place-items: center; border-radius: var(--radius-card); background: var(--color-ink-100); }
-.itemContent { min-width: 0; flex: 1; }
+.itemContent { min-width: 0; flex: 1 1 0; }
 .itemHeading { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
 .itemTitle { padding-top: 4px; font-size: 14px; font-weight: 500; line-height: 1.5; overflow-wrap: anywhere; transition: color 180ms; }
 .itemTitle:hover { color: var(--color-brand-700); }
@@ -42,7 +42,7 @@
 .disclosure { display: flex; width: 100%; min-height: 54px; align-items: center; justify-content: space-between; gap: 12px; color: var(--color-ink-800); font-size: 12px; font-weight: 500; text-align: left; cursor: pointer; }
 .disclosure > span { display: inline-flex; align-items: center; gap: 9px; }
 .disclosure > span > svg { flex-shrink: 0; color: var(--color-ink-500); }
-.disclosure[aria-expanded="true"] > svg, .personalisation[open] summary svg, .rewardChoice[open] summary svg { rotate: 180deg; }
+.disclosure[aria-expanded="true"] > svg, .personalisation[open] summary svg { rotate: 180deg; }
 .rewardTargets { display: grid; gap: 10px; padding: 14px 24px; border-bottom: 1px solid var(--color-ink-100); }
 .rewardTargets:empty { display: none; }
 .rewardCard { min-width: 0; padding: 12px; border: 1px solid var(--color-ink-200); border-radius: var(--radius-card); background: white; }
@@ -55,13 +55,31 @@
 .rewardNotice { margin-top: 5px; color: var(--color-ink-600); font-size: 10px; line-height: 1.7; }
 .rewardTrack { height: 4px; margin-top: 9px; overflow: hidden; border-radius: 4px; background: var(--color-ink-100); }
 .rewardTrack > span { display: block; height: 100%; border-radius: inherit; background: var(--color-brand-500); transition: width 300ms; }
-.rewardCard[data-state="bundle"] .rewardTrack > span { background: var(--color-ink-300); }
 .rewardCard[data-state="added"] .rewardTrack > span { background: var(--color-success); }
 .rewardCard[data-state="added"] .rewardDescription strong { color: var(--color-success); }
-.rewardChoice { margin-top: 4px; }
-.rewardChoice summary { display: flex; min-height: 36px; align-items: center; justify-content: space-between; gap: 10px; color: var(--color-ink-600); font-size: 10px; cursor: pointer; list-style: none; }
-.rewardChoice summary > span:last-child { display: inline-flex; align-items: center; gap: 5px; color: var(--color-ink-800); font-weight: 500; }
-.rewardChoice .giftChoices { margin-top: 4px; }
+.giftPhotos { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+.giftPhotos li { position: relative; min-width: 0; align-self: start; }
+.giftPhotos li[data-active] .giftPhotoOpen { outline: 2px solid var(--color-ink-950); outline-offset: 2px; }
+.giftPhotoOpen { display: block; width: 100%; border: 1px solid var(--color-ink-200); background: white; }
+.giftPhotoOpen img { aspect-ratio: 4 / 5; }
+.giftPhotoRemove { position: absolute; top: -8px; right: -8px; display: grid; width: 24px; height: 24px; place-items: center; border: 1px solid var(--color-ink-200); border-radius: 50%; background: white; color: var(--color-ink-700); }
+.giftActions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+.giftActions .offerApply { display: inline-flex; align-items: center; gap: 6px; }
+.giftSubmit { min-height: 40px; padding: 8px 14px; border-radius: var(--radius-card); background: var(--color-ink-950); color: white; font-size: 11px; font-weight: 500; }
+.giftSubmit:disabled { opacity: 0.4; }
+.giftCancel { min-height: 40px; padding: 8px 6px; color: var(--color-ink-600); font-size: 11px; text-decoration: underline; text-underline-offset: 3px; }
+.giftPanel { flex-basis: 100%; margin-top: 4px; padding: 12px; border: 1px solid var(--color-ink-200); border-radius: var(--radius-card); background: white; container-type: inline-size; }
+.giftEditor { margin-top: 12px; }
+.giftPhotoEmpty { display: flex; width: 100%; aspect-ratio: 4 / 5; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border: 1px dashed var(--color-ink-300); border-radius: 2px; background: var(--color-ink-50); color: var(--color-ink-600); font-size: 10px; }
+.giftPhotoEmpty:hover { border-color: var(--color-ink-950); color: var(--color-ink-950); }
+.giftLineThumbs { display: flex; flex-basis: 100%; flex-wrap: wrap; gap: 4px; }
+.giftLineThumbs img { width: 36px; aspect-ratio: 4 / 5; border: 1px solid var(--color-ink-200); object-fit: cover; }
+.giftEditorTitle { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; font-size: 12px; font-weight: 500; }
+.giftPhotoAdjust { display: inline-flex; width: 100%; min-height: 28px; align-items: center; justify-content: center; gap: 3px; margin-top: 4px; border-radius: var(--radius-card); color: var(--color-ink-800); font-size: 10px; font-weight: 500; text-decoration: underline; text-underline-offset: 3px; }
+.giftPhotoAdjust:disabled { color: var(--color-ink-950); text-decoration: none; }
+.giftLinePhotos { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; color: var(--color-ink-600); font-size: 11px; }
+.giftPrompt { margin-bottom: 12px; font-size: 12px; line-height: 1.6; }
+.giftPrompt div { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .appliedBundle { display: flex; align-items: flex-start; gap: 7px; color: var(--color-success); font-size: 12px; line-height: 1.7; }
 .appliedBundle svg { margin-top: 2px; flex-shrink: 0; }
 .discountSuggestion { display: flex; align-items: center; gap: 8px; padding-top: 12px; border-top: 1px solid var(--color-ink-100); font-size: 12px; line-height: 1.6; }
@@ -69,21 +87,7 @@
 .offerApply { min-height: 40px; padding: 8px 12px; border: 1px solid var(--color-ink-200); border-radius: var(--radius-card); font-size: 11px; font-weight: 500; }
 .offerApply:hover { border-color: var(--color-ink-950); }
 .offerApply:disabled { opacity: 0.5; }
-.codeForm { display: flex; gap: 8px; padding-bottom: 12px; }
-.codeForm input { width: 100%; min-width: 0; height: 44px; padding-inline: 12px; border: 1px solid var(--color-ink-200); border-radius: var(--radius-card); background: white; font-size: 16px; text-transform: uppercase; }
-.codeForm input::placeholder { color: var(--color-ink-500); font-size: 13px; text-transform: none; }
-.codeForm input:focus { outline: 2px solid var(--color-ink-800); outline-offset: 2px; }
-.codeForm input[aria-invalid="true"] { border-color: var(--color-brand-700); }
-.codeForm button { min-height: 44px; flex-shrink: 0; padding-inline: 16px; border-radius: var(--radius-card); background: var(--color-ink-950); color: white; font-size: 12px; }
-.codeForm button:disabled { opacity: 0.4; }
-.appliedCodes { display: flex; flex-wrap: wrap; gap: 8px; padding-bottom: 12px; }
-.appliedCodes li { display: inline-flex; max-width: 100%; align-items: center; gap: 6px; padding-left: 10px; border: 1px solid var(--color-success); border-radius: var(--radius-card); color: var(--color-success); font-size: 11px; }
-.appliedCodes li > span { overflow-wrap: anywhere; }
-.appliedCodes button { display: grid; width: 36px; height: 36px; flex-shrink: 0; place-items: center; }
 .error { margin-top: 6px; color: var(--color-brand-700); font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
-.delivery { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 14px; color: var(--color-ink-600); font-size: 11px; line-height: 1.7; }
-.delivery > svg { color: var(--color-ink-500); }
-.delivery strong { font-weight: 500; color: var(--color-ink-800); }
 .summary { flex-shrink: 0; padding: 20px 24px max(20px, env(safe-area-inset-bottom)); border-top: 1px solid var(--color-ink-200); background: white; box-shadow: 0 -8px 24px -20px rgb(17 16 16 / 18%); }
 .breakdown { display: grid; gap: 7px; padding-bottom: 14px; margin-bottom: 14px; border-bottom: 1px solid var(--color-ink-100); font-size: 12px; color: var(--color-ink-600); }
 .breakdown > div { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; }

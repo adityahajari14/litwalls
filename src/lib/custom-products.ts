@@ -21,6 +21,7 @@ export type OptionValue = {
   /** Pixel floor at ~250dpi, only present when this value affects print size. */
   minWidth?: number;
   minHeight?: number;
+  photoPrint?: PhotoPrintFormat;
 };
 
 export type OptionAxis = {
@@ -30,6 +31,14 @@ export type OptionAxis = {
 };
 
 export type CustomProductKind = "poster" | "split" | "retro" | "mini";
+
+export type PhotoPrintFormat = {
+  label: string;
+  widthMm: number;
+  heightMm: number;
+  /** Border insets as fractions of the paper width. */
+  border: { side: number; top: number; bottom: number };
+};
 
 export type CustomProductConfig = {
   kind: CustomProductKind;
@@ -44,6 +53,7 @@ export type CustomProductConfig = {
   sizingAxis?: string;
   /** Fixed resolution requirement, for a product whose size never varies (Mini Pocket Prints). */
   fixedResolution?: { minWidth: number; minHeight: number };
+  fixedPhotoPrint?: PhotoPrintFormat;
   /**
    * The customer uploads ONE image spanning this many panels side by side —
    * only set for the split poster. Widens the resolution requirement instead
@@ -61,6 +71,10 @@ const SIZE_AXIS_FROM_PRINT_SIZES: OptionAxis = {
     minHeight: size.minHeight,
   })),
 };
+
+// The original classic Retro Prints template has a square artwork window.
+const RETRO_BORDER = { side: 0.0435, top: 0.045, bottom: 0.242 };
+const MINI_POCKET_WIDTH_MM = 63.5;
 
 export const CUSTOM_PRODUCTS: CustomProductConfig[] = [
   {
@@ -103,8 +117,14 @@ export const CUSTOM_PRODUCTS: CustomProductConfig[] = [
       {
         name: "Size",
         values: [
-          { value: '3.5" × 4.2"', detail: "89 × 107 mm", minWidth: 875, minHeight: 1050 },
-          { value: "A6", detail: "105 × 148 mm", minWidth: 1033, minHeight: 1457 },
+          {
+            value: '3.5" × 4.2"', detail: "89 × 107 mm", minWidth: 875, minHeight: 1050,
+            photoPrint: { label: "3.5″ × 4.2″", widthMm: 88.9, heightMm: 106.68, border: RETRO_BORDER },
+          },
+          {
+            value: "A6", detail: "105 × 148 mm", minWidth: 1033, minHeight: 1457,
+            photoPrint: { label: "A6 · 105 × 148 mm", widthMm: 105, heightMm: 148, border: RETRO_BORDER },
+          },
         ],
       },
       {
@@ -120,6 +140,17 @@ export const CUSTOM_PRODUCTS: CustomProductConfig[] = [
     tagline: "Your photos, wallet-sized.",
     // Fixed 2.5" × 3.5" — not a Shopify option, since it never varies.
     fixedResolution: { minWidth: 625, minHeight: 875 },
+    fixedPhotoPrint: {
+      label: "2.5″ × 3.5″",
+      widthMm: MINI_POCKET_WIDTH_MM,
+      heightMm: 88.9,
+      // The gallery mockups show a bottom border of about 14 mm at this sheet size.
+      border: {
+        side: 3 / MINI_POCKET_WIDTH_MM,
+        top: 3 / MINI_POCKET_WIDTH_MM,
+        bottom: 14 / MINI_POCKET_WIDTH_MM,
+      },
+    },
     axes: [
       {
         name: "Quantity",
@@ -133,18 +164,17 @@ export function customProductConfig(handle: string): CustomProductConfig | null 
   return CUSTOM_PRODUCTS.find((product) => product.handle === handle) ?? null;
 }
 
-/**
- * Whether a custom product is a single poster — the one custom product that
- * counts on the single-poster bundle ladder alongside the catalogue posters.
- * Seven custom posters earn "buy 4, get 3 free" exactly as seven catalogue
- * ones do, or any mix of the two. The split poster has its own ladder, and
- * mini and retro prints are packs of small prints, not posters.
- *
- * `scripts/sync-discounts.mjs` reads the same `kind: "poster"` entries to
- * scope the Shopify discounts, so the two cannot disagree.
- */
-export function isCustomSinglePoster(handle: string): boolean {
-  return customProductConfig(handle)?.kind === "poster";
+function selectedSize(config: CustomProductConfig, selections: Record<string, string>) {
+  const name = config.sizingAxis;
+  if (!name) return undefined;
+
+  return config.axes.find((axis) => axis.name === name)?.values.find(
+    (option) => option.value === selections[name],
+  );
+}
+
+export function photoPrintFormatFor(config: CustomProductConfig, selections: Record<string, string>) {
+  return config.fixedPhotoPrint ?? selectedSize(config, selections)?.photoPrint;
 }
 
 /**
@@ -167,9 +197,8 @@ export function resolutionRequirementFor(
 
   if (config.fixedResolution) {
     base = config.fixedResolution;
-  } else if (config.sizingAxis) {
-    const axis = config.axes.find((a) => a.name === config.sizingAxis);
-    const value = axis?.values.find((v) => v.value === selections[config.sizingAxis!]);
+  } else {
+    const value = selectedSize(config, selections);
     if (value?.minWidth && value?.minHeight) {
       base = { minWidth: value.minWidth, minHeight: value.minHeight };
     }
@@ -184,7 +213,8 @@ export function resolutionRequirementFor(
 }
 
 /**
- * The shape the print will actually be, in display orientation.
+ * The shape of the artwork area, in display orientation. For photo prints the
+ * crop fills the window inside the white paper borders.
  *
  * `resolutionRequirementFor` above is deliberately orientation-agnostic — it
  * only cares whether an image has enough pixels — but the upload preview has
@@ -202,6 +232,14 @@ export function printAspectFor(
   config: CustomProductConfig,
   selections: Record<string, string>,
 ): { width: number; height: number } | null {
+  const photo = photoPrintFormatFor(config, selections);
+  if (photo) {
+    return {
+      width: photo.widthMm * (1 - 2 * photo.border.side),
+      height: photo.heightMm - photo.widthMm * (photo.border.top + photo.border.bottom),
+    };
+  }
+
   const requirement = resolutionRequirementFor(config, selections);
   if (!requirement) return null;
 
@@ -223,4 +261,21 @@ export function selectionsComplete(
   selections: Record<string, string>,
 ): boolean {
   return config.axes.every((axis) => Boolean(selections[axis.name]));
+}
+
+/**
+ * Photos the customer uploads for these selections: one for each print in a
+ * photo set ("Set of 10" → 10), one for a poster.
+ *
+ * Read from the real option value rather than stored separately, so the count
+ * can never disagree with what the variant is: the server checks it the same
+ * way (addCustomUpload).
+ */
+export function photoCountFor(
+  config: CustomProductConfig,
+  selections: Record<string, string>,
+): number {
+  if (config.kind !== "retro" && config.kind !== "mini") return 1;
+  const match = selections.Quantity?.match(/^Set of (\d+)$/);
+  return match ? Number(match[1]) : 1;
 }

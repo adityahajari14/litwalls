@@ -14,7 +14,10 @@ import { Footer } from "@/components/layout/footer";
 import { Header } from "@/components/layout/header";
 import { SubscribePopup } from "@/components/marketing/subscribe-popup";
 import { MotionEnhancements } from "@/components/motion-enhancements";
-import { getAllCollections } from "@/lib/shopify/products";
+import {
+  getAllCollections,
+  getSplitCountsByCollection,
+} from "@/lib/shopify/products";
 import { SITE_URL } from "@/lib/site";
 import "./globals.css";
 
@@ -34,7 +37,7 @@ const bebas = Bebas_Neue({
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: "Litwalls — Posters that make your walls talk",
+    default: "Litwalls | Posters that make your walls talk",
     template: "%s | Litwalls",
   },
   description:
@@ -63,7 +66,14 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>) {
   // Match the homepage's complete collection list, including customer uploads.
-  const collections = await getAllCollections();
+  const [collections, splitCounts] = await Promise.all([
+    getAllCollections(),
+    // Only the split menu depends on this; the link works without it.
+    getSplitCountsByCollection().catch((error) => {
+      console.error("Could not load split poster collections", error);
+      return {};
+    }),
+  ]);
 
   return (
     <html
@@ -90,7 +100,7 @@ export default async function RootLayout({
         <CartProvider>
           <CartLoader />
           <AnnouncementBar />
-          <Header collections={collections} />
+          <Header collections={collections} splitCounts={splitCounts} />
           <main id="main" className="flex flex-1 flex-col">
             {children}
           </main>

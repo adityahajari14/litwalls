@@ -4,7 +4,7 @@ import {
   FREE_SHIPPING_THRESHOLD,
 } from "@/lib/offers";
 import { formatMoney } from "@/lib/money";
-import { DISPATCH_HOURS } from "@/lib/company";
+import { DISPATCH_DAYS } from "@/lib/company";
 
 export function AnnouncementBar() {
   const threshold = formatMoney({
@@ -24,7 +24,7 @@ export function AnnouncementBar() {
     // promo when all three slots are money off, and this is the claim in the
     // set that a competitor has to actually match rather than just undercut.
     {
-      text: `Dispatched within ${DISPATCH_HOURS} hours`,
+      text: `Dispatched within ${DISPATCH_DAYS} days`,
       className: "hidden sm:flex",
     },
     {

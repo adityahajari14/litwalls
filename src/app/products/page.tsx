@@ -5,17 +5,7 @@ import { CatalogueToolbar } from "@/components/catalogue/catalogue-toolbar";
 import { ProductFeed } from "@/components/catalogue/product-feed";
 import { ButtonLink } from "@/components/ui/button";
 import { Container } from "@/components/ui/container";
-import {
-  buildProductQuery,
-  hasActiveFilters,
-  priceBandsFor,
-  sortOption,
-} from "@/lib/catalogue";
-import {
-  getCatalogueFacets,
-  getCataloguePage,
-  getProductCount,
-} from "@/lib/shopify/products";
+import { getProductListing } from "@/lib/product-listing";
 
 export const metadata: Metadata = {
   title: "All posters",
@@ -28,26 +18,24 @@ const PAGE_SIZE = 24;
 export default async function ProductsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ sort?: string; size?: string; price?: string }>;
+  searchParams: Promise<{
+    sort?: string | string[];
+    format?: string | string[];
+    collection?: string | string[];
+  }>;
 }) {
-  const { sort, size, price } = await searchParams;
-  const option = sortOption(sort);
+  const query = await searchParams;
+  const first = (value: string | string[] | undefined) =>
+    Array.isArray(value) ? value[0] : value;
+  const sort = first(query.sort);
 
-  // Facets first: the query depends on which filters are real, so a value from
-  // a stale bookmark can't produce a query that matches nothing.
-  const [facets, total] = await Promise.all([
-    getCatalogueFacets(),
-    getProductCount(),
-  ]);
-  const bands = priceBandsFor(facets.priceMin, facets.priceMax);
-
-  const page = await getCataloguePage({
-    first: PAGE_SIZE,
-    query: buildProductQuery({ size, price, sizes: facets.sizes, bands }),
-    ...option.product,
+  const listing = await getProductListing({
+    sort,
+    format: first(query.format),
+    collection: first(query.collection),
+    pageSize: PAGE_SIZE,
   });
-
-  const filtered = hasActiveFilters({ size, price, sizes: facets.sizes, bands });
+  const filtered = Boolean(listing.format || listing.collection);
 
   return (
     <Container className="py-12 lg:py-16">
@@ -56,8 +44,8 @@ export default async function ProductsPage({
           All posters
         </h1>
         <p className="mt-3 text-ink-600 text-pretty">
-          Every print we make, on 300gsm matte paper. Mix and match any designs
-          — the bundle discount applies across the whole catalogue.
+          Every print we make, on 300gsm matte paper. Mix and match any designs.
+          The bundle discount applies across the whole catalogue.
         </p>
       </header>
 
@@ -66,15 +54,18 @@ export default async function ProductsPage({
       <Suspense fallback={<div className="mt-10 h-32" />}>
         <div className="mt-10">
           <CatalogueToolbar
-            total={total}
-            showing={page.products.length}
-            sizes={facets.sizes}
-            bands={bands}
+            total={listing.total}
+            showing={listing.products.length}
+            formats={listing.formats}
+            formatTotal={listing.formatTotal}
+            collections={listing.collections}
+            activeFormat={listing.format}
+            activeCollection={listing.collection}
           />
         </div>
 
         <div className="mt-10">
-          {page.products.length === 0 ? (
+          {listing.products.length === 0 ? (
             <div className="py-8">
               <p className="text-ink-900">
                 {filtered
@@ -83,7 +74,7 @@ export default async function ProductsPage({
               </p>
               <p className="mt-1 text-ink-600 text-pretty">
                 {filtered
-                  ? "Try widening the price range or clearing the size."
+                  ? "Try another print type or collection."
                   : "Add some in your Shopify admin and they'll appear here."}
               </p>
               {filtered ? (
@@ -97,10 +88,10 @@ export default async function ProductsPage({
             </div>
           ) : (
             <ProductFeed
-              key={`${sort ?? ""}|${size ?? ""}|${price ?? ""}`}
-              initialProducts={page.products}
-              initialCursor={page.endCursor}
-              initialHasNextPage={page.hasNextPage}
+              key={`${sort ?? ""}|${listing.format ?? ""}|${listing.collection ?? ""}`}
+              initialProducts={listing.products}
+              initialCursor={listing.endCursor}
+              initialHasNextPage={listing.hasNextPage}
               pageSize={PAGE_SIZE}
             />
           )}

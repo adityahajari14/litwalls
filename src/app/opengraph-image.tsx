@@ -14,7 +14,7 @@ import { FREE_SHIPPING_THRESHOLD } from "@/lib/offers";
 import { ENTRY_PRICE } from "@/lib/pricing";
 
 export const alt =
-  "Litwalls — 300gsm matte posters for your space";
+  "Litwalls: 300gsm matte posters for your space";
 export const size = OG_SIZE;
 export const contentType = OG_CONTENT_TYPE;
 

@@ -56,6 +56,10 @@ export function printSize(id: string) {
   return PRINT_SIZES.find((size) => size.id === id) ?? null;
 }
 
+export function printSizeForOption(value: string) {
+  return printSize(value.toUpperCase().replace(/[\s"″“”]/g, "").replace(/[×X]/g, "x"));
+}
+
 export function isAcceptedMimeType(type: string) {
   return (ACCEPTED_MIME_TYPES as readonly string[]).includes(type);
 }

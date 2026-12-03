@@ -33,12 +33,8 @@ const DEFAULT_WEIGHT_KG = Number(process.env.SHIPROCKET_DEFAULT_WEIGHT ?? 0.3);
 
 export type Serviceability = {
   serviceable: boolean;
-  /** Business days to delivery, when Shiprocket gives a usable figure. */
+  /** Transit days after dispatch, when Shiprocket gives a usable figure. */
   days: number | null;
-  /** Whether any available courier offers cash on delivery to this PIN. */
-  cod: boolean;
-  /** Courier used for the quoted estimate, for the "via X" line. */
-  courier: string | null;
 };
 
 type TokenCache = { token: string; expiresAt: number };
@@ -50,6 +46,13 @@ type TokenCache = { token: string; expiresAt: number };
  */
 let tokenCache: TokenCache | null = null;
 let inFlight: Promise<string | null> | null = null;
+
+/**
+ * After a refused login, wait before trying again. Shiprocket blocks the user
+ * after repeated failures, and retrying on every lookup keeps it blocked.
+ */
+const LOGIN_RETRY_MS = 30 * 60 * 1000;
+let retryLoginAfter = 0;
 
 function credentials() {
   const email = process.env.SHIPROCKET_EMAIL;
@@ -68,6 +71,11 @@ async function login(): Promise<string | null> {
 
   if (tokenCache && tokenCache.expiresAt > Date.now()) return tokenCache.token;
 
+  if (retryLoginAfter > Date.now()) {
+    console.warn("Shiprocket login skipped: waiting after a refused login.");
+    return null;
+  }
+
   // Collapse concurrent callers onto one login rather than firing several.
   if (inFlight) return inFlight;
 
@@ -80,7 +88,17 @@ async function login(): Promise<string | null> {
         cache: "no-store",
       });
 
-      if (!response.ok) return null;
+      if (!response.ok) {
+        retryLoginAfter = Date.now() + LOGIN_RETRY_MS;
+        const reason = await response
+          .json()
+          .then((body: { message?: string }) => body.message)
+          .catch(() => undefined);
+        console.error(
+          `Shiprocket refused the API login (${response.status}): ${reason ?? "no reason given"}`,
+        );
+        return null;
+      }
 
       const data = (await response.json()) as { token?: string };
       if (!data.token) return null;
@@ -98,11 +116,17 @@ async function login(): Promise<string | null> {
 }
 
 type CourierCompany = {
-  courier_name?: string;
   etd?: string;
   estimated_delivery_days?: string | number;
-  cod?: number | string;
+  rate?: number | string;
+  freight_charge?: number | string;
 };
+
+/** What shipping with this courier costs us; unpriced couriers sort last. */
+function price(courier: CourierCompany): number {
+  const value = Number(courier.rate ?? courier.freight_charge);
+  return Number.isFinite(value) && value > 0 ? value : Number.MAX_SAFE_INTEGER;
+}
 
 /**
  * Shiprocket reports transit time in two shapes depending on courier:
@@ -132,10 +156,8 @@ export function isValidPincode(pincode: string): boolean {
 /**
  * Whether we can deliver to a PIN code, and how long it takes.
  *
- * Picks the fastest serviceable courier rather than the cheapest — the number
- * shown to the shopper has to be one the business is comfortable being held
- * to, and quoting the slowest option to be safe is how a good delivery promise
- * stops converting.
+ * Quotes the cheapest serviceable courier, because that is the one the business
+ * ships with. Quoting a faster, dearer one would promise a date we then miss.
  */
 export async function checkServiceability(
   pincode: string,
@@ -165,7 +187,10 @@ export async function checkServiceability(
       tokenCache = null;
       return null;
     }
-    if (!response.ok) return null;
+    if (!response.ok) {
+      console.error(`Shiprocket serviceability failed (${response.status}).`);
+      return null;
+    }
 
     const data = (await response.json()) as {
       data?: { available_courier_companies?: CourierCompany[] };
@@ -173,24 +198,20 @@ export async function checkServiceability(
 
     const couriers = data.data?.available_courier_companies ?? [];
     if (couriers.length === 0) {
-      return { serviceable: false, days: null, cod: false, courier: null };
+      return { serviceable: false, days: null };
     }
 
     const rated = couriers
       .map((courier) => ({ courier, days: transitDays(courier) }))
       .filter((entry) => entry.days !== null)
-      .sort((a, b) => (a.days ?? 0) - (b.days ?? 0));
+      .sort(
+        (a, b) =>
+          price(a.courier) - price(b.courier) || (a.days ?? 0) - (b.days ?? 0),
+      );
 
-    const fastest = rated[0];
+    const cheapest = rated[0];
 
-    return {
-      serviceable: true,
-      days: fastest?.days ?? null,
-      cod: couriers.some(
-        (courier) => Number(courier.cod) === 1 || courier.cod === "1",
-      ),
-      courier: fastest?.courier.courier_name ?? null,
-    };
+    return { serviceable: true, days: cheapest?.days ?? null };
   } catch {
     return null;
   }

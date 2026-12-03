@@ -1,0 +1,64 @@
+.scene {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 4 / 3;
+  border-radius: var(--radius-card);
+  background: #8c6d56;
+  container-type: inline-size;
+}
+
+.mount {
+  position: absolute;
+  display: flex;
+  left: var(--print-x, 50%);
+  top: var(--print-y, 40%);
+  width: var(--print-width);
+  transform: translate(-50%, -50%) rotate(var(--print-rotation, 0deg));
+}
+
+.paper {
+  flex: 1;
+  min-width: 0;
+  padding: var(--paper-border, 0);
+  background: #f8f4eb;
+}
+
+.paper,
+.photoPaper {
+  box-shadow: 0.35cqw 0.65cqw 0.9cqw rgb(30 14 7 / 36%);
+}
+
+.artwork {
+  position: relative;
+  overflow: hidden;
+  background: white;
+}
+
+.crop {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  max-width: none;
+}
+
+.poster {
+  --print-width: 29%;
+  --paper-border: 0.65cqw;
+}
+
+.split {
+  --print-width: 66%;
+}
+
+.split .mount {
+  gap: clamp(1px, 0.4cqw, 3px);
+}
+
+.split .paper {
+  box-shadow: 0 0.25cqw 0.5cqw rgb(30 14 7 / 24%);
+}
+
+.tabletop {
+  --print-y: 51%;
+  --print-rotation: -8deg;
+}

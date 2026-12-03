@@ -1,0 +1,13 @@
+{
+  "generator": "Built-in image_gen tool",
+  "prompt": "Use case: product-mockup. Premium editorial product photograph for the right-hand image panel of a Litwalls bulk and corporate poster enquiry page. Landscape 4:3 composition. Shoot from a 35-degree elevated angle over a dark walnut studio worktable. A well-organized short stack of many large unframed matte poster sheets fills the centre foreground, with visible individual paper edges and the orange Oppenheimer artwork on top. A second shallow stack just behind it on the left shows the black and orange Spirited Away poster, and a third shallow stack behind it toward the right shows the white BMW M4 design. From the three supplied shop mockups use only the exact printed rectangular artwork regions, ignoring their rooms, computer screens, desks and props. Preserve their artwork subjects, title typography and colours. The stacks lie flat, with the top prints offset naturally so each artwork remains recognisable. Subtle amber window light from upper left, warm neutral shadows, rich charcoal, orange, paper white and walnut colours, sharp honest detail in the matte paper, refined realistic photography. Composition fills the whole image, with sufficient margin around the three top artworks to crop slightly at edges on phones. No added text, badges, price tags, logos outside the original artwork, people, fake invoice, manufacturing equipment, client branding, mess, frames, boxes or shipping materials. Make it clearly a substantial group of real posters prepared together.",
+  "references": [
+    "public/collections/poster-art/oppenheimer-01-movies-posters.webp",
+    "public/brand/hero-products/spirited-away-01-anime-posters.webp",
+    "public/collections/poster-art/bmw-m4-03-cars-posters.webp"
+  ],
+  "outputs": [
+    "public/brand/bulk-print-stacks.webp",
+    "public/brand/bulk-print-stacks-mobile.webp"
+  ]
+}

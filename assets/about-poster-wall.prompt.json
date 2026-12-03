@@ -1,0 +1,13 @@
+{
+  "generator": "Built-in image_gen tool",
+  "prompt": "Use case: product-mockup. Create a high-impact editorial interior photograph for the hero of Litwalls, an independent poster shop About page. Landscape 2:1. View straight on at a modest but beautifully composed real apartment corner. Exactly three UNFRAMED physical matte wall posters grouped at the right, mounted with edges flat against warm charcoal plaster. Use the rectangular printed artwork region from each of the three attached storefront product mockups and ignore their office walls and desks. The central, largest print is the blue-sky Truman Show stairs design from reference 1, with its exact artwork composition and printed title. The smaller print below and to its left shows the white Porsche on a concrete track from reference 2. The slightly higher print right of the central print shows the red-clad artist under golden lights from reference 3, with the design's existing lettering. All three readable prints stay in the range x=48%-95%, y=12%-79%, close enough to keep the whole group visible in the right-half crop. Beneath the posters, a low walnut console with a small amber lamp at far right and a few records hints at an everyday room. Warm amber light skims the wall from the right, making the blue, red and off-white print colors pop. Away from the right, the LEFT 44 percent of the photo is empty nearly black charcoal wall, with no objects or highlights, intended for a live text overlay. Rich contrast, natural shadows, authentic paper without thick frames or reflective glass, tasteful lived-in styling, warm independent print shop campaign aesthetic. No people, extra prints, added typography, price tags, store signage, wall stickers or watermarks.",
+  "references": [
+    "public/brand/hero-products/the-truman-show-01-movies-posters.webp",
+    "public/collections/poster-art/porsche-gt3-rs-03-cars-posters.webp",
+    "public/collections/poster-art/the-weeknd-08-after-hours-music-posters.webp"
+  ],
+  "outputs": [
+    "public/brand/about-poster-wall.webp",
+    "public/brand/about-poster-wall-mobile.webp"
+  ]
+}

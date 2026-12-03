@@ -1,82 +1,144 @@
-import type { Metadata } from "next";
+﻿import type { Metadata } from "next";
+import Image from "next/image";
+import Link from "next/link";
 
+import { ArrowRightIcon, ChatIcon, CheckIcon, ImageIcon, MailIcon, UploadIcon } from "@/components/icons";
 import { ButtonLink } from "@/components/ui/button";
-import { ProsePage } from "@/components/ui/prose-page";
-import { BULK_MIN_QUANTITY, SUPPORT_EMAIL, SUPPORT_RESPONSE } from "@/lib/company";
+import { Container } from "@/components/ui/container";
+import { BULK_MIN_QUANTITY, BULK_WHATSAPP_NUMBER, SUPPORT_EMAIL } from "@/lib/company";
+import { priceGroup } from "@/lib/pricing";
+import { absoluteUrl } from "@/lib/site";
+import styles from "./bulk.module.css";
+
+const ENQUIRY_DETAILS = [
+  { label: "Quantity and size", hint: "An estimate is fine if you’re still planning." },
+  { label: "Designs or artwork", hint: "Share links to catalogue designs or tell us about your files." },
+  { label: "Delivery postcode and date", hint: "Include the date you need the prints in hand." },
+];
+
+const enquiryBody = [
+  "Hi Litwalls,",
+  "",
+  "I'd like a quote for a bulk poster order.",
+  "",
+  ...ENQUIRY_DETAILS.map(({ label }) => label + ": "),
+].join("\r\n");
+
+const emailHref = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent("Bulk poster enquiry")}&body=${encodeURIComponent(enquiryBody)}`;
+const whatsappHref = `https://wa.me/${BULK_WHATSAPP_NUMBER.slice(1)}?text=${encodeURIComponent(enquiryBody)}`;
+const posterSizes = priceGroup("poster")?.tiers.map(({ label }) => label).join(" · ");
 
 export const metadata: Metadata = {
   title: "Bulk & corporate orders",
-  description: `Tiered pricing on orders over ${BULK_MIN_QUANTITY} posters — cafés, offices, gyms, hostels and college fests.`,
+  description: `Request a quote for ${BULK_MIN_QUANTITY} posters or more. Choose designs from the Litwalls catalogue or print your own artwork in any size we offer online.`,
+  alternates: { canonical: absoluteUrl("/bulk") },
 };
 
 export default function BulkPage() {
   return (
-    <ProsePage
-      title="Bulk & corporate"
-      intro={`Kitting out a café, an office, a gym, a hostel floor or a college fest? Orders over ${BULK_MIN_QUANTITY} posters get tiered pricing.`}
-    >
-      <h2>What we can do</h2>
-      <ul>
-        <li>
-          <span>
-            <strong>Our catalogue, in volume.</strong> Any mix of designs — it
-            doesn&apos;t have to be {BULK_MIN_QUANTITY} of the same poster.
-          </span>
-        </li>
-        <li>
-          <span>
-            <strong>Your artwork.</strong> Branded prints, event posters, team
-            photos, menu boards. Same paper, same inks.
-          </span>
-        </li>
-        <li>
-          <span>
-            <strong>Sizes beyond A3.</strong> Not on the site, but available for
-            bulk runs. Tell us the wall and we&apos;ll tell you what fits.
-          </span>
-        </li>
-        <li>
-          <span>
-            <strong>A single invoice with GST.</strong> Because your finance
-            team is going to ask.
-          </span>
-        </li>
-      </ul>
+    <Container className={styles.page}>
+      <header className={styles.hero}>
+        <div className={styles.heroCopy}>
+          <p className={styles.eyebrow}>For businesses and events</p>
+          <h1>Bulk <span>poster orders.</span></h1>
+          <p className={styles.intro}>
+            Ordering <strong>{BULK_MIN_QUANTITY} posters or more</strong> for your
+            café, office, or event? Choose designs from our catalogue or send
+            us your own artwork for a quote.
+          </p>
+          <div className={styles.heroActions}>
+            <ButtonLink href={whatsappHref} className={styles.quoteButton}>
+              <ChatIcon className="size-4 shrink-0" aria-hidden="true" /> WhatsApp us
+            </ButtonLink>
+            <ButtonLink href={emailHref} variant="ghost" className={styles.emailButton}>
+              <MailIcon className="size-4 shrink-0" aria-hidden="true" /> Email us
+            </ButtonLink>
+            <Link href="#quote-details" className={styles.textLink}>What to include</Link>
+          </div>
+        </div>
+        <picture className={styles.heroImage}>
+          <source media="(max-width: 639px)" srcSet="/brand/bulk-print-stacks-mobile.webp" />
+          <Image
+            src="/brand/bulk-print-stacks.webp"
+            alt="Stacks of matte prints showing catalogue poster designs"
+            fill
+            loading="eager"
+            fetchPriority="high"
+            unoptimized
+          />
+        </picture>
+      </header>
 
-      <h2>What it costs</h2>
-      <p>
-        Pricing is tiered by quantity and depends on the sizes and whether
-        we&apos;re printing your artwork or ours, so we quote rather than
-        publish a table we&apos;d have to caveat. Volume discounts start at{" "}
-        {BULK_MIN_QUANTITY} posters and get better from there.
-      </p>
+      <section className={styles.options} aria-labelledby="options-title">
+        <h2 id="options-title">What we can print.</h2>
+        <div className={styles.optionGrid}>
+          <div className={styles.option}>
+            <ImageIcon className={styles.optionIcon} aria-hidden="true" />
+            <div>
+              <h3>Catalogue posters</h3>
+              <p>
+                Browse our collections and send us links to the designs
+                you’re interested in. Include the quantity of each design
+                so we can quote for the full order.
+              </p>
+              <Link href="/collections" className={styles.textLink}>
+                Browse collections <ArrowRightIcon className="size-4" aria-hidden="true" />
+              </Link>
+            </div>
+          </div>
+          <div className={styles.option}>
+            <UploadIcon className={styles.optionIcon} aria-hidden="true" />
+            <div>
+              <h3>Your own artwork</h3>
+              <p>
+                Tell us about your artwork, event graphics, or team photos.
+                Share the files if they’re ready so we can check the size
+                and format before printing.
+              </p>
+              <Link href="/custom" className={styles.textLink}>
+                Explore custom prints <ArrowRightIcon className="size-4" aria-hidden="true" />
+              </Link>
+            </div>
+          </div>
+        </div>
+        <div className={styles.sizes}>
+          <p>All poster sizes listed on the website are available for bulk orders.</p>
+          {posterSizes ? <p><strong>Standard poster sizes</strong> <span>{posterSizes}</span></p> : null}
+        </div>
+      </section>
 
-      <h2>How to start</h2>
-      <p>
-        Email <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a> with
-        roughly what you need — how many, what sizes, and whether you have
-        artwork or want us to pull from the catalogue. Rough numbers are fine;
-        we&apos;d rather quote early and refine than wait for you to have it all
-        nailed down.
-      </p>
-      <p>We&apos;ll come back {SUPPORT_RESPONSE} with a quote and a timeline.</p>
-
-      <h2>Lead time</h2>
-      <p>
-        A bulk run takes longer than a single poster — typically a week from
-        approving the quote, longer for very large orders or non-standard sizes.
-        If you&apos;re working to an event date, say so in the first email and
-        we&apos;ll tell you honestly whether it&apos;s possible.
-      </p>
-
-      <div className="mt-10 flex flex-wrap gap-3">
-        <ButtonLink href={`mailto:${SUPPORT_EMAIL}?subject=Bulk%20order%20enquiry`}>
-          Email us your requirements
-        </ButtonLink>
-        <ButtonLink href="/products" variant="ghost">
-          Browse the catalogue
-        </ButtonLink>
-      </div>
-    </ProsePage>
+      <section id="quote-details" className={styles.quotePanel} aria-labelledby="quote-title">
+        <div className={styles.quoteCopy}>
+          <h2 id="quote-title">Let’s plan your order.</h2>
+          <p>
+            We’ll price your quote based on the quantity, sizes, artwork, and
+            delivery location. You’ll know the total before you place your order.
+          </p>
+          <ul className={styles.contactLinks}>
+            <li>
+              <a href={whatsappHref} className={styles.contactLink}>
+                <ChatIcon className="size-5 shrink-0" aria-hidden="true" /> WhatsApp {BULK_WHATSAPP_NUMBER}
+              </a>
+            </li>
+            <li>
+              <a href={emailHref} className={styles.contactLink}>
+                <MailIcon className="size-5 shrink-0" aria-hidden="true" /> {SUPPORT_EMAIL}
+              </a>
+            </li>
+          </ul>
+        </div>
+        <div className={styles.checklist}>
+          <h3>Include in your enquiry</h3>
+          <ul>
+            {ENQUIRY_DETAILS.map(({ label, hint }) => (
+              <li key={label}>
+                <CheckIcon className={styles.checkIcon} aria-hidden="true" />
+                <div><strong>{label}</strong><p>{hint}</p></div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+    </Container>
   );
 }

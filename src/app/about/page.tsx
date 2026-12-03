@@ -1,80 +1,160 @@
-import type { Metadata } from "next";
+﻿import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 
+import { ArrowRightIcon, ChatIcon, TruckIcon } from "@/components/icons";
 import { ButtonLink } from "@/components/ui/button";
-import { ProsePage } from "@/components/ui/prose-page";
-import { DAMAGE_PROOF, SUPPORT_EMAIL } from "@/lib/company";
+import { Container } from "@/components/ui/container";
+import { DAMAGE_PROOF, DISPATCH_DAYS, REPLACEMENT_WINDOW_DAYS, SUPPORT_EMAIL } from "@/lib/company";
+import { absoluteUrl } from "@/lib/site";
+import styles from "./about.module.css";
 
 export const metadata: Metadata = {
   title: "About",
   description:
-    "Why Litwalls exists: proper 300gsm matte posters at a price that doesn't make you think twice.",
+    "The story behind Litwalls, an independent poster shop. Explore our poster collections, custom photo prints, and how we print each order.",
+  alternates: { canonical: absoluteUrl("/about") },
 };
 
 export default function AboutPage() {
   return (
-    <ProsePage
-      title="About Litwalls"
-      intro="We started Litwalls because the posters we wanted to buy were either beautiful and unaffordable, or cheap and embarrassing. There was nothing in between."
-    >
-      <h2>The problem with cheap posters</h2>
-      <p>
-        Thin, glossy poster paper can curl at the corners and catch glare from
-        lamps, making the artwork harder to see.
-      </p>
-      <p>
-        The good stuff — proper gallery prints — starts around ₹2,000 for
-        something small. That&apos;s a reasonable price for a reasonable
-        product. It&apos;s just not a price most people are going to pay to fill
-        a hostel room or a first apartment.
-      </p>
+    <article className={styles.page}>
+      <header className={styles.hero}>
+        <picture className={styles.heroImage}>
+          <source media="(max-width: 767px)" srcSet="/brand/about-poster-wall-mobile.webp" />
+          <Image
+            src="/brand/about-poster-wall.webp"
+            alt="The Truman Show, Porsche, and The Weeknd posters on a wall above a walnut console"
+            fill
+            loading="eager"
+            fetchPriority="high"
+            unoptimized
+          />
+        </picture>
+        <Container className={styles.heroInner}>
+          <div className={styles.heroCopy}>
+            <p className={styles.eyebrow}>About Litwalls</p>
+            <h1 className={styles.heroTitle}>
+              Make room for <span>what you love.</span>
+            </h1>
+            <p className={styles.heroIntro}>
+              We print posters and photo prints for the things you want around
+              you, from favourite films and artists to photos of your own.
+            </p>
+            <div className={styles.heroActions}>
+              <ButtonLink href="#story" className={styles.storyButton}>
+                Read our story <ArrowRightIcon className="size-4 rotate-90" aria-hidden="true" />
+              </ButtonLink>
+              <Link href="/products" className={styles.heroLink}>Browse posters</Link>
+            </div>
+          </div>
+        </Container>
+      </header>
 
-      <h2>What we do instead</h2>
-      <p>
-        Every Litwalls poster is printed on <strong>300gsm matte
-        paper</strong>. It&apos;s thick enough to hang flat without curling, and
-        the matte surface means no glare — you can actually look at it from an
-        angle. Every file is colour-checked before it goes on the press, so what
-        arrives matches what you saw on screen.
-      </p>
-      <p>
-        We keep it affordable by doing less: no frames, no middlemen, no retail
-        space, no licensing deals that add ₹400 to the sticker. Our posters
-        start at ₹79.
-      </p>
+      <Container>
+        <section id="story" className={styles.story} aria-labelledby="story-title">
+          <div className={styles.storyCopy}>
+            <p className={styles.eyebrow}>Why we started</p>
+            <h2 id="story-title" className={styles.sectionTitle}>A better everyday poster.</h2>
+            <p>
+              We started Litwalls because the posters we wanted often came on
+              thin, glossy paper, and gallery prints cost more than we wanted
+              to spend. We wanted a sturdier print we could hang in a bedroom,
+              above a desk, or in a first apartment.
+            </p>
+            <p>
+              That&apos;s why we use heavier paper with a matte finish. The print
+              feels substantial in your hands and catches less glare from a
+              window or desk lamp.
+            </p>
+            <dl className={styles.paperDetails}>
+              <div><dt>Paper weight</dt><dd>300 gsm</dd></div>
+              <div><dt>Finish</dt><dd>Matte</dd></div>
+            </dl>
+          </div>
+          <picture className={styles.storyImage}>
+            <source media="(max-width: 639px)" srcSet="/brand/about-print-studio-mobile.webp" />
+            <Image
+              src="/brand/about-print-studio.webp"
+              alt="Overlapping matte Ferrari and Totoro prints on a wooden table"
+              fill
+              unoptimized
+            />
+          </picture>
+        </section>
+      </Container>
 
-      <h2>Printed to order</h2>
-      <p>
-        Nothing sits in a warehouse. Your poster is printed after you order it,
-        which is why we can offer thousands of designs without a stockroom — and
-        why we can print{" "}
-        <Link href="/custom">whatever image you send us</Link> on the same paper, at
-        the same quality, for the same price.
-      </p>
+      <section className={styles.ranges} aria-labelledby="ranges-title">
+        <Container>
+          <h2 id="ranges-title" className={styles.sectionTitle}>Find your kind of print.</h2>
+          <div className={styles.rangeGrid}>
+            <div className={styles.rangeCard}>
+              <div className={styles.rangeImage}>
+                <Image src="/brand/hero-split-posters-mobile.webp" alt="A blue McLaren poster spanning three wall panels" fill unoptimized />
+              </div>
+              <div className={styles.rangeCopy}>
+                <h3>Shop the collections</h3>
+                <p>
+                  Explore designs from film, music, anime, motorsport, and more.
+                  Choose a single poster or a split set that carries one image
+                  across three panels.
+                </p>
+                <Link href="/collections" className={styles.rangeLink}>
+                  Browse collections <ArrowRightIcon className="size-4" aria-hidden="true" />
+                </Link>
+              </div>
+            </div>
+            <div className={styles.rangeCard}>
+              <div className={styles.rangeImage} data-crop="photos">
+                <Image src="/brand/hero-photo-prints-mobile.webp" alt="Retro and pocket photo prints arranged on a desk" fill unoptimized />
+              </div>
+              <div className={styles.rangeCopy}>
+                <h3>Print your own</h3>
+                <p>
+                  Upload a photo or a design and pick a size. We make custom
+                  posters and split sets, as well as retro prints and mini
+                  pocket prints for your photos.
+                </p>
+                <Link href="/custom" className={styles.rangeLink}>
+                  Explore custom prints <ArrowRightIcon className="size-4" aria-hidden="true" />
+                </Link>
+              </div>
+            </div>
+          </div>
+        </Container>
+      </section>
 
-      <h2>If we get it wrong</h2>
-      <p>
-        Sometimes a courier folds something they shouldn&apos;t. Send us{" "}
-        {DAMAGE_PROOF} and we&apos;ll reprint it and ship a replacement free — you don&apos;t
-        need to post the damaged one back, and we&apos;re not going to argue with
-        you about it. The full policy is on our{" "}
-        <Link href="/returns">returns page</Link>, but that&apos;s the whole of it.
-      </p>
-
-      <h2>Talk to us</h2>
-      <p>
-        Litwalls is a small operation, which means the person answering{" "}
-        <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a> is the person
-        who packed your order. If something&apos;s wrong, or you want something
-        we don&apos;t sell, just ask.
-      </p>
-
-      <div className="mt-10 flex flex-wrap gap-3">
-        <ButtonLink href="/products">Browse posters</ButtonLink>
-        <ButtonLink href="/custom" variant="ghost">
-          Make a custom one
-        </ButtonLink>
-      </div>
-    </ProsePage>
+      <Container className={styles.orderSection}>
+        <section className={styles.orderPanel} aria-labelledby="order-title">
+          <h2 id="order-title" className={styles.sectionTitle}>After you order.</h2>
+          <div className={styles.orderGrid}>
+            <div className={styles.orderItem}>
+              <TruckIcon className={styles.orderIcon} aria-hidden="true" />
+              <div>
+                <h3>Printing and delivery</h3>
+                <p>
+                  We print to order and dispatch within {DISPATCH_DAYS} days.
+                  We&apos;ll send you a tracking link when your order ships.
+                </p>
+                <Link href="/shipping" className={styles.orderLink}>Shipping details</Link>
+              </div>
+            </div>
+            <div className={styles.orderItem}>
+              <ChatIcon className={styles.orderIcon} aria-hidden="true" />
+              <div>
+                <h3>Help with a print or order</h3>
+                <p>
+                  Email <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a> with
+                  your question or order number. If a print arrives damaged, send
+                  us {DAMAGE_PROOF} within {REPLACEMENT_WINDOW_DAYS} days of delivery
+                  and we&apos;ll send a replacement free of charge.
+                </p>
+                <Link href="/returns" className={styles.orderLink}>Returns policy</Link>
+              </div>
+            </div>
+          </div>
+        </section>
+      </Container>
+    </article>
   );
 }

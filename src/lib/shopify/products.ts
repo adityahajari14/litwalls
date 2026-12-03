@@ -2,10 +2,14 @@ import "server-only";
 
 import { storefront } from "@/lib/shopify/client";
 import {
+  GET_COLLECTION_INDEX,
   GET_COLLECTION_PRODUCTS,
   GET_COLLECTIONS,
   GET_PRODUCT_BY_HANDLE,
+  GET_PRODUCT_COLLECTIONS,
   GET_PRODUCT_HANDLES,
+  GET_PRODUCT_INDEX,
+  GET_PRODUCTS_BY_IDS,
   GET_PRODUCTS,
   GET_VARIANT_INVENTORY,
   GET_VARIANTS_INVENTORY,
@@ -19,7 +23,6 @@ import {
   isSplitProduct,
 } from "@/lib/product";
 import {
-  SIZE_OPTION,
   type Collection,
   type CollectionSummary,
   type Image,
@@ -91,69 +94,65 @@ export async function getProducts(options: ProductQuery = {}): Promise<Product[]
   return products;
 }
 
+export type ProductIndexEntry = { id: string; tags: string[] };
+
+type IndexConnection = {
+  nodes: ProductIndexEntry[];
+  pageInfo: { hasNextPage: boolean; endCursor: string | null };
+};
+
 /**
- * A page of the browsable catalogue: everything except the customer-upload
- * products, which need an upload before they can be bought and so have their
- * own entry point.
- *
- * Filtered here rather than with `-tag:custom` in the query, because that
- * search is case-insensitive and also drops every ordinary poster that merely
- * has a descriptive "Custom" tag — see isCustomProduct. A page can therefore
- * come back a few cards short of `first`; the cursor still points at the right
- * place, so "Load more" is unaffected.
+ * Id and tags of every product, or of every product in one collection, in sort
+ * order. What the catalogue filters on, without hundreds of full records.
+ * Null when the collection doesn't exist.
  */
-export async function getCataloguePage(
-  options: ProductQuery = {},
-): Promise<ProductPage> {
-  const page = await getProductPage(options);
-  return {
-    ...page,
-    products: page.products.filter((product) => !isCustomProduct(product)),
-  };
+export async function getProductIndex(
+  options:
+    | { collection?: undefined; sortKey?: ProductSortKey; reverse?: boolean }
+    | { collection: string; sortKey?: CollectionSortKey; reverse?: boolean },
+): Promise<ProductIndexEntry[] | null> {
+  const { collection, sortKey, reverse } = options;
+  const entries: ProductIndexEntry[] = [];
+  let after: string | null = null;
+
+  do {
+    const variables = { first: 250, sortKey, reverse, after };
+    let page: IndexConnection;
+
+    if (collection) {
+      const data: { collection: { products: IndexConnection } | null } =
+        await storefront(GET_COLLECTION_INDEX, {
+          variables: { ...variables, handle: collection },
+          revalidate: CATALOGUE_REVALIDATE,
+          tags: ["products", `collection:${collection}`],
+        });
+      if (!data.collection) return null;
+      page = data.collection.products;
+    } else {
+      const data: { products: IndexConnection } = await storefront(
+        GET_PRODUCT_INDEX,
+        { variables, revalidate: CATALOGUE_REVALIDATE, tags: ["products"] },
+      );
+      page = data.products;
+    }
+
+    entries.push(...page.nodes);
+    after = page.pageInfo.hasNextPage ? page.pageInfo.endCursor : null;
+  } while (after);
+
+  return entries;
 }
 
-/**
- * What the catalogue can actually be filtered by.
- *
- * Derived from the live products rather than hardcoded, because a filter
- * control that cannot change the result is worse than no control: it invites a
- * tap and answers with the same grid, which reads as broken.
- *
- * On the store as it stands every standard product is a single variant at one
- * flat price with no size options at all, so both facets come back empty and
- * the toolbar renders sort only. The moment sizes and real price spread are
- * published in Shopify, the filters appear on their own.
- */
-export async function getCatalogueFacets(): Promise<{
-  sizes: string[];
-  priceMin: number;
-  priceMax: number;
-}> {
-  const products = await getStandardProducts({ first: 250 });
+/** Full records for these products, in the order given. */
+export async function getProductsByIds(ids: string[]): Promise<Product[]> {
+  if (ids.length === 0) return [];
 
-  const sizes = new Set<string>();
-  let priceMin = Infinity;
-  let priceMax = 0;
+  const data = await storefront<{ nodes: (Product | null)[] }>(
+    GET_PRODUCTS_BY_IDS,
+    { variables: { ids }, revalidate: CATALOGUE_REVALIDATE, tags: ["products"] },
+  );
 
-  for (const product of products) {
-    for (const option of product.options) {
-      if (option.name !== SIZE_OPTION) continue;
-      for (const value of option.values) sizes.add(value);
-    }
-    for (const variant of product.variants.nodes) {
-      const amount = Number(variant.price.amount);
-      if (!Number.isFinite(amount)) continue;
-      if (amount < priceMin) priceMin = amount;
-      if (amount > priceMax) priceMax = amount;
-    }
-  }
-
-  return {
-    // Only worth offering when there is more than one to choose between.
-    sizes: sizes.size > 1 ? [...sizes] : [],
-    priceMin: Number.isFinite(priceMin) ? priceMin : 0,
-    priceMax,
-  };
+  return data.nodes.filter((node): node is Product => node !== null);
 }
 
 /**
@@ -164,14 +163,13 @@ export async function getCatalogueFacets(): Promise<{
  * small shop to anyone comparing. Counting handles is the cheapest way to ask:
  * the query returns one string per product rather than the full record.
  *
- * Shopify caps a single page at 250, so a larger catalogue reports `atLeast`.
  */
 export async function getProductCount(): Promise<{
   count: number;
   atLeast: boolean;
 }> {
-  const handles = await getProductHandles();
-  return { count: handles.length, atLeast: handles.length >= 250 };
+  const handles = await getAllProductHandles();
+  return { count: handles.length, atLeast: false };
 }
 
 /**
@@ -260,13 +258,45 @@ export async function getProduct(handle: string): Promise<Product | null> {
   return data.product;
 }
 
-export async function getProductHandles(first = 250): Promise<string[]> {
-  const data = await storefront<{ products: { nodes: { handle: string }[] } }>(
-    GET_PRODUCT_HANDLES,
-    { variables: { first }, revalidate: CATALOGUE_REVALIDATE, tags: ["products"] },
-  );
+async function getHandlePage(first: number, after: string | null) {
+  const data = await storefront<{
+    products: {
+      nodes: { handle: string; tags: string[] }[];
+      pageInfo: { hasNextPage: boolean; endCursor: string | null };
+    };
+  }>(GET_PRODUCT_HANDLES, {
+    variables: { first, after },
+    revalidate: CATALOGUE_REVALIDATE,
+    tags: ["products"],
+  });
 
-  return data.products.nodes.map((node) => node.handle);
+  return {
+    ...data.products.pageInfo,
+    handles: data.products.nodes
+      .map((node) => node.handle),
+  };
+}
+
+/**
+ * The first products' handles, for pages built ahead of time. The rest are
+ * rendered on their first visit, so this bounds the build, not the catalogue.
+ */
+export async function getProductHandles(first = 250): Promise<string[]> {
+  return (await getHandlePage(first, null)).handles;
+}
+
+/** Every product handle, however large the catalogue grows. */
+export async function getAllProductHandles(): Promise<string[]> {
+  const handles: string[] = [];
+  let after: string | null = null;
+
+  do {
+    const page = await getHandlePage(250, after);
+    handles.push(...page.handles);
+    after = page.hasNextPage ? page.endCursor : null;
+  } while (after);
+
+  return handles;
 }
 
 /** Defined in the client-safe module; re-exported so server callers keep one import. */
@@ -312,6 +342,47 @@ export async function getSplitProducts(first = 8): Promise<Product[]> {
 }
 
 /**
+ * How many ready-made split sets each collection holds, by collection handle.
+ * Collections with none are absent. Drives the "Split Posters" menu.
+ */
+export async function getSplitCountsByCollection(): Promise<
+  Record<string, number>
+> {
+  const counts: Record<string, number> = {};
+  let after: string | null = null;
+
+  do {
+    const data: {
+      products: {
+        nodes: { tags: string[]; collections: { nodes: { handle: string }[] } }[];
+        pageInfo: { hasNextPage: boolean; endCursor: string | null };
+      };
+    } = await storefront(GET_PRODUCT_COLLECTIONS, {
+      // Case-insensitive on Shopify's side, so re-checked below.
+      variables: {
+        query: `tag:${SPLIT_TAG} OR tag:'${SPLIT_POSTER_TAG}'`,
+        after,
+      },
+      revalidate: CATALOGUE_REVALIDATE,
+      tags: ["products", "collections"],
+    });
+
+    for (const product of data.products.nodes) {
+      if (!isSplitProduct(product) || isCustomProduct(product)) continue;
+      for (const { handle } of product.collections.nodes) {
+        counts[handle] = (counts[handle] ?? 0) + 1;
+      }
+    }
+
+    after = data.products.pageInfo.hasNextPage
+      ? data.products.pageInfo.endCursor
+      : null;
+  } while (after);
+
+  return counts;
+}
+
+/**
  * The catalogue minus the custom-print products.
  *
  * A caller's `query` is passed through untouched; the exclusion happens on
@@ -346,6 +417,9 @@ export async function getStandardProducts({
  */
 const HIDDEN_COLLECTION_HANDLES = new Set([
   "custom-prints",
+  // The lists the bundle discounts point at (shopify/bundle-lists.ts).
+  "bundle-single-posters",
+  "bundle-split-sets",
   // Discount plumbing, not a range: it exists so the bundle codes can reach
   // the custom poster (see scripts/sync-discounts.mjs). It isn't published to
   // any sales channel, so this is only a second lock on the same door.
@@ -500,20 +574,14 @@ export async function getAllCollectionProducts(handle: string, options: {
 }
 
 /**
- * Stock level for the "Only N left" messaging. Requires the
- * `unauthenticated_read_product_inventory` scope; if the store's Storefront
- * token doesn't have it, this quietly returns null (unlimited/unknown stock)
- * rather than take down the page — see the comment on GET_VARIANT_INVENTORY.
- */
-/**
  * Stock for every variant of a product, in one request.
  *
  * Used by the product page, where each size has its own stock level. Asking
  * per variant would multiply every page's requests by the number of sizes,
  * which during a full build is enough to get connections reset by Shopify.
  *
- * Degrades the same way as the single-variant version: a missing inventory
- * scope yields nulls and the "Only N left" messaging simply goes quiet.
+ * If the Storefront token lacks `unauthenticated_read_product_inventory`,
+ * the values are null and the quantity selector has no known stock limit.
  */
 export async function getVariantQuantities(
   variantIds: string[],

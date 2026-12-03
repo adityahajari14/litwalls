@@ -21,6 +21,7 @@ export type HeroSlide = {
   lines: string[];
   accent: string;
   description: string;
+  additionalOffer?: { title: string; detail: string };
   primary: { label: string; href: string };
   secondary?: { label: string; href: string };
   image: { src: string; alt: string; width?: number; height?: number };
@@ -211,6 +212,15 @@ export function HeroCarousel({ slides }: { slides: HeroSlide[] }) {
                     </Link>
                   ) : null}
                 </div>
+                {slide.additionalOffer ? (
+                  <Link href="/#offers" className={styles.additionalOffer}>
+                    <span>
+                      <strong>{slide.additionalOffer.title}</strong>
+                      <span>{slide.additionalOffer.detail}</span>
+                    </span>
+                    <ArrowRightIcon aria-hidden="true" className="size-3.5 shrink-0" />
+                  </Link>
+                ) : null}
                 <p className={styles.note}>
                   <span className={styles.desktopCopy}>{slide.note}</span>
                   <span className={styles.mobileCopy}>{slide.mobile.note}</span>

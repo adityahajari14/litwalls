@@ -1,5 +1,5 @@
-import { DISPATCH_HOURS } from "@/lib/company";
-import { deliveryEstimate } from "@/lib/marketing";
+import { DISPATCH_DAYS } from "@/lib/company";
+import { deliveryEstimate, pincodeDeliveryEstimate } from "@/lib/marketing";
 import {
   checkServiceability,
   isValidPincode,
@@ -13,9 +13,9 @@ import {
  * statically generated — this has to be callable from a static page without
  * opting the whole route into dynamic rendering.
  *
- * Always answers with a usable date range. When Shiprocket has a real transit
- * time it is used; when it is unconfigured or unreachable the national
- * estimate the page already showed is returned instead, flagged as such. The
+ * Answers with a date range unless the PIN code cannot be served. When
+ * Shiprocket has a transit time it is used; when it is unconfigured or
+ * unreachable the general estimate is returned, flagged as such. The
  * shopper never sees an error where a delivery date should be.
  */
 
@@ -31,59 +31,30 @@ export async function GET(request: Request) {
     );
   }
 
-  const fallback = deliveryEstimate();
+  const result = shiprocketConfigured()
+    ? await checkServiceability(pincode)
+    : null;
 
-  if (!shiprocketConfigured()) {
-    return Response.json({
-      ok: true,
-      serviceable: true,
-      estimated: false,
-      range: fallback.range,
-      dispatchHours: DISPATCH_HOURS,
-      courier: null,
-      cod: null,
-    });
-  }
-
-  const result = await checkServiceability(pincode);
-
-  if (!result) {
-    return Response.json({
-      ok: true,
-      serviceable: true,
-      estimated: false,
-      range: fallback.range,
-      dispatchHours: DISPATCH_HOURS,
-      courier: null,
-      cod: null,
-    });
-  }
-
-  if (!result.serviceable) {
+  if (result && !result.serviceable) {
     return Response.json({
       ok: true,
       serviceable: false,
       estimated: false,
       range: null,
-      dispatchHours: DISPATCH_HOURS,
-      courier: null,
-      cod: null,
+      dispatchDays: DISPATCH_DAYS,
     });
   }
 
-  // Shiprocket's day count is transit only; dispatch happens first, and the
-  // shared estimator already knows about the same-day cutoff and weekends.
-  const withTransit = result.days
-    ? deliveryEstimate(new Date(), { min: result.days, max: result.days + 1 })
-    : fallback;
+  // `estimated` means the range was worked out for this PIN code. Without a
+  // transit time it is only the general range, and the page says so.
+  const days = result?.days ?? null;
+  const { range } = days ? pincodeDeliveryEstimate(days) : deliveryEstimate();
 
   return Response.json({
     ok: true,
     serviceable: true,
-    estimated: Boolean(result.days),
-    range: withTransit.range,
-    dispatchHours: DISPATCH_HOURS,
-    courier: result.courier,
-    cod: result.cod,
+    estimated: days !== null,
+    range,
+    dispatchDays: DISPATCH_DAYS,
   });
 }

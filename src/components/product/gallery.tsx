@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 
 import { CloseIcon, SearchIcon } from "@/components/icons";
@@ -25,27 +25,33 @@ function Chevron({ dir }: { dir: "left" | "right" }) {
 }
 
 /**
- * One large edge-to-edge frame with a thumbnail strip beneath it, sticky on
- * desktop so the art stays in view while the buyer reads on. Fills the frame
- * with `object-cover` rather than mounting the mockup on a padded ground —
- * the poster reads as big and confident, matching what a shopper expects from
- * a poster storefront, at the cost of cropping a sliver off the mockup's
- * edges (the mockups are lifestyle photos, not flat artwork, so this is a safe
- * trade).
+ * One large edge-to-edge frame with a thumbnail strip beneath it. A tall
+ * gallery scrolls until its thumbnail strip is in view, then sticks on
+ * desktop while the buyer reads on. Square product frames keep the full
+ * image visible, including size guides and paper detail photos.
  */
 export function Gallery({
   images,
   title,
   badge,
+  sticky = true,
+  compactThumbnails = false,
+  imageSizes = "(min-width: 1024px) 46rem, 100vw",
+  squareFrame = false,
 }: {
   images: ShopifyImage[];
   title: string;
   /** Rendered over the frame, top-left — a sale or sold-out badge belongs on
       the artwork, not tucked into the text column. */
   badge?: React.ReactNode;
+  sticky?: boolean;
+  compactThumbnails?: boolean;
+  imageSizes?: string;
+  squareFrame?: boolean;
 }) {
   const [active, setActive] = useState(0);
   const [zoomed, setZoomed] = useState(false);
+  const galleryRef = useRef<HTMLDivElement>(null);
   // The lightbox portals into document.body (see below), which doesn't exist
   // during SSR or the first client render. useSyncExternalStore's
   // server/client snapshot split gives a mount flag without the cascading
@@ -57,10 +63,27 @@ export function Gallery({
   );
 
   const count = images.length;
+  const frameRatio = squareFrame ? "aspect-square" : "aspect-4/5";
   const step = useCallback(
     (delta: number) => setActive((i) => (i + delta + count) % count),
     [count],
   );
+
+  useEffect(() => {
+    const gallery = galleryRef.current;
+    if (!sticky || !gallery) return;
+
+    const updateStickyTop = () => {
+      gallery.style.top = `min(6rem, calc(100dvh - ${gallery.offsetHeight}px - 1rem))`;
+    };
+    const observer = new ResizeObserver(updateStickyTop);
+    updateStickyTop();
+    observer.observe(gallery);
+    return () => {
+      observer.disconnect();
+      gallery.style.removeProperty("top");
+    };
+  }, [sticky, count]);
 
   useEffect(() => {
     if (!zoomed) return;
@@ -82,7 +105,13 @@ export function Gallery({
 
   if (count === 0) {
     return (
-      <div className="grid aspect-4/5 w-full place-items-center rounded-card bg-ink-100 text-sm text-ink-500 lg:sticky lg:top-24">
+      <div
+        className={cn(
+          "grid w-full place-items-center rounded-card bg-ink-100 text-sm text-ink-500",
+          frameRatio,
+          sticky && (squareFrame ? "md:sticky md:top-24" : "lg:sticky lg:top-24"),
+        )}
+      >
         No image
       </div>
     );
@@ -91,8 +120,8 @@ export function Gallery({
   const current = images[active];
 
   return (
-    <div className="lg:sticky lg:top-24 lg:self-start">
-      <div className="group relative aspect-4/5 overflow-hidden rounded-card bg-ink-100 ring-1 ring-ink-950/5">
+    <div ref={galleryRef} className={cn(sticky && (squareFrame ? "md:sticky" : "lg:sticky lg:self-start"))}>
+      <div className={cn("group relative overflow-hidden rounded-card bg-ink-100 ring-1 ring-ink-950/5", frameRatio)}>
         <button
           type="button"
           onClick={() => setZoomed(true)}
@@ -105,9 +134,11 @@ export function Gallery({
             alt={current.altText ?? title}
             fill
             preload
-            sizes="(min-width: 1024px) 46rem, 100vw"
+            sizes={imageSizes}
             placeholder={IMAGE_PLACEHOLDER}
-            className="object-cover transition-transform duration-500 ease-out-soft group-hover:scale-[1.02]"
+            className={squareFrame
+              ? "object-contain"
+              : "object-cover transition-transform duration-500 ease-out-soft group-hover:scale-[1.02]"}
           />
         </button>
 
@@ -157,16 +188,30 @@ export function Gallery({
       </div>
 
       {count > 1 ? (
-        <ul className="mt-4 flex gap-3 overflow-x-auto no-scrollbar">
+        <ul
+          className={cn(
+            "flex overflow-x-auto no-scrollbar",
+            squareFrame ? "mt-3 gap-2.5 p-0.5" : "mt-4 gap-3",
+            compactThumbnails && "p-0.5",
+          )}
+        >
           {images.map((image, index) => (
-            <li key={image.url}>
+            <li key={image.url} className={cn(
+              compactThumbnails && "min-w-0 flex-1",
+              compactThumbnails && (squareFrame ? "max-w-18" : "max-w-24"),
+            )}>
               <button
                 type="button"
                 onClick={() => setActive(index)}
                 aria-label={`View image ${index + 1} of ${count}`}
                 aria-current={index === active}
                 className={cn(
-                  "relative size-20 shrink-0 overflow-hidden rounded-card bg-ink-100 ring-2 transition-all duration-200 sm:size-24",
+                  "relative shrink-0 overflow-hidden rounded-card bg-ink-100 ring-2 transition-all duration-200",
+                  compactThumbnails
+                    ? "block aspect-square w-full"
+                    : squareFrame
+                      ? "block size-14 sm:size-16 xl:size-18"
+                      : "size-20 sm:size-24",
                   index === active
                     ? "ring-ink-950"
                     : "ring-ink-950/10 hover:ring-ink-300",

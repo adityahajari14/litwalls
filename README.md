@@ -308,25 +308,21 @@ must match it exactly. Where it doesn't, the storefront degrades quietly — it
 applies a code, Shopify reports `applicable: false`, and the cart is
 unchanged. Nothing breaks, but the offer silently does nothing.
 
-**Run `node scripts/sync-discounts.mjs` to see whether Shopify matches**, and
-again with `--apply` to fix it. Run it whenever a collection is added: a
-buy-X-get-Y cannot target "all products", so each bundle carries a list of
-collections, and a new collection is not on it until this is re-run. That is
-exactly how the bundles stopped working — they were created against Marvel,
-Movies, Music and DC, and the catalogue then moved to Cars and F1.
+**Run `node scripts/sync-discounts.mjs` to see whether Shopify matches.** It
+reports only; `--apply` makes the changes. It is a one-time setup (and a check):
+adding products or collections needs no script, see "New products" below.
 
 ### The one rule that shapes everything
 
 **Shopify applies only one buy-X-get-Y discount per order.** Verified against
 the live store: two BXGY discounts never both apply — not as two codes, not as
 a code plus an automatic discount, and regardless of `combinesWith`. Every
-bundle is a BXGY, and so is the free gift, so *the gift cannot stack with a
-bundle*. The storefront handles this by withholding the gift when a bundle is
-earned, and the site says so.
+bundle is a BXGY, so the free gift is deliberately *not* a discount: it is a ₹0
+product (see "The free gift"), which is why it stacks with a bundle.
 
 An order-level discount (`FIRST_ORDER_CODE`, currently `LIT100`) is a
-different class and *does* stack — but it is never applied automatically. See
-"Why LIT100 is suggested, not applied" below.
+different class and *does* stack — but it is never applied by the site. See
+"LIT100 is entered at checkout" below.
 
 Bundle codes are named `BUY{pay}GET{free}FREE` rather than
 `BUY{pay}FOR{total}` — the original naming (`LIT4FOR7`) reads backwards, like
@@ -359,23 +355,15 @@ around:
 | `SPLITBUY2GET6FREE` | Buy X get Y | Buy 2 split sets → get 6 free | ✅ live (paused 2026-11-17 to 11-25) |
 | ~~`SPLITBUY2GET1FREE`~~ | — | Buy 2 split sets → get 1 free, ran 2026-11-17 to 11-25 | retired, deactivated |
 | `LIT100` | Amount off order | ₹100 off, minimum ₹499, once per customer | ✅ live |
-| *(no code)* | Automatic, buy X get Y | Spend ₹799 → 1× gift pack free | created by `sync-discounts.mjs --apply` |
 
 Codes marked ✅ were created via the Admin API on 2026-08-20. Their *scope* is
-what `scripts/sync-discounts.mjs` maintains; the automatic gift discount is
-created by the same script. Until it exists the storefront adds the gift line,
-sees Shopify charging for it, and takes it straight back out — no gift, but
-nobody billed for one either.
+what `scripts/sync-discounts.mjs` sets.
 
 Notes that cost an hour to rediscover:
 
-- **BXGY cannot target "all products."** Shopify rejects it. Scope both the
-  "buy" and the "get" side to collections (or specific products — not a mix
-  of the two). The single ladder is scoped to every poster collection plus
-  `bundle-custom-posters`, an unpublished collection holding the custom
-  poster, which is how custom posters earn the same bundles; the split ladder
-  to the products tagged exactly `Split Poster` (the catalogue's split-in-3
-  sets) or `split` (the custom split poster).
+- **BXGY cannot target "all products."** Shopify rejects it. The codes point at
+  two unpublished collections instead, `bundle-single-posters` and
+  `bundle-split-sets`.
 - **Tag searches ignore case.** `tag:split` also matches ordinary posters
   with a descriptive "Split" tag, and `tag:custom` matches "Custom". The
   markers are `Split Poster` / `split` and the lowercase `custom`;
@@ -384,36 +372,76 @@ Notes that cost an hour to rediscover:
 - **Set `combinesWith`** on every discount: tick *order discounts* on the
   bundles, and *product discounts* on `LIT100`. Without this LIT100 will not
   stack with a bundle. All live codes already have this set correctly.
-- **The gift must be an automatic discount, not a code** — the storefront adds
-  the gift line itself and expects Shopify to zero it with no code involved.
-- The split ladder needs products tagged `Split Poster` or `split`. Re-run
-  `scripts/sync-discounts.mjs` after tagging new split posters — the codes are
-  scoped to a product list, so a newly tagged product is not covered until then.
 
-### Why LIT100 is suggested, not applied
+### New products
 
-Bundles and the gift auto-apply because each one changes something physically
-in the cart — more posters land in the basket, a gift line appears — so
-applying them without asking just completes what the customer's own actions
-already implied. LIT100 is different: it is a discount on money the customer
-was already about to spend, and having the total quietly drop without being
-asked can read as the price being unstable rather than as a win.
+`bundleLadderFor` (`lib/bundle-ladder.mjs`) decides from a product's tags which
+bundle it counts toward: `Split Poster` or `split` is a split set, a `custom`
+print pack, `free-gift` or `accessory` counts toward neither, and everything
+else is a single poster. The cart and the two Shopify lists both use that rule.
 
-So the cart drawer surfaces a one-tap suggestion (`DiscountSuggestion` in
-`cart-drawer.tsx`) once the subtotal crosses `FIRST_ORDER_MINIMUM`, and the
-customer applies it themselves. It still works if typed manually at any time.
+The lists are kept up to date by the product webhook
+(`/api/fastrr/catalog-webhook`) and, in case one is missed, a daily job
+(`/api/catalog/sync`, needs `CRON_SECRET`). So the only things to do for a new
+product are to tag split sets `Split Poster`, tag anything that is not a poster
+`accessory`, and add the usual category tag so shoppers can find it.
+
+### The free gift
+
+Orders paying ₹798 or more (after bundle discounts and codes) get one pack of 5
+photo prints, on top of any offer. The pack is the ordinary product (Mini
+pocket prints or Retro prints, "Set of 5"), marked with a `_gift` line
+attribute. The cart adds it on its own once the order qualifies, and a
+site-applied discount code (`GIFT_CODE` in `lib/offers.ts`) takes its price
+off, so it shows struck through like a free bundle item. The customer then adds
+5 photos to it in the cart, one per print, each opening in the crop editor. All
+5 are required (`setGiftPhotos` refuses fewer), and the saved set reopens with
+Replace and Remove on each photo.
+
+`enforceGift` (`lib/shopify/cart.ts`) keeps one pack at most, removes it if the
+order stops qualifying, and runs on every cart change. Removing the pack is
+remembered, so it does not come back on its own; picking a pack again brings it
+back. The gift code cannot be typed in by hand, and if Shopify ever charges for
+the pack, the cart removes it rather than charge. At checkout, a pack without
+all 5 photos is offered "Add photos" or "Continue without them".
+
+Bundles must be allowed to combine with product discounts for the gift code to
+apply next to them. LIT100 is an order discount and is not affected by that
+setting.
+
+Switching a store over: run `node scripts/sync-discounts.mjs --apply` (bundle
+lists, bundle codes, the gift code; safe with the old site still live),
+deploy, then run it again with `--gift` to switch off the old automatic gift
+discount. The code takes off the pack price it found when it was created
+(₹99). If you change a pack's price, change the code's amount in Shopify admin
+to match.
+
+### LIT100 is entered at checkout
+
+The cart has no coupon field. Coupons, LIT100 included, are applied and
+removed at checkout; the cart only says "Have a coupon? Apply it at
+checkout." `syncCartDiscounts` keeps nothing on the cart but the codes the
+site owns, and a cart still holding a code from before is cleaned when it is
+loaded (`fetchCart`) and again before a Fastrr checkout is signed.
+
+At Fastrr's checkout LIT100 is Fastrr's own coupon (Fastrr → Settings →
+Discounts: ₹100 off, minimum ₹499, once per customer). It must stay switched
+ON, or Fastrr orders get no LIT100 at all. It also gives LIT100 a
+once-per-customer check on Fastrr orders, which Shopify's own limit never
+covered (our webhook creates them with no customer at pricing time). On
+Shopify's own checkout, LIT100 is typed into Shopify's discount field.
+
+The free gift's ₹798 is counted in the cart, before LIT100, so a customer just
+over it who applies LIT100 at checkout keeps the gift.
 
 ### How the cart uses them
 
 `syncCartDiscounts` runs after every add, quantity change and removal. It
 works out which rungs the basket can claim, puts those codes on the cart, and
-removes them if the basket shrinks. Codes the customer typed are never touched
-— only the ones in `MANAGED_DISCOUNT_CODES` are managed.
+removes them if the basket shrinks. Any other code is dropped: the cart only
+holds the ones in `MANAGED_DISCOUNT_CODES`.
 
-`syncCartGift` runs after it, adding or withdrawing the gift line (marked with
-a `_gift` attribute so the cart can tell its own line from the customer's).
-The gift is withheld only when Shopify has actually applied a bundle, and any
-gift line Shopify is charging for is removed again.
+`enforceGift` runs after it, withdrawing a gift the basket no longer earns.
 
 Everything displayed is Shopify's own number. `cartDiscountTotal` derives the
 saving as full price minus `cost.totalAmount`, because the two discount
@@ -443,6 +471,15 @@ the cart total.
 4. **Added to the cart** with the file's `cdn.shopify.com` address as the
    `Artwork` line property.
 
+**Photo sets** (Retro Prints, Mini Pocket Prints) are printed from one photo
+per print, so a "Set of 10" takes 10 photos (`photoCountFor`). The page shows
+a slot for each (`components/custom/photo-set-picker.tsx`); several can be
+picked or dropped at once, and each opens in the same crop editor in turn.
+They go on the line as `Artwork`, `Artwork 2` … `Artwork 10` (with `Crop n`
+where needed), the same as the free gift's photos. `addCustomUpload` reads the
+set size from the variant and refuses a line with the wrong number of photos.
+The quantity stepper is hidden for sets, because the set is the quantity.
+
 Every upload therefore appears in Shopify admin under **Content → Files**, as
 "Customer artwork". Download the print file from there or from the link on the
 order. Files are created when a customer adds to cart, so abandoned carts leave
@@ -451,8 +488,8 @@ files behind; they can be deleted from that page.
 **A custom print cannot be in a cart without artwork.** Product cards link to
 the upload page instead of offering a quick add, and the server enforces it
 regardless: `artlessCustomLines` (`lib/shopify/cart.ts`) removes any custom
-line with no `Artwork`, on every add and every cart read. The free gift is
-exempt — it is one of these products, added by the cart itself.
+line with no `Artwork`, on every add and every cart read. The free gift has
+its own rule, `enforceGift`.
 
 ## Fastrr checkout
 
@@ -502,15 +539,27 @@ them at checkout:
   (`lib/offers.ts`). Fastrr's shipping rule has to say the same.
 - **COD charges and prepaid discounts**, if you want either. Whatever Fastrr
   charges is what the Shopify order records.
-- **No coupons of its own.** Discounts are Shopify's; see below.
+- **One coupon of its own: LIT100**, switched on. It can be applied and
+  removed in the checkout. Bundles and the gift are Shopify's; see below.
 
 ### Prices and discounts
 
-Fastrr knows nothing about bundles, `LIT100` or the free gift. It doesn't need
-to: every checkout is sent with the unit prices Shopify is charging and one
-fixed discount equal to everything Shopify took off
-(`lib/checkout/fastrr-cart.ts`). Fastrr applies exactly that amount and nothing
-else, so the total in the overlay is the total in the cart drawer.
+Fastrr knows nothing about bundles or the free gift. It doesn't need
+to (`lib/checkout/fastrr-cart.ts`):
+
+- Normally the bundle and gift savings are **spread over the item prices**
+  sent to Fastrr, and no fixed discount is sent. That matters: while a fixed
+  `cart_discount` is present, Fastrr's own coupons can't be applied at all
+  (tested 2026-12-03), so LIT100 would stop working at checkout. Prices are
+  spread in proportion, never to ₹0, and the total matches the cart.
+- Only when the cart holds an order discount (the newsletter code the site
+  applies for a subscriber) is everything sent as one fixed `cart_discount`
+  instead. Fastrr then can't apply LIT100 on top.
+
+The discount names travel as a custom attribute (`litwalls_discounts`) so the
+Shopify order can still say "BUNDLE+FREE-PRINTS". Fastrr can't be told to open
+with a coupon already applied: its script passes a `discount_code` cookie and a
+`fastrrCouponCode` param along, but the checkout applied neither when tried.
 
 Because prices travel with each checkout, a stale catalogue sync on Fastrr's
 side cannot change what anyone pays — it can only show an old name or image.
@@ -558,8 +607,8 @@ curl -H "Authorization: Bearer $CRON_SECRET" \
 It creates any successful Fastrr order that Shopify is missing and is safe to
 run as often as you like.
 
-**Live catalogue pushes.** Without this Fastrr still re-pulls the catalogue on
-its own schedule. To push changes as they happen: Shopify admin → Settings →
+**Live catalogue pushes.** The same webhook keeps the bundle lists current (see
+"New products"); it also pushes changes to Fastrr as they happen: Shopify admin → Settings →
 Notifications → Webhooks → add *Product creation*, *Product update*,
 *Collection creation* and *Collection update*, format JSON, URL
 `https://www.litwalls.in/api/fastrr/catalog-webhook`. Copy the signing secret from
@@ -584,6 +633,7 @@ npm run build   # production build
 npm run lint    # eslint
 npx tsc --noEmit  # typecheck
 
-node scripts/sync-discounts.mjs          # report Shopify discounts vs offers.ts
-node scripts/sync-discounts.mjs --apply  # fix their scope / create the gift
+node scripts/sync-discounts.mjs                 # report offer setup in Shopify
+node scripts/sync-discounts.mjs --apply         # bundle lists and discounts
+node scripts/sync-discounts.mjs --apply --gift  # also the ₹0 gift (after deploy)
 ```
