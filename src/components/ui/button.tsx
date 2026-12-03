@@ -32,13 +32,7 @@ const SIZES: Record<Size, string> = {
   lg: "h-13 px-8 text-base",
 };
 
-/**
- * `active:scale-[0.98]` is the whole of the press feedback, and it earns its
- * place on touch specifically: a phone has no hover state, so without it the
- * only signal that a tap registered is whatever happens next — which on a slow
- * connection is nothing, for a second or two. Two percent is enough to feel
- * and too little to notice.
- */
+/** A brief press gives touch users immediate feedback. */
 const BASE =
   "inline-flex items-center justify-center gap-2 rounded-card font-medium " +
   // The bare `transition` utility, not a hand-picked property list: the
@@ -47,8 +41,8 @@ const BASE =
   // `scale` property, not `transform` — naming `transform` here leaves the
   // press snapping instead of easing). `transition` already covers all three
   // plus color and border-color, so there's nothing left to enumerate by hand.
-  "transition duration-200 " +
-  "active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 " +
+  "transition duration-200 ease-out-soft active:duration-100 " +
+  "motion-safe:active:scale-[0.985] disabled:pointer-events-none disabled:opacity-50 " +
   "disabled:active:scale-100";
 
 export function buttonClass({

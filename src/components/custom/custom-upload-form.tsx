@@ -102,7 +102,7 @@ export function CustomUploadForm({
 
   const inputRef = useRef<HTMLInputElement>(null);
   const artworkHeading = useRef<HTMLHeadingElement>(null);
-  const { refresh, open } = useCart();
+  const { refresh, open, openAfterAdd } = useCart();
   const router = useRouter();
 
   // Drives the sticky mobile bar the same way the regular product page does:
@@ -293,7 +293,7 @@ export function CustomUploadForm({
    * first, then go straight to checkout, rather than the one-step addItem
    * the regular AddToCart button gets to do.
    */
-  async function submit(then: "drawer" | "checkout") {
+  async function submit(then: "drawer" | "checkout", trigger: HTMLButtonElement) {
     if (!variant || !ready || busy) return;
 
     setError(null);
@@ -335,7 +335,12 @@ export function CustomUploadForm({
 
       if (!result.ok) return fail(result.message);
 
-      const cart = await refresh();
+      const cart = then === "drawer"
+        ? await openAfterAdd({
+            trigger,
+            imageUrl: isSet ? pack[0]?.preview ?? pack[0]?.previewUrl : preview?.src,
+          })
+        : await refresh();
 
       // An order that has just earned the free prints stops at the cart, where
       // their photos are added, rather than going straight past them.
@@ -366,7 +371,7 @@ export function CustomUploadForm({
       clear();
       setPhase("idle");
       setBuying(false);
-      open();
+      if (giftFirst) open();
     } catch (uploadError) {
       console.error(uploadError);
       setError(
@@ -700,7 +705,7 @@ export function CustomUploadForm({
               size="lg"
               className="flex-1"
               disabled={!ready || busy}
-              onClick={() => submit("drawer")}
+              onClick={(event) => submit("drawer", event.currentTarget)}
             >
               {!buying && phase === "preparing"
                 ? "Preparing your artwork…"
@@ -725,7 +730,7 @@ export function CustomUploadForm({
               variant="secondary"
               className="flex-1"
               disabled={!ready || busy}
-              onClick={() => submit("checkout")}
+              onClick={(event) => submit("checkout", event.currentTarget)}
             >
               {buying
                 ? phase === "preparing"
@@ -778,7 +783,7 @@ export function CustomUploadForm({
             size="lg"
             className="shrink-0 px-7"
             disabled={!ready || busy}
-            onClick={() => submit("drawer")}
+            onClick={(event) => submit("drawer", event.currentTarget)}
           >
             {busy ? "Working…" : "Add to cart"}
           </Button>

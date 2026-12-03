@@ -77,13 +77,17 @@
 
 @keyframes reveal-up {
   from {
-    opacity: 0;
-    transform: translateY(14px);
+    opacity: 0.6;
+    translate: 0 12px;
   }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+}
+
+@keyframes page-arrive {
+  from { opacity: 0.8; }
+}
+
+@keyframes image-arrive {
+  from { opacity: 0.72; }
 }
 
 @keyframes badge-pop {
@@ -91,7 +95,7 @@
     transform: scale(1);
   }
   45% {
-    transform: scale(1.32);
+    transform: scale(1.14);
   }
   100% {
     transform: scale(1);
@@ -117,7 +121,7 @@
 @keyframes rise-in {
   from {
     opacity: 0;
-    translate: 0 10px;
+    translate: 0 6px;
   }
 }
 
@@ -130,7 +134,7 @@
 @keyframes pop-in {
   from {
     opacity: 0;
-    scale: 0.95;
+    scale: 0.985;
   }
 }
 
@@ -161,144 +165,33 @@
   }
 }
 
-/**
- * Sections fade and rise as they come into view.
- *
- * Scroll-driven CSS rather than an IntersectionObserver, deliberately. An
- * observer needs the element to start at `opacity: 0`, which means a shopper
- * whose JavaScript hasn't run — or has failed — is looking at an invisible
- * catalogue. Here the hidden state only ever exists *inside* an animation the
- * browser is driving, so anything that doesn't support it simply renders the
- * page normally. There is no state in which content can go missing.
- *
- * `entry 0% cover 24%` finishes the reveal well before the element reaches the
- * middle of the screen, so nothing is still animating by the time it is being
- * read. Elements already on screen at load start past the range and render at
- * full opacity — no flash on first paint.
- */
-@supports (animation-timeline: view()) {
-  @media (prefers-reduced-motion: no-preference) {
-    .reveal {
-      animation: reveal-up 1s var(--ease-out-soft) both;
-      animation-timeline: view();
-      animation-range: entry 0% cover 24%;
-    }
-
-    /**
-     * Cards in a grid arrive a beat after each other across a row.
-     *
-     * The stagger comes from `animation-range`, not `animation-delay`: on a
-     * scroll-driven timeline the animation's progress is the scroll position,
-     * not elapsed time, so a time delay is ignored outright. Shifting each
-     * column's range a few percent later is the equivalent that actually works.
-     *
-     * Keyed on `4n` so it repeats per row rather than counting up across the
-     * whole grid — the 40th card should not wait ten times as long as the 4th,
-     * and rows below the fold get their own reveal as they scroll in anyway.
-     * Grids that show 2 or 3 columns just use the first 2 or 3 offsets.
-     *
-     * `animation-duration` is likewise inert here; it is left at 1s only
-     * because a duration must be present for the animation to be valid.
-     */
-    .reveal-stagger > * {
-      animation: reveal-up 1s var(--ease-out-soft) both;
-      animation-timeline: view();
-      animation-range: entry 0% cover 18%;
-    }
-    .reveal-stagger > *:nth-child(4n + 2) {
-      animation-range: entry 4% cover 22%;
-    }
-    .reveal-stagger > *:nth-child(4n + 3) {
-      animation-range: entry 8% cover 26%;
-    }
-    .reveal-stagger > *:nth-child(4n + 4) {
-      animation-range: entry 12% cover 30%;
-    }
-  }
-}
-
-/**
- * Scroll reveals for browsers without scroll-driven animations.
- *
- * The block above only runs where `animation-timeline: view()` exists, which
- * left Firefox and every Safari before 26 — most iPhones in use — with a site
- * that never moved at all. This is the same reveal driven by an
- * IntersectionObserver instead (see MotionEnhancements).
- *
- * The objection to an observer still holds, so this is built around it:
- * nothing is hidden by default. The hidden state exists only under
- * `html.reveal-js`, a class the script adds itself — after it has marked
- * everything already on screen as revealed. If the script never runs, the
- * class is never there and the page is simply static. There is still no state
- * in which content can go missing.
- */
+/* Entrance effects leave the underlying layout and focusable content intact. */
 @media (prefers-reduced-motion: no-preference) {
-  html.reveal-js :is(.reveal, .reveal-stagger > *) {
-    transition:
-      opacity 0.7s var(--ease-out-soft),
-      translate 0.7s var(--ease-out-soft);
+  [data-reveal-enter] {
+    animation: reveal-up 560ms var(--ease-out-soft) backwards;
   }
-  html.reveal-js :is(.reveal, .reveal-stagger > *):not([data-revealed]) {
-    opacity: 0;
-    translate: 0 14px;
-  }
-  html.reveal-js .reveal-stagger > *:nth-child(4n + 2) {
-    transition-delay: 60ms;
-  }
-  html.reveal-js .reveal-stagger > *:nth-child(4n + 3) {
-    transition-delay: 120ms;
-  }
-  html.reveal-js .reveal-stagger > *:nth-child(4n + 4) {
-    transition-delay: 180ms;
-  }
-}
 
-/**
- * Small entrances for things that appear because the shopper asked for them.
- *
- * `.stagger-in` — rows of a list that has just been put on screen (the mobile
- * menu, search results) arrive a beat apart. Each child sets `--i` to its
- * index; the delay is capped by the list being short, not by a clamp.
- *
- * `.page-enter` — a short fade for a page arriving on a client-side
- * navigation. Opacity only, deliberately: see the note on the keyframes.
- */
-@media (prefers-reduced-motion: no-preference) {
+  .reveal-stagger > [data-reveal-enter]:nth-child(4n + 2) { animation-delay: 35ms; }
+  .reveal-stagger > [data-reveal-enter]:nth-child(4n + 3) { animation-delay: 70ms; }
+  .reveal-stagger > [data-reveal-enter]:nth-child(4n + 4) { animation-delay: 105ms; }
+
   .stagger-in > * {
-    animation: rise-in 0.42s var(--ease-out-soft) backwards;
-    animation-delay: calc(var(--i, 0) * 40ms + 50ms);
+    animation: rise-in 320ms var(--ease-out-soft) backwards;
+    animation-delay: min(calc(var(--i, 0) * 28ms + 35ms), 140ms);
   }
 
   .page-enter {
-    animation: fade-in 0.35s ease-out backwards;
+    animation: page-arrive 260ms var(--ease-out-soft) backwards;
   }
-}
-
-/**
- * The one-time entrance on the hero, which is the only thing on the site that
- * animates without being asked. It runs once, on the first screen, and is
- * finished in under half a second — a page that keeps moving after you have
- * arrived is a page you cannot start reading.
- */
-@media (prefers-reduced-motion: no-preference) {
-  .hero-enter > * {
-    animation: reveal-up 0.55s var(--ease-out-soft) both;
-  }
-  .hero-enter > *:nth-child(2) { animation-delay: 70ms; }
-  .hero-enter > *:nth-child(3) { animation-delay: 140ms; }
-  .hero-enter > *:nth-child(4) { animation-delay: 210ms; }
-  .hero-enter > *:nth-child(5) { animation-delay: 280ms; }
-  .hero-enter > *:nth-child(6) { animation-delay: 350ms; }
 }
 
 /**
  * Expanding accordions and size guides animate their height.
  *
- * `interpolate-size` is what makes `height: auto` animatable at all; without
- * it there is no way to transition to a height the browser has to measure.
- * Browsers that don't support it snap open exactly as before.
+ * `interpolate-size` allows the browser to animate to `height: auto`.
+ * MotionEnhancements handles the fallback in browsers without support.
  */
-@supports (interpolate-size: allow-keywords) {
+@supports (interpolate-size: allow-keywords) and selector(details::details-content) {
   @media (prefers-reduced-motion: no-preference) {
     :root {
       interpolate-size: allow-keywords;
@@ -353,7 +246,7 @@ details[data-closing] > summary svg {
 
 /** The cart count, when it changes. See CartBadge. */
 @utility animate-badge-pop {
-  animation: badge-pop 0.42s var(--ease-pop);
+  animation: badge-pop 0.34s var(--ease-pop);
 }
 
 /** The tick that confirms an add-to-cart. */
@@ -377,4 +270,8 @@ details[data-closing] > summary svg {
 
 @utility animate-rise-in {
   animation: rise-in 0.4s var(--ease-out-soft) backwards;
+}
+
+@utility animate-image-in {
+  animation: image-arrive 360ms var(--ease-out-soft) backwards;
 }

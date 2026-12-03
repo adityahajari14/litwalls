@@ -162,8 +162,29 @@
 .arrow:hover { border-color: rgb(255 255 255 / 0.6); background: rgb(17 16 16 / 0.7); }
 
 @media (prefers-reduced-motion: no-preference) {
-  .slide { transition: opacity 500ms ease, visibility 500ms; }
-  .arrow { transition: background-color 180ms, border-color 180ms; }
+  .slide { transition: opacity 420ms var(--ease-out-soft), visibility 0s linear 420ms; }
+  .slide[data-active="true"] { transition-delay: 0s; }
+
+  .hero[data-switched] .slide[data-active="true"] .copy {
+    animation: copy-arrive 440ms var(--ease-out-soft);
+  }
+
+  .hero[data-switched] .slide[data-active="true"] :is(.sceneImage, .posterWall) {
+    animation: scene-settle 640ms var(--ease-out-soft);
+  }
+
+  .arrow { transition: background-color 180ms, border-color 180ms, scale 160ms var(--ease-out-soft); }
+  .arrow:active { scale: 0.96; }
+}
+
+@keyframes copy-arrive {
+  from { translate: 0 8px; }
+  to { translate: 0; }
+}
+
+@keyframes scene-settle {
+  from { scale: 1.018; }
+  to { scale: 1; }
 }
 
 @media (min-width: 1280px) {

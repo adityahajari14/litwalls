@@ -75,18 +75,22 @@ function HeroScene({ slide, active }: { slide: HeroSlide; active: boolean }) {
 }
 
 export function HeroCarousel({ slides }: { slides: HeroSlide[] }) {
-  const [active, setActive] = useState(0);
+  const [selected, setSelected] = useState<number | null>(null);
+  const active = selected ?? 0;
   const rootRef = useRef<HTMLElement>(null);
   const touchStart = useRef<{ x: number; y: number } | null>(null);
   const suppressSwipeClick = useRef(false);
 
   function select(index: number) {
+    const next = (index + slides.length) % slides.length;
+    if (next === active) return;
+
     // Keep keyboard focus usable when its current slide becomes inert.
     const root = rootRef.current;
     if (root?.querySelector('[data-active="true"]')?.contains(document.activeElement)) {
       root.focus({ preventScroll: true });
     }
-    setActive((index + slides.length) % slides.length);
+    setSelected(next);
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLElement>) {
@@ -121,6 +125,7 @@ export function HeroCarousel({ slides }: { slides: HeroSlide[] }) {
     <section
       ref={rootRef}
       className={styles.hero}
+      data-switched={selected !== null || undefined}
       aria-label="Litwalls highlights and offers"
       aria-roledescription="carousel"
       tabIndex={0}

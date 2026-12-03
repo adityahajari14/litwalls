@@ -53,7 +53,7 @@ export default function AboutPage() {
 
       <Container>
         <section id="story" className={styles.story} aria-labelledby="story-title">
-          <div className={styles.storyCopy}>
+          <div className={`reveal ${styles.storyCopy}`}>
             <p className={styles.eyebrow}>Why we started</p>
             <h2 id="story-title" className={styles.sectionTitle}>A better everyday poster.</h2>
             <p>
@@ -72,7 +72,7 @@ export default function AboutPage() {
               <div><dt>Finish</dt><dd>Matte</dd></div>
             </dl>
           </div>
-          <picture className={styles.storyImage}>
+          <picture className={`reveal ${styles.storyImage}`}>
             <source media="(max-width: 639px)" srcSet="/brand/about-print-studio-mobile.webp" />
             <Image
               src="/brand/about-print-studio.webp"
@@ -86,8 +86,8 @@ export default function AboutPage() {
 
       <section className={styles.ranges} aria-labelledby="ranges-title">
         <Container>
-          <h2 id="ranges-title" className={styles.sectionTitle}>Find your kind of print.</h2>
-          <div className={styles.rangeGrid}>
+          <h2 id="ranges-title" className={`reveal ${styles.sectionTitle}`}>Find your kind of print.</h2>
+          <div className={`reveal-stagger ${styles.rangeGrid}`}>
             <div className={styles.rangeCard}>
               <div className={styles.rangeImage}>
                 <Image src="/brand/hero-split-posters-mobile.webp" alt="A blue McLaren poster spanning three wall panels" fill unoptimized />
@@ -126,8 +126,8 @@ export default function AboutPage() {
 
       <Container className={styles.orderSection}>
         <section className={styles.orderPanel} aria-labelledby="order-title">
-          <h2 id="order-title" className={styles.sectionTitle}>After you order.</h2>
-          <div className={styles.orderGrid}>
+          <h2 id="order-title" className={`reveal ${styles.sectionTitle}`}>After you order.</h2>
+          <div className={`reveal-stagger ${styles.orderGrid}`}>
             <div className={styles.orderItem}>
               <TruckIcon className={styles.orderIcon} aria-hidden="true" />
               <div>

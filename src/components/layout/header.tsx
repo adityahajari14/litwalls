@@ -94,7 +94,7 @@ export function Header({
   // Both hold the nav item's href, so only one submenu is ever open.
   const [mobileSubmenu, setMobileSubmenu] = useState<string | null>(null);
   const [openSubmenu, setOpenSubmenu] = useState<string | null>(null);
-  const { cart, open: openCart } = useCart();
+  const { cart, cartButton, open: openCart } = useCart();
   const cartCount = cart?.totalQuantity ?? 0;
 
   // Closes the whole drawer, not just its top level — reopening it later
@@ -387,6 +387,7 @@ export function Header({
             <UserIcon className="size-5" />
           </Link>
           <button
+            ref={cartButton}
             type="button"
             onClick={openCart}
             className={cn(ICON_BUTTON, "relative -mr-2")}

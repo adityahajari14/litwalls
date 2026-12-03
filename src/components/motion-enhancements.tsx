@@ -9,67 +9,82 @@ function supports(declaration: string) {
   return typeof CSS !== "undefined" && CSS.supports(declaration);
 }
 
-/**
- * The scroll reveal, for browsers without `animation-timeline: view()`.
- *
- * Everything already on screen (or above it) is marked revealed *before* the
- * `reveal-js` class that hides unrevealed elements is added, so nothing a
- * visitor can see ever disappears and fades back. Only content still below the
- * fold starts hidden, and it is revealed as it scrolls in.
- *
- * A MutationObserver keeps watching for new matches: client-side navigations
- * and "Load more" both add cards after this has run, and a card that is never
- * observed would stay invisible for good.
- *
- * The marker is a `data-` attribute rather than a class because React owns
- * `className` and will overwrite it on a re-render; it never touches an
- * attribute it didn't set.
- */
+const REVEAL_TARGETS = ".reveal, .reveal-stagger > *";
+
+/** Reveal each element once when it enters the viewport. */
 function startScrollReveal() {
-  const SELECTOR = ".reveal, .reveal-stagger > *";
   const seen = new WeakSet<Element>();
-
-  const observer = new IntersectionObserver(
-    (entries) => {
-      for (const entry of entries) {
-        if (!entry.isIntersecting) continue;
-        entry.target.setAttribute("data-revealed", "");
-        observer.unobserve(entry.target);
+  const observer = new IntersectionObserver((entries) => {
+    for (const { isIntersecting, target } of entries) {
+      if (!isIntersecting) continue;
+      observer.unobserve(target);
+      if (!target.contains(document.activeElement)) {
+        target.setAttribute("data-reveal-enter", "");
       }
-    },
-    // Fires a little inside the viewport, so the movement happens where it
-    // can be seen rather than on the very bottom edge.
-    { rootMargin: "0px 0px -6% 0px" },
-  );
+    }
+  });
 
-  const scan = () => {
-    for (const element of document.querySelectorAll(SELECTOR)) {
-      if (seen.has(element)) continue;
-      seen.add(element);
-
-      if (element.getBoundingClientRect().top < window.innerHeight) {
-        element.setAttribute("data-revealed", "");
-      } else {
-        observer.observe(element);
-      }
+  const track = (element: Element) => {
+    if (seen.has(element)) return;
+    seen.add(element);
+    // Content already visible on arrival can be read immediately.
+    if (element.getBoundingClientRect().top >= window.innerHeight) {
+      observer.observe(element);
     }
   };
 
-  scan();
-  document.documentElement.classList.add("reveal-js");
+  function scan(root: Element) {
+    if (root.matches(REVEAL_TARGETS)) track(root);
+    root.querySelectorAll(REVEAL_TARGETS).forEach(track);
+  }
 
+  scan(document.body);
+
+  // Streaming, pagination, and client navigations add their own subtrees.
+  const added = new Set<Element>();
   let frame = 0;
-  const mutations = new MutationObserver(() => {
-    cancelAnimationFrame(frame);
-    frame = requestAnimationFrame(scan);
+  const mutations = new MutationObserver((records) => {
+    for (const { addedNodes } of records) {
+      for (const node of addedNodes) {
+        if (node instanceof Element) added.add(node);
+      }
+    }
+    if (!added.size || frame) return;
+
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      for (const element of added) {
+        if (element.isConnected) scan(element);
+      }
+      added.clear();
+    });
   });
   mutations.observe(document.body, { childList: true, subtree: true });
 
+  function finish(event: AnimationEvent) {
+    if (event.animationName === "reveal-up" && event.target instanceof Element) {
+      event.target.removeAttribute("data-reveal-enter");
+    }
+  }
+
+  function onFocus(event: FocusEvent) {
+    if (!(event.target instanceof Element)) return;
+    for (let element: Element | null = event.target; element; element = element.parentElement) {
+      element.removeAttribute("data-reveal-enter");
+    }
+  }
+
+  document.addEventListener("animationend", finish);
+  document.addEventListener("animationcancel", finish);
+  document.addEventListener("focusin", onFocus);
   return () => {
     cancelAnimationFrame(frame);
     mutations.disconnect();
     observer.disconnect();
-    document.documentElement.classList.remove("reveal-js");
+    document.removeEventListener("animationend", finish);
+    document.removeEventListener("animationcancel", finish);
+    document.removeEventListener("focusin", onFocus);
+    document.querySelectorAll("[data-reveal-enter]").forEach((node) => node.removeAttribute("data-reveal-enter"));
   };
 }
 
@@ -88,7 +103,14 @@ function startScrollReveal() {
  * all remain plain `<details>` that work with no script at all.
  */
 function startDetailsMotion() {
-  const running = new WeakMap<HTMLDetailsElement, Animation>();
+  const running = new Map<HTMLDetailsElement, { animation: Animation; opening: boolean }>();
+
+  function finish(details: HTMLDetailsElement, opening: boolean) {
+    details.open = opening;
+    details.style.removeProperty("overflow");
+    details.removeAttribute("data-closing");
+    running.delete(details);
+  }
 
   const onClick = (event: MouseEvent) => {
     if (event.defaultPrevented) return;
@@ -96,77 +118,71 @@ function startDetailsMotion() {
     const summary = target?.closest("summary");
     const details = summary?.parentElement;
     if (!summary || !(details instanceof HTMLDetailsElement)) return;
+    const control = target?.closest("a, button, input, select, textarea");
+    if (control && summary.contains(control)) return;
 
     event.preventDefault();
-    running.get(details)?.cancel();
-
     const opening = !details.open || details.hasAttribute("data-closing");
+    const currentHeight = details.getBoundingClientRect().height;
+    running.get(details)?.animation.cancel();
 
-    // Measure both ends by briefly putting the element in each state. This
-    // all happens before the next paint, so none of it is visible.
-    details.open = true;
-    const openHeight = details.offsetHeight;
-    details.open = false;
-    const closedHeight = details.offsetHeight;
+    details.open = opening;
+    const targetHeight = details.offsetHeight;
     details.open = true;
 
     details.toggleAttribute("data-closing", !opening);
     details.style.overflow = "hidden";
 
     const animation = details.animate(
-      {
-        height: opening
-          ? [`${closedHeight}px`, `${openHeight}px`]
-          : [`${openHeight}px`, `${closedHeight}px`],
-      },
+      { height: [`${currentHeight}px`, `${targetHeight}px`] },
       { duration: 280, easing: EASE_OUT_SOFT },
     );
-    running.set(details, animation);
+    running.set(details, { animation, opening });
 
-    animation.onfinish = () => {
-      details.style.overflow = "";
-      details.removeAttribute("data-closing");
-      if (!opening) details.open = false;
-      running.delete(details);
-    };
-    animation.oncancel = () => {
-      details.style.overflow = "";
-    };
+    animation.onfinish = () => finish(details, opening);
   };
 
   document.addEventListener("click", onClick);
-  return () => document.removeEventListener("click", onClick);
+  return () => {
+    document.removeEventListener("click", onClick);
+    for (const [details, { animation, opening }] of running) {
+      animation.cancel();
+      finish(details, opening);
+    }
+  };
 }
 
-/**
- * Motion that CSS alone delivers in some browsers and not others, filled in
- * for the rest. Mounted once in the root layout; renders nothing.
- *
- * Each piece checks for the native feature first and stands down if it is
- * there, so no browser ever runs both versions of the same animation. All of
- * it is skipped under `prefers-reduced-motion`.
- */
 export function MotionEnhancements() {
   useEffect(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let cleanups: (() => void)[] = [];
 
-    const cleanups: (() => void)[] = [];
-
-    if (
-      typeof IntersectionObserver !== "undefined" &&
-      !supports("animation-timeline: view()")
-    ) {
-      cleanups.push(startScrollReveal());
+    function stop() {
+      cleanups.forEach((cleanup) => cleanup());
+      cleanups = [];
     }
 
-    if (
-      !supports("interpolate-size: allow-keywords") &&
-      typeof Element.prototype.animate === "function"
-    ) {
-      cleanups.push(startDetailsMotion());
+    function sync() {
+      stop();
+      if (preference.matches) return;
+
+      if (typeof IntersectionObserver !== "undefined") {
+        cleanups.push(startScrollReveal());
+      }
+      if (
+        !supports("(interpolate-size: allow-keywords) and selector(details::details-content)") &&
+        typeof Element.prototype.animate === "function"
+      ) {
+        cleanups.push(startDetailsMotion());
+      }
     }
 
-    return () => cleanups.forEach((cleanup) => cleanup());
+    sync();
+    preference.addEventListener("change", sync);
+    return () => {
+      preference.removeEventListener("change", sync);
+      stop();
+    };
   }, []);
 
   return null;

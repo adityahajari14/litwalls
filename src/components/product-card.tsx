@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 
 import { useCart } from "@/components/cart/cart-provider";
 import { CheckIcon } from "@/components/icons";
@@ -102,19 +102,21 @@ export function ProductCard({
 
   const [pending, startTransition] = useTransition();
   const [added, setAdded] = useState(false);
-  const { refresh, open } = useCart();
+  const imageRef = useRef<HTMLImageElement>(null);
+  const { openAfterAdd } = useCart();
 
   // Outside the card's <Link>, so this never doubles as a navigation click —
   // same reasoning as the size buttons below.
-  function addToCart(event: React.MouseEvent) {
+  function addToCart(event: React.MouseEvent<HTMLButtonElement>) {
     event.preventDefault();
     if (!selected || pending || unavailable || isCustom) return;
+    const trigger = event.currentTarget;
 
     startTransition(async () => {
       const result = await addItem(selected.id, 1);
       if (!result.ok) return;
 
-      const cart = await refresh();
+      const cart = await openAfterAdd({ trigger, image: imageRef.current });
       if (cart) {
         trackAddToCart(cart, product, selected, 1);
         trackMetaAddToCart(product, selected, 1);
@@ -125,7 +127,6 @@ export function ProductCard({
       // Long enough to register as feedback, short enough that a second
       // add-to-cart click (a different card) doesn't feel stuck behind it.
       setTimeout(() => setAdded(false), 1200);
-      open();
     });
   }
 
@@ -148,6 +149,7 @@ export function ProductCard({
         >
           {featuredImage ? (
             <Image
+              ref={imageRef}
               src={featuredImage.url}
               alt={featuredImage.altText ?? product.title}
               fill
@@ -156,7 +158,7 @@ export function ProductCard({
               sizes={imageSizes}
               className={cn(
                 "object-cover transition-transform duration-500 ease-out-soft",
-                !soldOut && "group-hover:scale-105",
+                !soldOut && "motion-safe:group-hover:scale-[1.025]",
                 soldOut && "opacity-50 grayscale-35",
               )}
             />

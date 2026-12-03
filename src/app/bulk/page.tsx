@@ -71,7 +71,7 @@ export default function BulkPage() {
 
       <section className={styles.options} aria-labelledby="options-title">
         <h2 id="options-title">What we can print.</h2>
-        <div className={styles.optionGrid}>
+        <div className={`reveal-stagger ${styles.optionGrid}`}>
           <div className={styles.option}>
             <ImageIcon className={styles.optionIcon} aria-hidden="true" />
             <div>
@@ -107,7 +107,7 @@ export default function BulkPage() {
         </div>
       </section>
 
-      <section id="quote-details" className={styles.quotePanel} aria-labelledby="quote-title">
+      <section id="quote-details" className={`reveal ${styles.quotePanel}`} aria-labelledby="quote-title">
         <div className={styles.quoteCopy}>
           <h2 id="quote-title">Let’s plan your order.</h2>
           <p>

@@ -32,7 +32,7 @@ export async function Footer() {
   return (
     <footer className={styles.footer}>
       <Container>
-        <section className={styles.newsletter} aria-labelledby="footer-newsletter-title">
+        <section className={`reveal ${styles.newsletter}`} aria-labelledby="footer-newsletter-title">
           <div>
             <p className={styles.eyebrow}>The Litwalls list</p>
             <h2 id="footer-newsletter-title">Get {SUBSCRIBE_DISCOUNT_PERCENT}% off your first order.</h2>

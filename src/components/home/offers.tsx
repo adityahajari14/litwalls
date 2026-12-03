@@ -24,7 +24,7 @@ export function Offers() {
   return (
     <section id="offers" aria-labelledby="offers-title" className={styles.section}>
       <Container>
-        <header className={styles.header}>
+        <header className={`reveal ${styles.header}`}>
           <div>
             <p className={styles.eyebrow}>A little extra, on us</p>
             <h2 id="offers-title" className={styles.title}>More art. Less spend.</h2>
@@ -32,7 +32,7 @@ export function Offers() {
           <p className={styles.intro}>Mix your designs. Bundle savings apply automatically.</p>
         </header>
 
-        <div className={styles.deals}>
+        <div className={`reveal-stagger ${styles.deals}`}>
           <Link href="/products" className={styles.deal}>
             <div>
               <h3>Single posters</h3>

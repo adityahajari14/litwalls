@@ -3,7 +3,6 @@
 import { useEffect } from "react";
 
 import { useCart } from "@/components/cart/cart-provider";
-import { fetchCart } from "@/lib/shopify/actions";
 
 /**
  * Loads any existing cart once on mount.
@@ -13,19 +12,11 @@ import { fetchCart } from "@/lib/shopify/actions";
  * fetch from the client instead and let the catalogue stay static.
  */
 export function CartLoader() {
-  const { setCart } = useCart();
+  const { refresh } = useCart();
 
   useEffect(() => {
-    let active = true;
-
-    fetchCart().then((cart) => {
-      if (active && cart) setCart(cart);
-    });
-
-    return () => {
-      active = false;
-    };
-  }, [setCart]);
+    void refresh();
+  }, [refresh]);
 
   return null;
 }

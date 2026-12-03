@@ -474,7 +474,7 @@ export default async function ProductPage({
         </div>
 
         <div className="mt-8 grid grid-cols-1 gap-8 border-t border-ink-200 pt-6 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:gap-6 lg:mt-10 lg:gap-10 lg:pt-8 xl:gap-12">
-          <section aria-labelledby="product-delivery-title" className="min-w-0 space-y-3">
+          <section aria-labelledby="product-delivery-title" className="reveal min-w-0 space-y-3">
             <h2 id="product-delivery-title" className="font-display text-2xl text-ink-950">
               Delivery &amp; payment
             </h2>
@@ -486,7 +486,7 @@ export default async function ProductPage({
             {!isCustom ? <CustomCtaCard /> : null}
           </section>
 
-          <section aria-labelledby="product-details-title" className="min-w-0 space-y-3">
+          <section aria-labelledby="product-details-title" className="reveal min-w-0 space-y-3">
             <h2 id="product-details-title" className="font-display text-2xl text-ink-950">
               Product details
             </h2>

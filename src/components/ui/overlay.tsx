@@ -18,23 +18,23 @@ type Side = "left" | "right" | "top" | "center";
 const PANEL: Record<Side, { base: string; open: string; closed: string }> = {
   center: {
     base: "relative flex flex-col",
-    open: "scale-100 opacity-100",
-    closed: "scale-[0.98] opacity-0",
+    open: "translate-y-0 scale-100 opacity-100",
+    closed: "motion-safe:translate-y-2 motion-safe:scale-[0.99] opacity-0",
   },
   left: {
     base: "absolute inset-y-0 left-0 flex flex-col",
-    open: "translate-x-0",
-    closed: "-translate-x-full",
+    open: "translate-x-0 opacity-100",
+    closed: "motion-safe:-translate-x-full opacity-0",
   },
   right: {
     base: "absolute inset-y-0 right-0 flex flex-col",
-    open: "translate-x-0",
-    closed: "translate-x-full",
+    open: "translate-x-0 opacity-100",
+    closed: "motion-safe:translate-x-full opacity-0",
   },
   top: {
     base: "absolute inset-x-0 top-0 mx-auto flex flex-col",
     open: "translate-y-0 scale-100 opacity-100",
-    closed: "-translate-y-3 scale-[0.98] opacity-0",
+    closed: "motion-safe:-translate-y-2 motion-safe:scale-[0.99] opacity-0",
   },
 };
 
@@ -137,6 +137,8 @@ export function Overlay({
 
   return createPortal(
     <div
+      inert={!open}
+      aria-hidden={!open}
       className={cn(
         // `clip`, not `hidden`: a hidden box is still scrollable from script,
         // and focusing something inside an off-screen panel would scroll it.
@@ -165,8 +167,8 @@ export function Overlay({
         aria-label={label}
         className={cn(
           panel.base,
-          "transition-[translate,scale,opacity] ease-out-soft will-change-transform",
-          visible ? "duration-300" : "duration-[240ms]",
+          "transition-[translate,scale,opacity] ease-out-soft",
+          visible ? "duration-[340ms]" : "duration-[240ms]",
           visible ? panel.open : panel.closed,
           panelClassName,
         )}

@@ -82,7 +82,7 @@ export function AddToCart({
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const [buying, setBuying] = useState(false);
-  const { refresh, open } = useCart();
+  const { refresh, open, openAfterAdd } = useCart();
   const router = useRouter();
 
   const chooseSize = (size: string) => {
@@ -151,7 +151,7 @@ export function AddToCart({
     );
   }
 
-  const submit = (then: "drawer" | "checkout") => {
+  const submit = (then: "drawer" | "checkout", trigger: HTMLButtonElement) => {
     setError(null);
     if (then === "checkout") setBuying(true);
 
@@ -164,7 +164,12 @@ export function AddToCart({
         return;
       }
 
-      const cart = await refresh();
+      const cart = then === "drawer"
+        ? await openAfterAdd({
+            trigger,
+            image: document.querySelector<HTMLImageElement>("#main [data-product-gallery-image]"),
+          })
+        : await refresh();
 
       // After refresh so the event carries Shopify's real cart id, and after
       // the ok check so a failed add is never counted. "Buy now" adds a line
@@ -199,7 +204,7 @@ export function AddToCart({
 
       setBuying(false);
       router.refresh();
-      open();
+      if (giftFirst) open();
     });
   };
 
@@ -318,7 +323,7 @@ export function AddToCart({
             size="md"
             className="min-w-0 px-2.5 text-center leading-tight sm:h-12"
             disabled={busy}
-            onClick={() => submit("drawer")}
+            onClick={(event) => submit("drawer", event.currentTarget)}
           >
             {pending && !buying ? "Adding…" : "Add to cart"}
           </Button>
@@ -327,7 +332,7 @@ export function AddToCart({
             variant="secondary"
             className="min-w-0 px-2.5 text-center leading-tight sm:h-12"
             disabled={busy}
-            onClick={() => submit("checkout")}
+            onClick={(event) => submit("checkout", event.currentTarget)}
           >
             {buying ? "Starting checkout…" : "Buy now"}
           </Button>
@@ -371,7 +376,7 @@ export function AddToCart({
             size="lg"
             className="shrink-0 px-7"
             disabled={busy}
-            onClick={() => submit("drawer")}
+            onClick={(event) => submit("drawer", event.currentTarget)}
           >
             {pending && !buying ? "Adding…" : "Add to cart"}
           </Button>

@@ -49,7 +49,8 @@ export function Gallery({
   imageSizes?: string;
   squareFrame?: boolean;
 }) {
-  const [active, setActive] = useState(0);
+  const [selected, setActive] = useState<number | null>(null);
+  const active = selected ?? 0;
   const [zoomed, setZoomed] = useState(false);
   const galleryRef = useRef<HTMLDivElement>(null);
   // The lightbox portals into document.body (see below), which doesn't exist
@@ -65,7 +66,7 @@ export function Gallery({
   const count = images.length;
   const frameRatio = squareFrame ? "aspect-square" : "aspect-4/5";
   const step = useCallback(
-    (delta: number) => setActive((i) => (i + delta + count) % count),
+    (delta: number) => setActive((i) => ((i ?? 0) + delta + count) % count),
     [count],
   );
 
@@ -130,15 +131,19 @@ export function Gallery({
         >
           <Image
             key={current.url}
+            data-product-gallery-image
             src={current.url}
             alt={current.altText ?? title}
             fill
             preload
             sizes={imageSizes}
             placeholder={IMAGE_PLACEHOLDER}
-            className={squareFrame
-              ? "object-contain"
-              : "object-cover transition-transform duration-500 ease-out-soft group-hover:scale-[1.02]"}
+            className={cn(
+              selected !== null && "motion-safe:animate-image-in",
+              squareFrame
+                ? "object-contain"
+                : "object-cover transition-transform duration-500 ease-out-soft motion-safe:group-hover:scale-[1.02]",
+            )}
           />
         </button>
 
@@ -233,7 +238,7 @@ export function Gallery({
 
       {mounted && zoomed
         ? createPortal(
-            <div className="fixed inset-0 z-70 grid animate-fade-in place-items-center bg-ink-950/90 p-4 backdrop-blur-sm sm:p-8">
+            <div className="fixed inset-0 z-70 grid place-items-center bg-ink-950/90 p-4 backdrop-blur-sm motion-safe:animate-fade-in sm:p-8">
           <button
             type="button"
             onClick={() => setZoomed(false)}
@@ -266,11 +271,12 @@ export function Gallery({
 
           <div className="relative h-full max-h-[82vh] w-full max-w-2xl">
             <Image
+              key={current.url}
               src={current.url}
               alt={current.altText ?? title}
               fill
               sizes="90vw"
-              className="object-contain drop-shadow-2xl"
+              className="object-contain drop-shadow-2xl motion-safe:animate-image-in"
             />
           </div>
 

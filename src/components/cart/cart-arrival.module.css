@@ -1,0 +1,10 @@
+.thumbnail {
+  position: fixed;
+  z-index: 55;
+  pointer-events: none;
+  border: 2px solid var(--color-paper);
+  border-radius: 6px;
+  background: var(--color-paper);
+  box-shadow: 0 6px 18px rgb(17 16 16 / 22%);
+  object-fit: cover;
+}

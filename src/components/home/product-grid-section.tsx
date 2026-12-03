@@ -44,7 +44,6 @@ export function ProductGridSection({
           title={title}
           subtitle={subtitle}
           href={href}
-          className="reveal"
         />
         <ul className={cn(
           "reveal-stagger mt-6 grid grid-cols-2 gap-x-3 gap-y-6 sm:mt-8 sm:gap-x-6 md:gap-6",

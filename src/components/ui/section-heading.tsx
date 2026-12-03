@@ -17,7 +17,7 @@ export function SectionHeading({
   return (
     <div
       className={cn(
-        "flex flex-col items-start justify-between gap-x-6 gap-y-1 sm:flex-row sm:items-end sm:gap-y-2",
+        "reveal flex flex-col items-start justify-between gap-x-6 gap-y-1 sm:flex-row sm:items-end sm:gap-y-2",
         className,
       )}
     >

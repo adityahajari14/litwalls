@@ -34,12 +34,12 @@ export function CollectionCard({
       onClick={onNavigate}
       className={cn(
         "group block h-full overflow-hidden rounded-card bg-white transition duration-300 ease-out-soft focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-500",
-        compact ? "border border-ink-200 hover:border-ink-300 hover:shadow-card" : "shadow-card ring-1 ring-ink-950/8 hover:shadow-lift motion-safe:hover:-translate-y-1",
+        compact ? "border border-ink-200 hover:border-ink-300 hover:shadow-card" : "shadow-card ring-1 ring-ink-950/8 hover:shadow-lift motion-safe:hover:-translate-y-0.5",
       )}
     >
       <div className="relative aspect-3/2 overflow-hidden bg-ink-950">
         {cover ? (
-          <div className="size-full transition-transform duration-500 ease-out-soft motion-safe:group-hover:scale-105">
+          <div className="size-full transition-transform duration-500 ease-out-soft motion-safe:group-hover:scale-[1.025]">
             <CollectionArtwork cover={cover} posterSizes={compact ? "(min-width: 1024px) 240px, 180px" : undefined} />
           </div>
         ) : src ? (
@@ -49,7 +49,7 @@ export function CollectionCard({
             fill
             sizes="(min-width: 2000px) 330px, (min-width: 1408px) 310px, (min-width: 1024px) calc((100vw - 136px) / 4), (min-width: 640px) calc((100vw - 72px) / 2), calc((100vw - 44px) / 2)"
             placeholder={IMAGE_PLACEHOLDER}
-            className="object-cover transition-transform duration-500 ease-out-soft motion-safe:group-hover:scale-105"
+            className="object-cover transition-transform duration-500 ease-out-soft motion-safe:group-hover:scale-[1.025]"
           />
         ) : (
           <span className="absolute inset-0 grid place-items-center font-display text-6xl text-white/80">
