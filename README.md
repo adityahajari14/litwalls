@@ -351,8 +351,10 @@ around:
 | `BUY5GET5FREE` | Buy X get Y | Buy 5 → get 5 free | ✅ live |
 | `BUY6GET12FREE` | Buy X get Y | Buy 6 → get 12 free | ✅ live (paused 2026-11-17 to 11-25) |
 | `BUY10GET26FREE` | Buy X get Y | Buy 10 → get 26 free | ✅ live (paused 2026-11-17 to 11-25) |
-| `SPLITBUY1GET2FREE` | Buy X get Y | Buy 1 split set → get 2 free | ✅ live (paused 2026-11-17 to 11-25) |
-| `SPLITBUY2GET6FREE` | Buy X get Y | Buy 2 split sets → get 6 free | ✅ live (paused 2026-11-17 to 11-25) |
+| `SPLITBUY2GET2FREE` | Buy X get Y | Buy 2 split sets → get 2 free | ⏳ create in admin before deploying |
+| ~~`SPLITBUY1GET2FREE`~~ | — | Buy 1 split set → get 2 free, replaced 2026-12-16 | retired, deactivate after deploying |
+| `SPLITBUY3GET4FREE` | Buy X get Y | Buy 3 split sets → get 4 free | ⏳ create in admin before deploying |
+| ~~`SPLITBUY2GET6FREE`~~ | — | Buy 2 split sets → get 6 free, replaced 2026-12-16 | retired, deactivate after deploying |
 | ~~`SPLITBUY2GET1FREE`~~ | — | Buy 2 split sets → get 1 free, ran 2026-11-17 to 11-25 | retired, deactivated |
 | `LIT100` | Amount off order | ₹100 off, minimum ₹499, once per customer | ✅ live |
 

@@ -8,7 +8,7 @@
  * Two separate bundle ladders, because they apply to different products:
  * SINGLE_BUNDLES discounts single posters, SPLIT_BUNDLES discounts
  * split-in-3 sets. A split "set" is one 3-panel poster, priced and sold as
- * one unit — "buy 2, get 8" means 8 sets (24 panels total), not 8 panels.
+ * one unit — "buy 3, get 4 free" means 7 sets (21 panels total), not 7 panels.
  */
 
 import { bundleLadderFor } from "@/lib/bundle-ladder.mjs";
@@ -65,8 +65,8 @@ export const SINGLE_BUNDLES: Bundle[] = [
  * and priced as a single unit — this ladder counts sets, not panels.
  */
 export const SPLIT_BUNDLES: Bundle[] = [
-  { pay: 1, total: 3, code: "SPLITBUY1GET2FREE" },
-  { pay: 2, total: 8, code: "SPLITBUY2GET6FREE" },
+  { pay: 2, total: 4, code: "SPLITBUY2GET2FREE" },
+  { pay: 3, total: 7, code: "SPLITBUY3GET4FREE" },
 ];
 
 /**
@@ -77,8 +77,12 @@ export const SPLIT_BUNDLES: Bundle[] = [
  */
 const RETIRED_BUNDLE_CODES = [
   // Buy 2 sets get 1 free ran 2026-11-17 to 2026-11-25, then the original
-  // split ladder came back. At 3 sets, buy 1 get 2 free is the better deal.
+  // split ladder came back.
   "SPLITBUY2GET1FREE",
+  // Buy 1 set get 2 free, replaced by buy 2 get 2 free on 2026-12-16.
+  "SPLITBUY1GET2FREE",
+  // Buy 2 sets get 6 free, replaced by buy 3 get 4 free on 2026-12-16.
+  "SPLITBUY2GET6FREE",
 ];
 
 /** Backward-compatible alias — existing components read BUNDLES for the

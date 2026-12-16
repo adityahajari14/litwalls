@@ -123,7 +123,7 @@ const slides: HeroSlide[] = [
     accent: "Three panels.",
     description: "A wider view of what you love. One artwork across three matte panels, made for the wall that needs a little more.",
     additionalOffer: {
-      title: `Buy ${starterSplitBundle.pay} split set, get ${bundleFreeCount(starterSplitBundle)} free`,
+      title: `Buy ${starterSplitBundle.pay} split set${starterSplitBundle.pay === 1 ? "" : "s"}, get ${bundleFreeCount(starterSplitBundle)} free`,
       detail: `Add ${starterSplitBundle.total} eligible sets. Savings apply automatically.`,
     },
     primary: { label: "Shop split posters", href: "/#split-posters" },
