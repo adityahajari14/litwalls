@@ -19,9 +19,8 @@ import type { Cart } from "@/lib/shopify/types";
  *     Settings → Discounts, ₹100 off, minimum ₹499, once per customer; must
  *     stay ON) only work when no `cart_discount` is present (tested
  *     2026-12-03).
- *   - **The cart holds an order discount** (the newsletter code the site
- *     applies for a subscriber, see withClaimedCode): everything Shopify took
- *     off is sent as ONE fixed amount (`cart_discount`). Fastrr applies that
+ *   - **The cart holds an order discount:** everything Shopify took off is
+ *     sent as one fixed amount (`cart_discount`). Fastrr applies that
  *     and nothing else, so its coupons can't stack on it.
  *
  * Fastrr can't be told to open with a coupon already applied: its script
@@ -261,7 +260,7 @@ export function fastrrEligibility(cart: Cart): Eligibility {
 
   const label = discountLabel(cart);
 
-  // Order discounts (the newsletter code) sit on the cart, not on its lines.
+  // Shopify reports order-level allocations separately from line discounts.
   const hasOrderDiscount = cart.discountAllocations.some(
     (allocation) => Number(allocation.discountedAmount.amount) > 0,
   );

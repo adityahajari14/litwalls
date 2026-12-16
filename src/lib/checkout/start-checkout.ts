@@ -3,7 +3,6 @@
 import { withGaLinker } from "@/lib/analytics/ga-linker";
 import { trackGaBeginCheckout } from "@/lib/analytics/google-analytics";
 import { trackMetaInitiateCheckout } from "@/lib/analytics/meta-pixel";
-import { claimedDiscount, withClaimedDiscount } from "@/lib/checkout-url";
 import { createFastrrCheckout } from "@/lib/checkout/fastrr-actions";
 import { fastrrEligibility } from "@/lib/checkout/fastrr-cart";
 import {
@@ -123,7 +122,7 @@ function goToShopify(cart: Cart, reason?: string): CheckoutOutcome {
   // Logged first, navigated second — a console line written after
   // `window.location.href` is assigned is a console line nobody ever reads.
   const outcome = record({ via: "shopify", reason });
-  window.location.href = withGaLinker(withClaimedDiscount(cart.checkoutUrl));
+  window.location.href = withGaLinker(cart.checkoutUrl);
   return outcome;
 }
 
@@ -148,7 +147,7 @@ export async function startCheckout(
   // A Server Action that fails at the network level rejects rather than
   // returning, and a shopper mid-purchase is the worst possible moment to
   // surface an error — so that too becomes the checkout they would have had.
-  const checkout = await createFastrrCheckout(claimedDiscount()).catch(
+  const checkout = await createFastrrCheckout().catch(
     () => ({ ok: false, reason: "token-request-failed" }) as const,
   );
 
@@ -158,7 +157,7 @@ export async function startCheckout(
     window.HeadlessCheckout!.addToCart(
       undefined,
       checkout.token,
-      { fallbackUrl: withClaimedDiscount(cart.checkoutUrl) },
+      { fallbackUrl: cart.checkoutUrl },
       (event) => {
         if (event?.exitCheckout) onClose?.();
       },

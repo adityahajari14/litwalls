@@ -27,8 +27,8 @@ import {
   withoutChargedGift,
   type CartLineInput,
 } from "@/lib/shopify/cart";
-import { ShopifyError, storefront } from "@/lib/shopify/client";
-import { CUSTOMER_CREATE } from "@/lib/shopify/queries";
+import { ShopifyError } from "@/lib/shopify/client";
+import { saveStockAlert } from "@/lib/shopify/stock-alert";
 import {
   checkFile,
   CUSTOM_ART_ATTRIBUTE,
@@ -241,53 +241,23 @@ export async function fetchCart() {
   }
 }
 
-type CustomerCreateResponse = {
-  customerCreate: {
-    customer: { id: string } | null;
-    customerUserErrors: { code: string | null; field: string[] | null; message: string }[];
-  };
-};
-
-export async function subscribeToNewsletter(
-  email: string,
-  /**
-   * Where the signup came from — "footer", "popup", or
-   * "back-in-stock:<handle>". Stored as a Shopify customer tag so the
-   * back-in-stock list can actually be mailed when a poster returns, and so
-   * the two marketing surfaces can be told apart in reporting. A signup you
-   * cannot attribute is a signup you cannot act on.
-   */
-  source?: string,
+export async function subscribeToStockAlert(
+  address: string,
+  productHandle: string,
 ): Promise<CartActionResult> {
+  const email = typeof address === "string" ? address.trim().toLowerCase() : "";
+  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return { ok: false, message: "Enter a valid email address." };
+  }
+  if (typeof productHandle !== "string" || !/^[a-z0-9-]{1,220}$/.test(productHandle)) {
+    return { ok: false, message: "Please reload the page and try again." };
+  }
+
   try {
-    // Shopify rejects tags containing commas, and a product handle is
-    // otherwise safe — so only the separator needs stripping.
-    const tags = source
-      ? [`source:${source.replace(/,/g, "")}`.slice(0, 255)]
-      : undefined;
-
-    const data = await storefront<CustomerCreateResponse>(CUSTOMER_CREATE, {
-      variables: {
-        input: {
-          email,
-          acceptsMarketing: true,
-          password: crypto.randomUUID(),
-          ...(tags ? { tags } : {}),
-        },
-      },
-    });
-
-    const errors = data.customerCreate.customerUserErrors;
-    // Someone re-subscribing with an existing email should still get the
-    // code, not an error — TAKEN is Shopify's code for that case.
-    const isTaken = errors.some((error) => error.code === "TAKEN");
-    if (errors.length > 0 && !isTaken) {
-      return { ok: false, message: errors[0].message };
-    }
-
+    await saveStockAlert(email, productHandle);
     return { ok: true };
-  } catch (error) {
-    return toResult(error);
+  } catch {
+    return { ok: false, message: "We couldn't save your email. Please try again." };
   }
 }
 

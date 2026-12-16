@@ -1,15 +1,5 @@
 ﻿.footer { margin-top: 56px; padding-block: 40px 24px; border-top: 1px solid var(--color-ink-200); background: var(--color-paper); }
-.newsletter { display: grid; grid-template-columns: 1fr minmax(320px, 0.85fr); align-items: center; gap: 32px; padding: 26px 30px; border: 1px solid var(--color-ink-200); border-radius: var(--radius-card); background: #f3f0eb; }
-.eyebrow { color: var(--color-brand-600); font-size: 10px; font-weight: 600; letter-spacing: 0.17em; text-transform: uppercase; }
-.newsletter h2 { margin-top: 8px; color: var(--color-ink-950); font-family: var(--font-display); font-size: 32px; letter-spacing: 0.01em; line-height: 1.1; text-wrap: balance; }
-.newsletterCopy { margin-top: 7px; color: var(--color-ink-600); font-size: 12px; line-height: 1.7; }
-.signupArea { min-width: 0; }
-.signup input { height: 48px; border-color: var(--color-ink-200); border-radius: var(--radius-card); background: white; font-size: 13px; transition: border-color 180ms, box-shadow 180ms; }
-.signup input:focus { border-color: var(--color-brand-500); box-shadow: 0 0 0 2px rgb(255 106 0 / 12%); }
-.signup input[aria-invalid="true"] { border-color: var(--color-brand-700); }
-.signup button { min-width: 112px; height: 48px; border-radius: var(--radius-card); background: var(--color-brand-500); font-size: 13px; }
-.signup button:hover { background: var(--color-brand-600); }
-.main { display: grid; grid-template-columns: 1fr 1.8fr; gap: 80px; padding-block: 36px 32px; }
+.main { display: grid; grid-template-columns: 1fr 1.8fr; gap: 80px; padding-bottom: 32px; }
 .brand { max-width: 320px; }
 .logo { display: inline-flex; align-items: center; min-height: 44px; }
 .logoImage { width: 142px; height: auto; mix-blend-mode: multiply; }
@@ -42,20 +32,13 @@
 .footer :where(a, button):focus-visible { outline: 2px solid var(--color-ink-800); outline-offset: 4px; }
 
 @media (max-width: 1023px) {
-  .newsletter { grid-template-columns: 1fr; gap: 20px; padding: 24px; }
-  .signupArea { max-width: 520px; width: 100%; }
   .main { grid-template-columns: 1fr 1.7fr; gap: 32px; }
   .navigation { gap: 16px; }
 }
 
 @media (max-width: 767px) {
   .footer { margin-top: 32px; padding-block: 24px; }
-  .newsletter { padding: 20px; }
-  .newsletter h2 { max-width: 300px; font-size: 29px; }
-  .newsletterCopy { font-size: 11px; }
-  .signup input { padding-inline: 12px; font-size: 16px; }
-  .signup button { min-width: 94px; padding-inline: 12px; font-size: 12px; }
-  .main { grid-template-columns: 1fr; gap: 30px; padding-block: 28px; }
+  .main { grid-template-columns: 1fr; gap: 30px; padding-bottom: 28px; }
   .brand { max-width: 350px; }
   .logoImage { width: 128px; }
   .brandCopy { margin-top: 5px; font-size: 12px; }
@@ -67,12 +50,6 @@
   .artworkNote p { font-size: 11px; }
   .bottom { align-items: flex-start; flex-direction: column; gap: 12px; margin-top: 20px; padding-top: 18px; }
   .payments { align-items: flex-start; flex-direction: column; gap: 10px; }
-}
-
-@media (max-width: 359px) {
-  .newsletter { padding: 18px 14px; }
-  .newsletter h2 { font-size: 27px; }
-  .signup button { min-width: 88px; padding-inline: 10px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

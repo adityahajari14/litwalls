@@ -1,7 +1,7 @@
 import { LeafIcon, ReturnIcon, ShieldIcon, TruckIcon } from "@/components/icons";
 import { Container } from "@/components/ui/container";
 import { DAMAGE_PROOF, DISPATCH_DAYS } from "@/lib/company";
-import { FREE_SHIPPING_THRESHOLD } from "@/lib/offers";
+import { COD_FEE, FREE_SHIPPING_THRESHOLD, PREPAID_DISCOUNT_PERCENT } from "@/lib/offers";
 
 const ITEMS = [
   {
@@ -21,8 +21,8 @@ const ITEMS = [
   },
   {
     icon: ShieldIcon,
-    title: "Secure checkout",
-    body: "UPI, cards and net banking. Encrypted end to end.",
+    title: "Cash on delivery available",
+    body: `₹${COD_FEE} fee where checkout offers it. Or pay online and get ${PREPAID_DISCOUNT_PERCENT}% off.`,
   },
 ];
 

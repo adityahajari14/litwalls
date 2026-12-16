@@ -26,7 +26,7 @@
  * EDIT THESE TWO LINES if the IDs ever change:
  * ========================================================================== */
 const GA_MEASUREMENT_ID = "G-KV54TYPMW3";
-const META_PIXEL_ID = "895055503039080";
+const META_PIXEL_ID = "1520754103299892";
 
 const GA_LINKER_KEY = "litwalls:ga-linker";
 

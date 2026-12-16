@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 
-import { SubscribeForm } from "@/components/marketing/subscribe-form";
+import { StockAlertForm } from "@/components/product/stock-alert-form";
 import { OffersBlock } from "@/components/product/offers-block";
 import { Button } from "@/components/ui/button";
 import { Price } from "@/components/ui/price";
@@ -138,11 +138,7 @@ export function AddToCart({
               We print to order, so this one usually returns within a week. Leave
               your email and you&apos;ll be first to know.
             </p>
-            <SubscribeForm
-              id={`back-in-stock-${product.handle}`}
-              className="mt-3"
-              source={`back-in-stock:${product.handle}`}
-            />
+            <StockAlertForm productHandle={product.handle} />
           </div>
           {sizeGuide}
         </section>

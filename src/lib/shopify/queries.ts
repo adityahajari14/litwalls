@@ -443,21 +443,6 @@ export const GET_COLLECTIONS = [
   `,
 ].join("\n");
 
-export const CUSTOMER_CREATE = /* GraphQL */ `
-  mutation CustomerCreate($input: CustomerCreateInput!) {
-    customerCreate(input: $input) {
-      customer {
-        id
-      }
-      customerUserErrors {
-        code
-        field
-        message
-      }
-    }
-  }
-`;
-
 export const UPDATE_CART_DISCOUNTS = cartDoc(/* GraphQL */ `
   mutation UpdateCartDiscounts($cartId: ID!, $discountCodes: [String!]!) {
     cartDiscountCodesUpdate(cartId: $cartId, discountCodes: $discountCodes) {

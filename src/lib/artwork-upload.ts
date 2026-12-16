@@ -118,7 +118,7 @@ export async function prepareUpload(
  * pre-signed POSTs ignore any field that follows the file part, so putting the
  * file first silently strips the auth and the upload 403s.
  */
-async function uploadToShopify(target: StagedTarget, file: File) {
+export async function uploadToShopify(target: StagedTarget, file: File) {
   const form = new FormData();
   for (const { name, value } of target.parameters) {
     form.append(name, value);

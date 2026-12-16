@@ -2,11 +2,9 @@
 import Link from "next/link";
 
 import { ArrowRightIcon, InstagramIcon, ShieldIcon } from "@/components/icons";
-import { SubscribeForm } from "@/components/marketing/subscribe-form";
 import { PAYMENT_METHODS } from "@/components/payment-icons";
 import { Container } from "@/components/ui/container";
 import { INSTAGRAM_URL, SUPPORT_EMAIL } from "@/lib/company";
-import { SUBSCRIBE_DISCOUNT_PERCENT } from "@/lib/marketing";
 import { FOOTER_NAV } from "@/lib/navigation";
 import { getCollections } from "@/lib/shopify/products";
 import styles from "./footer.module.css";
@@ -32,18 +30,6 @@ export async function Footer() {
   return (
     <footer className={styles.footer}>
       <Container>
-        <section className={`reveal ${styles.newsletter}`} aria-labelledby="footer-newsletter-title">
-          <div>
-            <p className={styles.eyebrow}>The Litwalls list</p>
-            <h2 id="footer-newsletter-title">Get {SUBSCRIBE_DISCOUNT_PERCENT}% off your first order.</h2>
-            <p className={styles.newsletterCopy}>New prints, fresh inspiration, and offers worth opening.</p>
-          </div>
-          <div className={styles.signupArea}>
-            <label htmlFor="newsletter" className="sr-only">Email address</label>
-            <SubscribeForm id="newsletter" className={styles.signup} source="footer" buttonLabel="Subscribe" />
-          </div>
-        </section>
-
         <div className={styles.main}>
           <div className={styles.brand}>
             <Link href="/" aria-label="Litwalls home" className={styles.logo}>

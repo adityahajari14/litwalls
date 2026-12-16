@@ -303,39 +303,6 @@ export async function syncCartDiscounts(cart: Cart): Promise<Cart> {
 
 
 /**
- * Adds a code the customer typed, keeping everything already on the cart.
- *
- * Whether the code is real, live, and applicable to this cart is Shopify's
- * decision — the returned cart carries the verdict on
- * `discountCodes[].applicable`, and the caller reports that rather than
- * assuming success. Shopify accepts an unknown code without error, so a
- * missing `applicable` check would silently tell the customer it worked.
- */
-export async function applyDiscountCode(
-  cart: Cart,
-  code: string,
-): Promise<Cart> {
-  const normalized = code.trim().toUpperCase();
-  const existing = cart.discountCodes.map((discount) => discount.code);
-  if (existing.includes(normalized)) return cart;
-
-  return updateCartDiscounts(cart.id, [...existing, normalized]);
-}
-
-/** Removes one code, leaving the rest — including auto-applied ones — alone. */
-export async function removeDiscountCode(
-  cart: Cart,
-  code: string,
-): Promise<Cart> {
-  const next = cart.discountCodes
-    .map((discount) => discount.code)
-    .filter((existing) => existing !== code);
-
-  return updateCartDiscounts(cart.id, next);
-}
-
-
-/**
  * Custom-print lines with no artwork attached.
  *
  * A custom print IS its artwork: without the file there is nothing to print,

@@ -45,6 +45,9 @@ import {
   type CustomProductConfig,
 } from "@/lib/custom-products";
 import { addCustomUpload, type CustomUploadPhoto } from "@/lib/shopify/actions";
+import { trackGaAddToCart } from "@/lib/analytics/google-analytics";
+import { trackMetaAddToCart } from "@/lib/analytics/meta-pixel";
+import { trackAddToCart } from "@/lib/analytics/shopify";
 import { variantForOptions, type Product } from "@/lib/shopify/types";
 import { cn } from "@/lib/cn";
 
@@ -341,6 +344,13 @@ export function CustomUploadForm({
             imageUrl: isSet ? pack[0]?.preview ?? pack[0]?.previewUrl : preview?.src,
           })
         : await refresh();
+
+      if (cart) {
+        const added = isSet ? 1 : quantity;
+        trackAddToCart(cart, product, variant, added);
+        trackMetaAddToCart(product, variant, added);
+        trackGaAddToCart(product, variant, added);
+      }
 
       // An order that has just earned the free prints stops at the cart, where
       // their photos are added, rather than going straight past them.

@@ -19,6 +19,7 @@ import { CollectionCard } from "@/components/collection-card";
 import { useCart } from "@/components/cart/cart-provider";
 import { SearchDialog } from "@/components/search/search-dialog";
 import { Overlay } from "@/components/ui/overlay";
+import { SPLIT_HREF } from "@/lib/links";
 import { FREE_SHIPPING_THRESHOLD } from "@/lib/offers";
 import { MAIN_NAV } from "@/lib/navigation";
 import { cn } from "@/lib/cn";
@@ -35,8 +36,7 @@ const ICON_BUTTON =
  * instead of leaking a header-specific concern into the shared nav config.
  */
 const COLLECTIONS_HREF = "/collections";
-/** The catalogue with its split filter on, not a page of its own. */
-const SPLIT_HREF = "/products?format=split";
+
 
 type Submenu = {
   panelId: string;

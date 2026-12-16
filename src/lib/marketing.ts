@@ -19,10 +19,6 @@ import { DISPATCH_DAYS } from "@/lib/company";
 export { FREE_SHIPPING_THRESHOLD } from "@/lib/offers";
 import { FREE_SHIPPING_THRESHOLD } from "@/lib/offers";
 
-/** Must match a real, active discount code in Shopify Discounts. */
-export const SUBSCRIBE_DISCOUNT_CODE = "SUBSCRIBE10";
-export const SUBSCRIBE_DISCOUNT_PERCENT = 10;
-
 /**
  * Business days from dispatch to delivery. Shown as a date range on the
  * product page — a concrete date converts better than "3–5 days" because the

@@ -55,6 +55,9 @@ export function MetaPixel() {
           t.src=v;s=b.getElementsByTagName(e)[0];
           s.parentNode.insertBefore(t,s)}(window, document,'script',
           'https://connect.facebook.net/en_US/fbevents.js');
+          // Left on, fbevents sends its own PageView on every pushState and
+          // replaceState. Route changes are reported below instead, once each.
+          fbq.disablePushState = true;
           fbq('init', '${META_PIXEL_ID}');
           fbq('track', 'PageView');
         `}

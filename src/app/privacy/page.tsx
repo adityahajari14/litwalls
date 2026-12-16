@@ -117,6 +117,14 @@ export default function PrivacyPage() {
         </li>
         <li>
           <span>
+            <strong>Judge.me:</strong> runs our product reviews, and receives
+            the name, email address and review you submit, including any photos.
+            Photos and videos you add to a review are stored with Shopify and
+            may be shown on the site. Your email address is not shown.
+          </span>
+        </li>
+        <li>
+          <span>
             <strong>Payment partners:</strong> including Razorpay, which process
             online payments.
           </span>

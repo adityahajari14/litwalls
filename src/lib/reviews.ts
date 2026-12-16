@@ -1,5 +1,7 @@
 import "server-only";
 
+import { splitReviewVideo } from "@/lib/review-media";
+
 /**
  * Reviews, from Judge.me.
  *
@@ -39,6 +41,8 @@ export type Review = {
   createdAt: string;
   /** Published customer photos — worth more than the star count for posters. */
   pictures: string[];
+  /** A video the customer attached, lifted out of the review text. */
+  video: string | null;
 };
 
 export type ReviewSummary = {
@@ -46,9 +50,16 @@ export type ReviewSummary = {
   /** Total across the whole store or the product, not just the page fetched. */
   count: number;
   average: number;
+  /** How many ratings there are of each star value; index 0 is one star. */
+  distribution: number[];
 };
 
-const EMPTY: ReviewSummary = { reviews: [], count: 0, average: 0 };
+const EMPTY: ReviewSummary = {
+  reviews: [],
+  count: 0,
+  average: 0,
+  distribution: [0, 0, 0, 0, 0],
+};
 
 function credentials() {
   const shopDomain = process.env.JUDGEME_SHOP_DOMAIN;
@@ -67,10 +78,16 @@ type JudgeMeReview = {
   body?: string | null;
   rating?: number | null;
   verified?: string | boolean | null;
+  published?: boolean | null;
+  hidden?: boolean | null;
+  curated?: string | null;
   created_at?: string | null;
   reviewer?: { name?: string | null } | null;
   product_title?: string | null;
-  pictures?: { urls?: { original?: string; huge?: string; compact?: string } }[];
+  pictures?: {
+    hidden?: boolean | null;
+    urls?: { original?: string; huge?: string; compact?: string };
+  }[];
 };
 
 async function judgeMe<T>(
@@ -112,12 +129,15 @@ function isVerified(value: JudgeMeReview["verified"]): boolean {
 
 function normalise(review: JudgeMeReview): Review | null {
   const rating = Number(review.rating);
-  const body = review.body?.trim() ?? "";
+  const { body, video } = splitReviewVideo(review.body ?? "");
 
-  // A review with no rating or no words has nothing to show on a card. Judge.me
-  // returns both — star-only ratings are common — so they are filtered here
-  // rather than rendering an empty quote.
-  if (!Number.isFinite(rating) || rating <= 0 || body.length === 0) return null;
+  if (!Number.isFinite(rating) || rating <= 0) return null;
+
+  // The request asks for published reviews, but this is what stands between a
+  // hidden or spam review and the storefront, so it doesn't rest on a query
+  // parameter alone.
+  if (review.published === false || review.hidden === true) return null;
+  if (review.curated === "spam") return null;
 
   return {
     id: review.id,
@@ -130,18 +150,34 @@ function normalise(review: JudgeMeReview): Review | null {
     createdAt: review.created_at ?? "",
     pictures:
       review.pictures
-        ?.map((picture) => picture.urls?.huge ?? picture.urls?.original)
+        // A photo can be hidden in moderation while its review stays published.
+        ?.filter((picture) => picture.hidden !== true)
+        .map((picture) => picture.urls?.huge ?? picture.urls?.original)
         .filter((url): url is string => Boolean(url)) ?? [],
+    video,
   };
 }
 
-function summarise(reviews: Review[], count?: number): ReviewSummary {
-  if (reviews.length === 0) return EMPTY;
-  const total = reviews.reduce((sum, review) => sum + review.rating, 0);
+/**
+ * Count, average and distribution come from every rating. Only the cards are
+ * filtered and cut down: a star-only rating has no quote to show, and an average
+ * taken from the few reviews picked for display would not be the average.
+ */
+function summarise(all: Review[], shown: Review[]): ReviewSummary {
+  if (all.length === 0) return EMPTY;
+
+  const distribution = [0, 0, 0, 0, 0];
+  let total = 0;
+  for (const review of all) {
+    distribution[review.rating - 1] += 1;
+    total += review.rating;
+  }
+
   return {
-    reviews,
-    count: count ?? reviews.length,
-    average: total / reviews.length,
+    reviews: shown,
+    count: all.length,
+    average: total / all.length,
+    distribution,
   };
 }
 
@@ -174,13 +210,15 @@ export async function getReviewSummary(limit = 6): Promise<ReviewSummary> {
   // Photo reviews first: for a poster, a customer's picture of it on their own
   // wall answers the question the copy cannot ("what does this look like in a
   // room like mine"). Then longer reviews, which read as considered.
-  const ranked = [...all].sort((a, b) => {
-    const photos = Number(b.pictures.length > 0) - Number(a.pictures.length > 0);
-    if (photos !== 0) return photos;
-    return b.body.length - a.body.length;
-  });
+  const ranked = all
+    .filter((review) => review.body.length > 0)
+    .sort((a, b) => {
+      const photos = Number(b.pictures.length > 0) - Number(a.pictures.length > 0);
+      if (photos !== 0) return photos;
+      return b.body.length - a.body.length;
+    });
 
-  return summarise(ranked.slice(0, limit), all.length);
+  return summarise(all, ranked.slice(0, limit));
 }
 
 /** The numeric id Judge.me knows a Shopify product by, out of a Storefront GID. */
@@ -226,11 +264,13 @@ export async function getProductReviews(
     .map(normalise)
     .filter((review): review is Review => review !== null);
 
-  const ranked = [...all].sort((a, b) => {
-    const photos = Number(b.pictures.length > 0) - Number(a.pictures.length > 0);
-    if (photos !== 0) return photos;
-    return (b.createdAt ?? "").localeCompare(a.createdAt ?? "");
-  });
+  const ranked = all
+    .filter((review) => review.body.length > 0)
+    .sort((a, b) => {
+      const photos = Number(b.pictures.length > 0) - Number(a.pictures.length > 0);
+      if (photos !== 0) return photos;
+      return b.createdAt.localeCompare(a.createdAt);
+    });
 
-  return summarise(ranked.slice(0, limit), all.length);
+  return summarise(all, ranked.slice(0, limit));
 }

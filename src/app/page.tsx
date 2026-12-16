@@ -7,6 +7,7 @@ import { Offers } from "@/components/home/offers";
 import { ProductGridSection } from "@/components/home/product-grid-section";
 import { Reviews } from "@/components/home/reviews";
 import { TrustStrip } from "@/components/home/trust-strip";
+import { SPLIT_HREF } from "@/lib/links";
 import { getReviewSummary } from "@/lib/reviews";
 import {
   getAllCollections,
@@ -25,7 +26,9 @@ const SHELF_SIZE = 5;
  * prices — so they get the ordinary product grid too; only their product page
  * differs, because only their fulfilment does.
  *
- * Order: want it → the range → what makes it worth buying → objections.
+ * Order: want it (best sellers) → get more for less (offers) → find your thing
+ * (collections and the other ranges) → doubts answered. Custom prints sit low
+ * because an upload is a bigger ask than picking a poster.
  */
 export default async function Home() {
   const [collections, customProducts, splitProducts, bestSellers, newArrivals, reviewSummary] =
@@ -51,24 +54,6 @@ export default async function Home() {
       <Hero reviews={reviewSummary.reviews} summary={reviewSummary} />
       <TrustStrip />
 
-      {collections.length > 0 ? <Categories collections={collections} /> : null}
-
-      <CustomPrints products={customProducts} />
-
-      {splitProducts.length > 0 ? (
-        <ProductGridSection
-          id="split-posters"
-          title="Split posters"
-          subtitle="One image, split across three panels, for a larger wall display."
-          href="/products"
-          products={splitProducts}
-          desktopColumns={5}
-          mobileProductLimit={4}
-          compactSizeSelector
-          tone="paper"
-        />
-      ) : null}
-
       {bestSellers.length > 0 ? (
         <ProductGridSection
           title="Best sellers"
@@ -83,6 +68,22 @@ export default async function Home() {
 
       <Offers />
 
+      {collections.length > 0 ? <Categories collections={collections} /> : null}
+
+      {splitProducts.length > 0 ? (
+        <ProductGridSection
+          id="split-posters"
+          title="Split posters"
+          subtitle="One image, split across three panels, for a larger wall display."
+          href={SPLIT_HREF}
+          products={splitProducts}
+          desktopColumns={5}
+          mobileProductLimit={4}
+          compactSizeSelector
+          tone="white"
+        />
+      ) : null}
+
       {newArrivals.length > 0 ? (
         <ProductGridSection
           title="New arrivals"
@@ -92,9 +93,10 @@ export default async function Home() {
           desktopColumns={5}
           mobileProductLimit={4}
           compactSizeSelector
-          tone="white"
         />
       ) : null}
+
+      <CustomPrints products={customProducts} />
 
       {/* Renders nothing until Judge.me credentials are set — see
           getReviewSummary. Never invents social proof. */}

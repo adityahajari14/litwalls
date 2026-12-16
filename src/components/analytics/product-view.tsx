@@ -23,7 +23,11 @@ export function ProductViewTracker({
     trackProductView(product, variant);
     trackMetaViewContent(product, variant);
     trackGaViewItem(product, variant);
-  }, [product, variant]);
+    // Keyed on the product's identity: a router.refresh() (which every add to
+    // cart does) hands this new objects for the same product, and that is not
+    // another view.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [product.id]);
 
   return null;
 }

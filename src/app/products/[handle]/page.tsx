@@ -29,7 +29,7 @@ import {
 import { DAMAGE_PROOF, DISPATCH_DAYS, REPLACEMENT_WINDOW_DAYS } from "@/lib/company";
 import { PRINT_SIZES, printSizeForOption } from "@/lib/custom-poster";
 import { customProductConfig } from "@/lib/custom-products";
-import { getProductReviews } from "@/lib/reviews";
+import { getProductReviews, reviewsConfigured } from "@/lib/reviews";
 import { absoluteUrl } from "@/lib/site";
 import { discountPercent, formatMoney } from "@/lib/money";
 import { COD_FEE, PREPAID_DISCOUNT_PERCENT, FLAT_SHIPPING_FEE, FREE_SHIPPING_THRESHOLD } from "@/lib/offers";
@@ -305,7 +305,7 @@ export default async function ProductPage({
           aggregateRating: {
             "@type": "AggregateRating",
             ratingValue: reviews.average.toFixed(1),
-            reviewCount: reviews.count,
+            ratingCount: reviews.count,
             bestRating: 5,
             worstRating: 1,
           },
@@ -503,7 +503,9 @@ export default async function ProductPage({
         </div>
       </Container>
 
-      <ProductReviews summary={reviews} />
+      {reviewsConfigured() ? (
+        <ProductReviews summary={reviews} handle={product.handle} />
+      ) : null}
 
       <Suspense fallback={null}>
         <RelatedProducts product={product} />
