@@ -263,6 +263,12 @@ export default async function ProductPage({
   const sizeGuide = guideSizes.length ? (
     <SizeGuideButton>
       <SizeGuide sizes={guideSizes} panels={isSplitProduct(product) ? 3 : 1} />
+      <p className="mt-4 text-sm text-ink-600">
+        Sizes in cm and inches, and where each one works:{" "}
+        <Link href="/poster-sizes" className="font-medium text-brand-700 underline underline-offset-4">
+          full size guide
+        </Link>
+      </p>
     </SizeGuideButton>
   ) : null;
 

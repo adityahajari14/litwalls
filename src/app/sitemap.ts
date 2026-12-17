@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 
 import { absoluteUrl } from "@/lib/site";
+import { SPLIT_PATH } from "@/lib/split-seo";
 import {
   getAllCollections,
   getSitemapProducts,
@@ -73,8 +74,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const staticPages: MetadataRoute.Sitemap = [
     catalogue("/", 1),
     catalogue("/products", 0.9),
+    catalogue(SPLIT_PATH, 0.8),
     catalogue("/collections", 0.8),
     catalogue("/custom", 0.8),
+    written("/poster-sizes", 0.6),
     written("/bulk", 0.6),
     written("/about", 0.5),
     written("/contact", 0.5),

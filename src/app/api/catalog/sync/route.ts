@@ -1,3 +1,4 @@
+import { submitRecentProducts } from "@/lib/indexnow";
 import { syncAllBundleLists } from "@/lib/shopify/bundle-lists";
 
 /**
@@ -9,6 +10,9 @@ import { syncAllBundleLists } from "@/lib/shopify/bundle-lists";
  *
  * vercel.json runs it daily. Without the secret the route is off: it would
  * otherwise let anyone trigger a burst of Admin API calls.
+ *
+ * It also tells Bing (through IndexNow) about every product edited since the
+ * last run. That step can fail without failing the sync.
  */
 
 export const maxDuration = 60;
@@ -23,6 +27,12 @@ export async function GET(request: Request) {
     return Response.json({ ok: false, error: "Unauthorized" }, { status: 401 });
   }
 
+  // A little over a day, so a late cron run doesn't leave a gap.
+  const indexNow = await submitRecentProducts(26).catch((error) => {
+    console.error("IndexNow submission failed", error);
+    return { submitted: 0, status: null };
+  });
+
   try {
     const summary = await syncAllBundleLists();
     if (!summary) {
@@ -31,7 +41,7 @@ export async function GET(request: Request) {
         { status: 409 },
       );
     }
-    return Response.json({ ok: true, ...summary });
+    return Response.json({ ok: true, ...summary, indexNow });
   } catch (error) {
     console.error("Bundle list sync failed", error);
     return Response.json({ ok: false }, { status: 502 });

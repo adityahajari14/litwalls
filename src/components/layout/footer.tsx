@@ -7,6 +7,7 @@ import { Container } from "@/components/ui/container";
 import { INSTAGRAM_URL, SUPPORT_EMAIL } from "@/lib/company";
 import { FOOTER_NAV } from "@/lib/navigation";
 import { getCollections } from "@/lib/shopify/products";
+import { SPLIT_PATH } from "@/lib/split-seo";
 import styles from "./footer.module.css";
 
 const FOOTER_COLLECTION_COUNT = 4;
@@ -19,6 +20,7 @@ export async function Footer() {
     title: "Shop",
     links: [
       { label: "All posters", href: "/products" },
+      { label: "Split posters", href: SPLIT_PATH },
       ...collections.slice(0, FOOTER_COLLECTION_COUNT).map((collection) => ({
         label: collection.title,
         href: `/collections/${collection.handle}`,

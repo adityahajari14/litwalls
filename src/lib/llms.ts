@@ -30,6 +30,7 @@ import { isCustomProduct, productCategory } from "@/lib/product";
 import { productSearchName } from "@/lib/product-seo";
 import { firstSentence } from "@/lib/seo";
 import { getAllCollections, getProductPage } from "@/lib/shopify/products";
+import { SPLIT_PATH } from "@/lib/split-seo";
 import type { Product } from "@/lib/shopify/types";
 import { absoluteUrl } from "@/lib/site";
 
@@ -119,6 +120,8 @@ function pageLines(): string[] {
     "## Pages",
     "",
     `- [All posters](${absoluteUrl("/products")}): the full catalogue, filterable by collection and format`,
+    `- [Split posters](${absoluteUrl(SPLIT_PATH)}): 3-piece poster sets, one image across three panels`,
+    `- [Poster size guide](${absoluteUrl("/poster-sizes")}): A5, A4, A3 and 13×19 compared in mm, cm and inches`,
     `- [Custom posters and photo prints](${absoluteUrl("/custom")}): upload your own photo`,
     `- [Bulk orders](${absoluteUrl("/bulk")}): quotes for ${BULK_MIN_QUANTITY}+ posters`,
     `- [FAQ](${absoluteUrl("/#faq")}): paper, sizes, delivery, offers and replacements`,

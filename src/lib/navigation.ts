@@ -24,6 +24,7 @@ export const FOOTER_NAV = [
       { label: "Shipping", href: "/shipping" },
       { label: "Returns & refunds", href: "/returns" },
       { label: "Contact us", href: "/contact" },
+      { label: "Poster size guide", href: "/poster-sizes" },
       { label: "FAQ", href: "/#faq" },
     ],
   },
