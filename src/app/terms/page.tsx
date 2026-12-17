@@ -10,11 +10,13 @@ import {
   SUPPORT_PHONE_DISPLAY,
 } from "@/lib/company";
 import { COD_FEE, PREPAID_DISCOUNT_PERCENT } from "@/lib/offers";
+import { absoluteUrl } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "Terms of service",
   description:
     "The terms that apply when you buy from Litwalls, including orders, pricing, custom artwork and liability.",
+  alternates: { canonical: absoluteUrl("/terms") },
 };
 
 export default function TermsPage() {

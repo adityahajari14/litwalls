@@ -5,12 +5,18 @@ import { CatalogueToolbar } from "@/components/catalogue/catalogue-toolbar";
 import { ProductFeed } from "@/components/catalogue/product-feed";
 import { ButtonLink } from "@/components/ui/button";
 import { Container } from "@/components/ui/container";
+import { FREE_SHIPPING_THRESHOLD } from "@/lib/offers";
+import { ENTRY_PRICE } from "@/lib/pricing";
 import { getProductListing } from "@/lib/product-listing";
+import { pageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
-  title: "All posters",
-  description: "Every Litwalls poster, printed on 300gsm matte paper.",
-};
+// Every ?sort=, ?format= and ?collection= view canonicalises here, so the
+// filtered variants don't split this page's ranking between them.
+export const metadata: Metadata = pageMetadata({
+  title: "All Wall Posters – Anime, F1, Cars, Marvel & More",
+  description: `Shop every Litwalls wall poster and split poster set: anime, F1, cars, Marvel, DC, movies, music and more. 300gsm matte from ₹${ENTRY_PRICE}. Free delivery over ₹${FREE_SHIPPING_THRESHOLD}.`,
+  path: "/products",
+});
 
 /** One server page. Four columns at the widest step, so this is six full rows. */
 const PAGE_SIZE = 24;

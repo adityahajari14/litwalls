@@ -17,6 +17,7 @@ import {
   getAllCollections,
   getSplitCountsByCollection,
 } from "@/lib/shopify/products";
+import { BASE_OPEN_GRAPH } from "@/lib/seo";
 import { SITE_URL } from "@/lib/site";
 import "./globals.css";
 
@@ -36,16 +37,13 @@ const bebas = Bebas_Neue({
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: "Litwalls | Posters that make your walls talk",
+    default: "Litwalls | Wall posters online in India",
     template: "%s | Litwalls",
   },
   description:
     "300gsm matte posters of everything you love. From ₹79, free delivery over ₹349, free replacement on damage.",
-  openGraph: {
-    type: "website",
-    siteName: "Litwalls",
-    locale: "en_IN",
-  },
+  applicationName: "Litwalls",
+  openGraph: BASE_OPEN_GRAPH,
   // The card itself comes from app/opengraph-image.tsx; this only says which
   // shape X should render it in. Without it a share collapses to the small
   // thumbnail layout and the poster becomes a 120px square.
@@ -54,9 +52,21 @@ export const metadata: Metadata = {
   },
   // Proves domain ownership to Meta Business Manager — required once for the
   // pixel's domain to be verified there, unrelated to the pixel script itself.
-  verification: process.env.META_DOMAIN_VERIFICATION
-    ? { other: { "facebook-domain-verification": process.env.META_DOMAIN_VERIFICATION } }
-    : undefined,
+  //
+  // Google Search Console and Bing Webmaster Tools use the same mechanism.
+  // Bing matters beyond Bing itself: its index is what ChatGPT search and
+  // Copilot answer from.
+  verification: {
+    google: process.env.GOOGLE_SITE_VERIFICATION || undefined,
+    other: {
+      ...(process.env.META_DOMAIN_VERIFICATION
+        ? { "facebook-domain-verification": process.env.META_DOMAIN_VERIFICATION }
+        : {}),
+      ...(process.env.BING_SITE_VERIFICATION
+        ? { "msvalidate.01": process.env.BING_SITE_VERIFICATION }
+        : {}),
+    },
+  },
 };
 
 export default async function RootLayout({

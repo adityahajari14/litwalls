@@ -307,6 +307,14 @@ export const GET_PRODUCT_BY_HANDLE = productDoc(/* GraphQL */ `
   query GetProduct($handle: String!) {
     product(handle: $handle) {
       ...Product
+      # Only the product page asks: it links the breadcrumb to the real
+      # collection, which search engines need for a complete trail.
+      collections(first: 10) {
+        nodes {
+          handle
+          title
+        }
+      }
     }
   }
 `);
@@ -386,6 +394,11 @@ export const GET_PRODUCT_HANDLES = /* GraphQL */ `
       nodes {
         handle
         tags
+        # For the sitemap: a true lastmod, and the image Google Images shows.
+        updatedAt
+        featuredImage {
+          url
+        }
       }
       pageInfo {
         hasNextPage

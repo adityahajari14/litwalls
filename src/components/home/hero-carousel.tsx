@@ -203,7 +203,7 @@ export function HeroCarousel({ slides }: { slides: HeroSlide[] }) {
         }
       }}
     >
-      <h1 className="sr-only">Posters that make your walls talk</h1>
+      <h1 className="sr-only">Wall posters online in India: posters that make your walls talk</h1>
       {slideCount > 1 && (
         <button
           type="button"

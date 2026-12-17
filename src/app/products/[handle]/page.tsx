@@ -20,6 +20,7 @@ import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
 import { Container } from "@/components/ui/container";
 import { Rating } from "@/components/ui/rating";
+import { JsonLd } from "@/components/json-ld";
 import {
   ArrowRightIcon,
   LeafIcon,
@@ -31,6 +32,17 @@ import { PRINT_SIZES, printSizeForOption } from "@/lib/custom-poster";
 import { customProductConfig } from "@/lib/custom-products";
 import { getProductReviews, reviewsConfigured } from "@/lib/reviews";
 import { absoluteUrl } from "@/lib/site";
+import {
+  BASE_OPEN_GRAPH,
+  offerShippingDetails,
+  ORGANIZATION_ID,
+} from "@/lib/seo";
+import {
+  primaryCollection,
+  productMetaDescription,
+  productMetaTitle,
+  productSearchName,
+} from "@/lib/product-seo";
 import { discountPercent, formatMoney } from "@/lib/money";
 import { COD_FEE, PREPAID_DISCOUNT_PERCENT, FLAT_SHIPPING_FEE, FREE_SHIPPING_THRESHOLD } from "@/lib/offers";
 import {
@@ -50,9 +62,11 @@ import { defaultVariant, hasSizeChoice, sizeOptions, type Product } from "@/lib/
 
 function Breadcrumb({
   category,
+  categoryHref,
   title,
 }: {
   category: string | null;
+  categoryHref: string | null;
   title: string;
 }) {
   return (
@@ -88,7 +102,15 @@ function Breadcrumb({
             <li aria-hidden className="text-ink-300">
               /
             </li>
-            <li className="text-ink-700">{category}</li>
+            <li className="text-ink-700">
+              {categoryHref ? (
+                <Link href={categoryHref} className="transition-colors hover:text-ink-900">
+                  {category}
+                </Link>
+              ) : (
+                category
+              )}
+            </li>
           </>
         ) : null}
         <li aria-hidden className="text-ink-300">
@@ -127,23 +149,34 @@ export async function generateMetadata({
   if (!product) return { title: "Product not found" };
 
   const image = product.featuredImage;
+  const title = productMetaTitle(product);
+  const description = productMetaDescription(product);
+  const url = absoluteUrl(`/products/${handle}`);
 
   return {
-    title: product.title,
-    description: product.description.slice(0, 160),
-    alternates: { canonical: absoluteUrl(`/products/${handle}`) },
-    openGraph: image
-      ? {
-          images: [
-            {
-              url: image.url,
-              width: image.width,
-              height: image.height,
-              alt: image.altText ?? product.title,
-            },
-          ],
-        }
-      : undefined,
+    title,
+    description,
+    alternates: { canonical: url },
+    // Spread, not replaced: Next merges metadata shallowly, so an
+    // `openGraph` with only `images` dropped the site name and locale.
+    openGraph: {
+      ...BASE_OPEN_GRAPH,
+      title: `${title} | Litwalls`,
+      description,
+      url,
+      ...(image
+        ? {
+            images: [
+              {
+                url: image.url,
+                width: image.width,
+                height: image.height,
+                alt: image.altText ?? productSearchName(product),
+              },
+            ],
+          }
+        : {}),
+    },
   };
 }
 
@@ -292,14 +325,21 @@ export default async function ProductPage({
   // Marking up a rating the page doesn't show, or one that doesn't exist, is
   // what earns a manual action — the guard, not the omission, was always the
   // point.
+  const productUrl = absoluteUrl(`/products/${product.handle}`);
+  const collectionLink = primaryCollection(product);
+  const categoryHref = collectionLink ? `/collections/${collectionLink.handle}` : null;
+  const seller = { "@type": "Organization", "@id": ORGANIZATION_ID, name: "Litwalls" };
   const productSchema = {
     "@context": "https://schema.org",
     "@type": "Product",
-    name: product.title,
+    name: productSearchName(product),
     description: product.description,
+    url: productUrl,
     image: product.images.nodes.map((image) => image.url),
     sku: variant?.id ?? product.id,
     brand: { "@type": "Brand", name: product.vendor || "Litwalls" },
+    ...(category ? { category } : {}),
+    ...(isCustom ? {} : { material: "300gsm matte paper" }),
     ...(reviews.count > 0
       ? {
           aggregateRating: {
@@ -317,7 +357,12 @@ export default async function ProductPage({
     offers: hasSizeChoice(product)
       ? {
           "@type": "AggregateOffer",
-          url: absoluteUrl(`/products/${product.handle}`),
+          url: productUrl,
+          seller,
+          itemCondition: "https://schema.org/NewCondition",
+          shippingDetails: offerShippingDetails(
+            Number(product.priceRange.minVariantPrice.amount),
+          ),
           priceCurrency: product.priceRange.minVariantPrice.currencyCode,
           lowPrice: product.priceRange.minVariantPrice.amount,
           highPrice: product.priceRange.maxVariantPrice.amount,
@@ -328,7 +373,10 @@ export default async function ProductPage({
         }
       : {
           "@type": "Offer",
-          url: absoluteUrl(`/products/${product.handle}`),
+          url: productUrl,
+          seller,
+          itemCondition: "https://schema.org/NewCondition",
+          shippingDetails: offerShippingDetails(Number(price.amount)),
           price: price.amount,
           priceCurrency: price.currencyCode,
           availability: available
@@ -350,14 +398,16 @@ export default async function ProductPage({
         name: "All posters",
         item: absoluteUrl("/products"),
       },
-      ...(category
-        ? [{ "@type": "ListItem", position: 3, name: category }]
+      // Google wants a URL on every crumb but the last, so the category is
+      // only included when it resolves to a real collection page.
+      ...(category && categoryHref
+        ? [{ "@type": "ListItem", position: 3, name: category, item: absoluteUrl(categoryHref) }]
         : []),
       {
         "@type": "ListItem",
-        position: category ? 4 : 3,
+        position: category && categoryHref ? 4 : 3,
         name: heading,
-        item: absoluteUrl(`/products/${product.handle}`),
+        item: productUrl,
       },
     ],
   };
@@ -395,19 +445,11 @@ export default async function ProductPage({
     <>
       <ProductViewTracker product={product} variant={variant} />
 
-      <script
-        type="application/ld+json"
-        // Values come from Shopify, not user input, and JSON.stringify escapes
-        // the payload — but the tag still must not be interpolated by hand.
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(productSchema) }}
-      />
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbSchema) }}
-      />
+      <JsonLd data={productSchema} />
+      <JsonLd data={breadcrumbSchema} />
 
       <Container className="max-w-2xl pt-6 pb-10 md:max-w-[82.5rem] lg:pt-8 lg:pb-12 2xl:px-8 3xl:max-w-[82.5rem] 3xl:px-8">
-        <Breadcrumb category={category} title={heading} />
+        <Breadcrumb category={category} categoryHref={categoryHref} title={heading} />
 
         {/* `grid-cols-1` is not redundant. Without it the single mobile
             column is an implicit `auto` track, which grows to fit the

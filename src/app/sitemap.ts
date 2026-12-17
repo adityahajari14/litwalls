@@ -3,7 +3,7 @@ import type { MetadataRoute } from "next";
 import { absoluteUrl } from "@/lib/site";
 import {
   getAllCollections,
-  getAllProductHandles,
+  getSitemapProducts,
 } from "@/lib/shopify/products";
 
 /**
@@ -14,53 +14,75 @@ import {
  * — a poster going out of stock changes the page. The written pages are last:
  * they matter for trust, not for acquisition.
  *
+ * `lastModified` is real. It used to be the build time on all ~600 URLs, and a
+ * lastmod that changes on every deploy teaches Google to ignore the field. A
+ * product reports Shopify's `updatedAt`; catalogue pages report the newest
+ * product edit, since that is when their listing last changed; the written
+ * pages report nothing rather than a date that isn't true.
+ *
+ * Each product also lists its main image. For a poster shop, Google Images is a
+ * real way in, and an image sitemap is how a picture gets tied to its page.
+ *
  * Deliberately omitted: `/account` and `/search`. The first is per-customer and
  * behind a sign-in, and the second generates unbounded query-string URLs that
  * dilute the crawl budget across pages with no unique content of their own.
  */
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const [handles, collections] = await Promise.all([
-    getAllProductHandles(),
+  const [products, collections] = await Promise.all([
+    getSitemapProducts(),
     getAllCollections(),
   ]);
 
-  const now = new Date();
+  const latest = products.reduce<Date | undefined>((newest, product) => {
+    const updated = new Date(product.updatedAt);
+    if (Number.isNaN(updated.getTime())) return newest;
+    return !newest || updated > newest ? updated : newest;
+  }, undefined);
 
-  const products: MetadataRoute.Sitemap = handles.map((handle) => ({
-    url: absoluteUrl(`/products/${handle}`),
-    lastModified: now,
+  const productPages: MetadataRoute.Sitemap = products.map((product) => ({
+    url: absoluteUrl(`/products/${product.handle}`),
+    lastModified: product.updatedAt,
     changeFrequency: "weekly",
     priority: 0.8,
+    ...(product.image ? { images: [product.image] } : {}),
   }));
 
   const collectionPages: MetadataRoute.Sitemap = collections.map(
     (collection) => ({
       url: absoluteUrl(`/collections/${collection.handle}`),
-      lastModified: now,
+      lastModified: latest,
       changeFrequency: "weekly",
-      priority: 0.7,
+      priority: 0.8,
     }),
   );
 
-  const staticPages: MetadataRoute.Sitemap = [
-    { path: "/", priority: 1, changeFrequency: "daily" as const },
-    { path: "/products", priority: 0.9, changeFrequency: "daily" as const },
-    { path: "/collections", priority: 0.8, changeFrequency: "weekly" as const },
-    { path: "/custom", priority: 0.8, changeFrequency: "weekly" as const },
-    { path: "/bulk", priority: 0.6, changeFrequency: "monthly" as const },
-    { path: "/about", priority: 0.5, changeFrequency: "monthly" as const },
-    { path: "/contact", priority: 0.5, changeFrequency: "monthly" as const },
-    { path: "/shipping", priority: 0.4, changeFrequency: "monthly" as const },
-    { path: "/returns", priority: 0.4, changeFrequency: "monthly" as const },
-    { path: "/privacy", priority: 0.2, changeFrequency: "yearly" as const },
-    { path: "/terms", priority: 0.2, changeFrequency: "yearly" as const },
-  ].map(({ path, priority, changeFrequency }) => ({
+  const catalogue = (path: string, priority: number) => ({
     url: absoluteUrl(path),
-    lastModified: now,
-    changeFrequency,
+    lastModified: latest,
+    changeFrequency: "daily" as const,
     priority,
-  }));
+  });
 
-  return [...staticPages, ...collectionPages, ...products];
+  const written = (path: string, priority: number) => ({
+    url: absoluteUrl(path),
+    changeFrequency: "monthly" as const,
+    priority,
+  });
+
+  const staticPages: MetadataRoute.Sitemap = [
+    catalogue("/", 1),
+    catalogue("/products", 0.9),
+    catalogue("/collections", 0.8),
+    catalogue("/custom", 0.8),
+    written("/bulk", 0.6),
+    written("/about", 0.5),
+    written("/contact", 0.5),
+    written("/shipping", 0.4),
+    written("/returns", 0.4),
+    written("/privacy", 0.2),
+    written("/terms", 0.2),
+  ];
+
+  return [...staticPages, ...collectionPages, ...productPages];
 }

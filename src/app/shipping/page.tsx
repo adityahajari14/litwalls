@@ -10,10 +10,12 @@ import {
 } from "@/lib/company";
 import { FREE_SHIPPING_THRESHOLD } from "@/lib/marketing";
 import { COD_FEE, PREPAID_DISCOUNT_PERCENT } from "@/lib/offers";
+import { absoluteUrl } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "Shipping",
   description: `Free shipping over ₹${FREE_SHIPPING_THRESHOLD}, flat ₹${FLAT_SHIPPING_FEE} below that. Dispatched within ${DISPATCH_DAYS} days, anywhere in India.`,
+  alternates: { canonical: absoluteUrl("/shipping") },
 };
 
 export default function ShippingPage() {

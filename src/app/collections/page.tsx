@@ -6,13 +6,14 @@ import { CollectionCard } from "@/components/collection-card";
 import { Container } from "@/components/ui/container";
 import { orderCollectionCards } from "@/lib/collection-covers";
 import { getAllCollections, getProductCount } from "@/lib/shopify/products";
-import { absoluteUrl } from "@/lib/site";
+import { pageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
-  title: "Collections",
-  description: "Shop Litwalls posters, organised by collection.",
-  alternates: { canonical: absoluteUrl("/collections") },
-};
+export const metadata: Metadata = pageMetadata({
+  title: "Poster Collections – Anime, F1, Cars, Marvel, Music & More",
+  description:
+    "Browse wall posters by collection: anime, F1, cars, Marvel, DC, movies and TV, music, video games, aesthetic, motivational and Harry Potter posters.",
+  path: "/collections",
+});
 
 /**
  * Which collection leads the grid.

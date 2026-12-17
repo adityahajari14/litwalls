@@ -8,12 +8,16 @@ import { CollectionBanner } from "@/components/catalogue/collection-banner";
 import { CollectionToolbar } from "@/components/catalogue/collection-toolbar";
 import { ProductFeed } from "@/components/catalogue/product-feed";
 import { ArrowRightIcon } from "@/components/icons";
+import { JsonLd } from "@/components/json-ld";
 import { ButtonLink } from "@/components/ui/button";
 import { Container } from "@/components/ui/container";
 import { DEFAULT_SORT, sortOption } from "@/lib/catalogue";
 import { getCollectionListing } from "@/lib/collection-catalogue";
 import { collectionSubjectLabel } from "@/lib/collection-filters";
+import { collectionSeo } from "@/lib/collection-seo";
 import { cn } from "@/lib/cn";
+import { displayTitle } from "@/lib/product";
+import { pageMetadata, WEBSITE_ID } from "@/lib/seo";
 import { absoluteUrl } from "@/lib/site";
 import type { Image as ShopifyImage } from "@/lib/shopify/types";
 import {
@@ -40,10 +44,24 @@ export async function generateMetadata({
 
   if (!result) return { title: "Collection not found" };
 
+  // Sort and filter query strings all canonicalise to the bare collection URL,
+  // so ?sort= and ?subject= variants don't compete with it in the index.
+  const seo = collectionSeo(result.collection);
+  const image = result.products[0]?.featuredImage;
+  const metadata = pageMetadata({
+    title: seo.title,
+    description: seo.description,
+    path: `/collections/${handle}`,
+  });
+
   return {
-    title: result.collection.title,
-    description: result.collection.description.slice(0, 160),
-    alternates: { canonical: absoluteUrl(`/collections/${handle}`) },
+    ...metadata,
+    openGraph: {
+      ...metadata.openGraph,
+      ...(image
+        ? { images: [{ url: image.url, width: image.width, height: image.height, alt: seo.heading }] }
+        : {}),
+    },
   };
 }
 
@@ -142,6 +160,8 @@ export default async function CollectionPage({
     null,
   );
 
+  const seo = collectionSeo(collection);
+
   const breadcrumbSchema = {
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",
@@ -156,26 +176,45 @@ export default async function CollectionPage({
       {
         "@type": "ListItem",
         position: 3,
-        name: collection.title,
+        name: seo.heading,
         item: absoluteUrl(`/collections/${collection.handle}`),
       },
     ],
+  };
+
+  // What the page lists, so a crawler (or an AI answer) can tie this page to
+  // the products on it without running the client-side feed.
+  const collectionSchema = {
+    "@context": "https://schema.org",
+    "@type": "CollectionPage",
+    name: seo.heading,
+    description: seo.description,
+    url: absoluteUrl(`/collections/${collection.handle}`),
+    isPartOf: { "@id": WEBSITE_ID },
+    mainEntity: {
+      "@type": "ItemList",
+      numberOfItems: count,
+      itemListElement: products.slice(0, PAGE_SIZE).map((product, index) => ({
+        "@type": "ListItem",
+        position: index + 1,
+        url: absoluteUrl(`/products/${product.handle}`),
+        name: displayTitle(product),
+      })),
+    },
   };
 
   return (
     <Container className="py-8 lg:py-12">
       <CollectionViewTracker collection={collection} products={visible} />
 
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbSchema) }}
-      />
+      <JsonLd data={breadcrumbSchema} />
+      <JsonLd data={collectionSchema} />
 
-      <Breadcrumb title={collection.title} />
+      <Breadcrumb title={seo.heading} />
 
       <CollectionBanner
         handle={collection.handle}
-        title={collection.title}
+        title={seo.heading}
         description={collection.description}
         count={count}
         startingPrice={cheapest?.priceRange.minVariantPrice}
@@ -270,6 +309,21 @@ export default async function CollectionPage({
           </div>
         </Suspense>
       )}
+
+      {/* The words a search for "marvel posters" matches on. It sits under
+          the grid so the products stay first for a shopper, and it is visible
+          text, not hidden copy. */}
+      {seo.intro ? (
+        <section
+          aria-labelledby="collection-about"
+          className="mt-16 max-w-3xl border-t border-ink-200 pt-8"
+        >
+          <h2 id="collection-about" className="font-display text-2xl text-ink-950">
+            {seo.heading} at Litwalls
+          </h2>
+          <p className="mt-3 text-sm/6 text-ink-600 text-pretty">{seo.intro}</p>
+        </section>
+      ) : null}
     </Container>
   );
 }

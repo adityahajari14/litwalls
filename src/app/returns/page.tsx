@@ -3,10 +3,12 @@ import Link from "next/link";
 
 import { ProsePage } from "@/components/ui/prose-page";
 import { DAMAGE_PROOF, REPLACEMENT_WINDOW_DAYS, SUPPORT_EMAIL } from "@/lib/company";
+import { absoluteUrl } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "Returns & refunds",
   description: `Damaged or misprinted orders are replaced free of charge. Send ${DAMAGE_PROOF} within ${REPLACEMENT_WINDOW_DAYS} days of delivery.`,
+  alternates: { canonical: absoluteUrl("/returns") },
 };
 
 export default function ReturnsPage() {

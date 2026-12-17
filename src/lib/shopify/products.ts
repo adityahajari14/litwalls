@@ -258,10 +258,17 @@ export async function getProduct(handle: string): Promise<Product | null> {
   return data.product;
 }
 
+type HandleNode = {
+  handle: string;
+  tags: string[];
+  updatedAt: string;
+  featuredImage: { url: string } | null;
+};
+
 async function getHandlePage(first: number, after: string | null) {
   const data = await storefront<{
     products: {
-      nodes: { handle: string; tags: string[] }[];
+      nodes: HandleNode[];
       pageInfo: { hasNextPage: boolean; endCursor: string | null };
     };
   }>(GET_PRODUCT_HANDLES, {
@@ -272,6 +279,7 @@ async function getHandlePage(first: number, after: string | null) {
 
   return {
     ...data.products.pageInfo,
+    nodes: data.products.nodes,
     handles: data.products.nodes
       .map((node) => node.handle),
   };
@@ -297,6 +305,28 @@ export async function getAllProductHandles(): Promise<string[]> {
   } while (after);
 
   return handles;
+}
+
+/** Every product with its last edit and main image, for the sitemap. */
+export async function getSitemapProducts(): Promise<
+  { handle: string; updatedAt: string; image: string | null }[]
+> {
+  const products: { handle: string; updatedAt: string; image: string | null }[] = [];
+  let after: string | null = null;
+
+  do {
+    const page = await getHandlePage(250, after);
+    for (const node of page.nodes) {
+      products.push({
+        handle: node.handle,
+        updatedAt: node.updatedAt,
+        image: node.featuredImage?.url ?? null,
+      });
+    }
+    after = page.hasNextPage ? page.endCursor : null;
+  } while (after);
+
+  return products;
 }
 
 /** Defined in the client-safe module; re-exported so server callers keep one import. */

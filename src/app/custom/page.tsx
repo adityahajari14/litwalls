@@ -4,15 +4,17 @@ import { CustomBanner } from "@/components/home/custom-banner";
 import { ProductCard } from "@/components/product-card";
 import { Container } from "@/components/ui/container";
 import { SUPPORT_EMAIL } from "@/lib/company";
-import { absoluteUrl } from "@/lib/site";
+import { ENTRY_PRICE, groupFromPrice, priceGroup } from "@/lib/pricing";
+import { pageMetadata } from "@/lib/seo";
 import { getCustomProducts } from "@/lib/shopify/products";
 
-export const metadata: Metadata = {
-  title: "Custom prints",
-  description:
-    "Turn your own photos into posters, split panels, retro prints or pocket prints. Upload your artwork, pick your options, and we print it on 300gsm matte paper.",
-  alternates: { canonical: absoluteUrl("/custom") },
-};
+const posterGroup = priceGroup("poster");
+
+export const metadata: Metadata = pageMetadata({
+  title: "Custom Posters – Turn Your Photo Into a Poster",
+  description: `Turn your photo into a custom poster, split poster, retro prints or mini pocket prints. Upload, crop and preview online. Posters from ₹${posterGroup ? groupFromPrice(posterGroup) : ENTRY_PRICE}, 300gsm matte, delivered across India.`,
+  path: "/custom",
+});
 
 export default async function CustomPage() {
   const products = await getCustomProducts();

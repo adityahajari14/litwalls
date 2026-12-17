@@ -1,3 +1,6 @@
+import type { Metadata } from "next";
+
+import { JsonLd } from "@/components/json-ld";
 import { Categories } from "@/components/home/categories";
 import { ClosingCta } from "@/components/home/closing-cta";
 import { CustomPrints } from "@/components/home/custom-prints";
@@ -8,13 +11,27 @@ import { ProductGridSection } from "@/components/home/product-grid-section";
 import { Reviews } from "@/components/home/reviews";
 import { TrustStrip } from "@/components/home/trust-strip";
 import { SPLIT_HREF } from "@/lib/links";
+import { FREE_SHIPPING_THRESHOLD } from "@/lib/offers";
+import { ENTRY_PRICE } from "@/lib/pricing";
 import { getReviewSummary } from "@/lib/reviews";
+import { organizationSchema, pageMetadata, websiteSchema } from "@/lib/seo";
 import {
   getAllCollections,
   getCustomProducts,
   getSplitProducts,
   getStandardProducts,
 } from "@/lib/shopify/products";
+
+/**
+ * Leads with the term the page should rank for ("wall posters online India"),
+ * then the brand. The tagline lives on in the OG card and the hero.
+ */
+export const metadata: Metadata = pageMetadata({
+  title: `Wall Posters Online in India from ₹${ENTRY_PRICE} | Litwalls`,
+  absoluteTitle: true,
+  description: `Wall posters online in India: anime, F1, cars, Marvel, movie, music and custom photo posters on 300gsm matte, from ₹${ENTRY_PRICE}. Free delivery over ₹${FREE_SHIPPING_THRESHOLD}, COD.`,
+  path: "/",
+});
 
 /** Up to five products per homepage shelf, in one desktop row. */
 const SHELF_SIZE = 5;
@@ -51,6 +68,8 @@ export default async function Home() {
 
   return (
     <>
+      <JsonLd data={organizationSchema()} />
+      <JsonLd data={websiteSchema()} />
       <Hero reviews={reviewSummary.reviews} summary={reviewSummary} />
       <TrustStrip />
 

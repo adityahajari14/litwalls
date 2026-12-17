@@ -14,10 +14,12 @@ import {
   SUPPORT_PHONE_DISPLAY,
   SUPPORT_RESPONSE,
 } from "@/lib/company";
+import { absoluteUrl } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "Contact us",
   description: `Questions about an order, a print, or a bulk enquiry? Email ${SUPPORT_EMAIL} and a human replies ${SUPPORT_RESPONSE}.`,
+  alternates: { canonical: absoluteUrl("/contact") },
 };
 
 /**

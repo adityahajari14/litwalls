@@ -58,6 +58,8 @@ export type Product = {
    */
   options: { name: string; values: string[] }[];
   variants: { nodes: ProductVariant[] };
+  /** Present only on the single-product query, for the breadcrumb. */
+  collections?: { nodes: { handle: string; title: string }[] };
 };
 
 export type Collection = {

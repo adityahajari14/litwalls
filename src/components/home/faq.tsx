@@ -1,6 +1,7 @@
 import Link from "next/link";
 
-import { Accordion } from "@/components/ui/accordion";
+import { JsonLd } from "@/components/json-ld";
+import { Accordion, type AccordionItem } from "@/components/ui/accordion";
 import {
   BULK_MIN_QUANTITY,
   DAMAGE_PROOF_SENTENCE,
@@ -26,7 +27,7 @@ import {
   SPLIT_BUNDLES,
 } from "@/lib/offers";
 
-const FAQS = [
+const FAQS: AccordionItem[] = [
   {
     question: "What paper do you print on?",
     answer:
@@ -64,6 +65,8 @@ const FAQS = [
   },
   {
     question: "Do you do bulk or corporate orders?",
+    // The plain-text twin of the rich answer below, for the FAQ schema.
+    answer: `Yes. Bulk orders start at ${BULK_MIN_QUANTITY} posters. Choose from our catalogue or use your own artwork, and request a quote on WhatsApp or by email from our bulk orders page.`,
     content: (
       <p className="text-ink-600 text-pretty">
         Yes. Bulk orders start at {BULK_MIN_QUANTITY} posters. Choose from our
@@ -76,9 +79,26 @@ const FAQS = [
   },
 ];
 
+/**
+ * The same questions as structured data. Google only shows FAQ rich results
+ * for a few kinds of site now, but AI answer engines read FAQPage markup to
+ * answer "how long does delivery take" style questions about a shop. Every
+ * answer here is the visible text, word for word.
+ */
+const faqSchema = {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  mainEntity: FAQS.filter((item) => item.answer).map((item) => ({
+    "@type": "Question",
+    name: item.question,
+    acceptedAnswer: { "@type": "Answer", text: item.answer },
+  })),
+};
+
 export function Faq() {
   return (
     <section id="faq" className="scroll-mt-24 bg-paper py-10 sm:py-14 lg:py-20">
+      <JsonLd data={faqSchema} />
       <Container>
         <div className="reveal grid gap-7 sm:gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] lg:gap-16">
           <div className="min-w-0">

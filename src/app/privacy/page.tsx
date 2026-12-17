@@ -8,11 +8,13 @@ import {
   SUPPORT_PHONE,
   SUPPORT_PHONE_DISPLAY,
 } from "@/lib/company";
+import { absoluteUrl } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "Privacy policy",
   description:
     "The personal data Litwalls collects, why it is collected, who it is shared with and how you can have it deleted.",
+  alternates: { canonical: absoluteUrl("/privacy") },
 };
 
 export default function PrivacyPage() {

@@ -66,6 +66,8 @@ NEXT_PUBLIC_SHOPIFY_ANALYTICS_HAS_USER_CONSENT=true
 # var is unset, so leaving any of these blank just turns that tracker off.
 NEXT_PUBLIC_META_PIXEL_ID=your_meta_pixel_id        # Meta Events Manager → Data sources
 META_DOMAIN_VERIFICATION=your_meta_domain_token     # Meta Business → Brand safety → Domains
+GOOGLE_SITE_VERIFICATION=your_google_token         # Search Console → HTML tag method
+BING_SITE_VERIFICATION=your_bing_token             # Bing Webmaster Tools → HTML meta tag
 NEXT_PUBLIC_GA_MEASUREMENT_ID=G-XXXXXXXXXX          # GA4 Admin → Data streams → web stream
 
 # Shiprocket Checkout (Fastrr) — see "Fastrr checkout" below. Leave
