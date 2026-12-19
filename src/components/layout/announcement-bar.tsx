@@ -1,8 +1,4 @@
-import {
-  FIRST_ORDER_CODE,
-  FIRST_ORDER_DISCOUNT,
-  FREE_SHIPPING_THRESHOLD,
-} from "@/lib/offers";
+import { FREE_SHIPPING_THRESHOLD } from "@/lib/offers";
 import { formatMoney } from "@/lib/money";
 import { DISPATCH_DAYS } from "@/lib/company";
 
@@ -28,7 +24,7 @@ export function AnnouncementBar() {
       className: "hidden sm:flex",
     },
     {
-      text: `₹${FIRST_ORDER_DISCOUNT} off your first order with ${FIRST_ORDER_CODE}`,
+      text: "Free replacement on damage",
       className: "hidden lg:flex",
     },
   ];

@@ -13,6 +13,7 @@ import {
   SUPPORT_PHONE,
   SUPPORT_PHONE_DISPLAY,
   SUPPORT_RESPONSE,
+  WHATSAPP_NUMBER,
 } from "@/lib/company";
 import { absoluteUrl } from "@/lib/site";
 
@@ -44,6 +45,14 @@ const CHANNELS = [
     detail: SUPPORT_PHONE_DISPLAY,
     href: `tel:${SUPPORT_PHONE}`,
     note: `Customer care, ${SUPPORT_HOURS}.`,
+  },
+  {
+    icon: ChatIcon,
+    title: "WhatsApp",
+    detail: SUPPORT_PHONE_DISPLAY,
+    // wa.me wants the number without the leading "+".
+    href: `https://wa.me/${WHATSAPP_NUMBER.slice(1)}`,
+    note: `Message us any time. We reply ${SUPPORT_HOURS}.`,
   },
   {
     icon: InstagramIcon,
@@ -90,7 +99,7 @@ export default function ContactPage() {
         </p>
       </header>
 
-      <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {CHANNELS.map((channel) => (
           <a
             key={channel.title}

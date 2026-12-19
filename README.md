@@ -322,9 +322,9 @@ a code plus an automatic discount, and regardless of `combinesWith`. Every
 bundle is a BXGY, so the free gift is deliberately *not* a discount: it is a ₹0
 product (see "The free gift"), which is why it stacks with a bundle.
 
-An order-level discount (`FIRST_ORDER_CODE`, currently `LIT100`) is a
-different class and *does* stack — but it is never applied by the site. See
-"LIT100 is entered at checkout" below.
+An order-level discount is a different class and *does* stack — but the site
+never applies one itself. There are none live: `LIT100` was retired on
+2026-12-19 and removed from the site (see "Coupons are entered at checkout").
 
 Bundle codes are named `BUY{pay}GET{free}FREE` rather than
 `BUY{pay}FOR{total}` — the original naming (`LIT4FOR7`) reads backwards, like
@@ -358,7 +358,7 @@ around:
 | `SPLITBUY3GET4FREE` | Buy X get Y | Buy 3 split sets → get 4 free | ⏳ create in admin before deploying |
 | ~~`SPLITBUY2GET6FREE`~~ | — | Buy 2 split sets → get 6 free, replaced 2026-12-16 | retired, deactivate after deploying |
 | ~~`SPLITBUY2GET1FREE`~~ | — | Buy 2 split sets → get 1 free, ran 2026-11-17 to 11-25 | retired, deactivated |
-| `LIT100` | Amount off order | ₹100 off, minimum ₹499, once per customer | ✅ live |
+| ~~`LIT100`~~ | — | ₹100 off, minimum ₹499; removed from the site 2026-12-19 | retired, deactivate in Shopify admin and in Fastrr → Settings → Discounts |
 
 Codes marked ✅ were created via the Admin API on 2026-08-20. Their *scope* is
 what `scripts/sync-discounts.mjs` sets.
@@ -374,8 +374,7 @@ Notes that cost an hour to rediscover:
   `isCustomProduct` / `isSplitProduct` in `src/lib/product.ts` re-check every
   tag search exactly. A plain "Split" tag alone is not a marker.
 - **Set `combinesWith`** on every discount: tick *order discounts* on the
-  bundles, and *product discounts* on `LIT100`. Without this LIT100 will not
-  stack with a bundle. All live codes already have this set correctly.
+  bundles. All live codes already have this set correctly.
 
 ### New products
 
@@ -410,8 +409,7 @@ the pack, the cart removes it rather than charge. At checkout, a pack without
 all 5 photos is offered "Add photos" or "Continue without them".
 
 Bundles must be allowed to combine with product discounts for the gift code to
-apply next to them. LIT100 is an order discount and is not affected by that
-setting.
+apply next to them.
 
 Switching a store over: run `node scripts/sync-discounts.mjs --apply` (bundle
 lists, bundle codes, the gift code; safe with the old site still live),
@@ -420,23 +418,19 @@ discount. The code takes off the pack price it found when it was created
 (₹99). If you change a pack's price, change the code's amount in Shopify admin
 to match.
 
-### LIT100 is entered at checkout
+### Coupons are entered at checkout
 
-The cart has no coupon field. Coupons, LIT100 included, are applied and
-removed at checkout; the cart only says "Have a coupon? Apply it at
-checkout." `syncCartDiscounts` keeps nothing on the cart but the codes the
-site owns, and a cart still holding a code from before is cleaned when it is
-loaded (`fetchCart`) and again before a Fastrr checkout is signed.
+The cart has no coupon field and the site advertises no coupon code; the
+promotion is the bundle ladders. `syncCartDiscounts` keeps nothing on the cart
+but the codes the site owns, and a cart still holding a code from before is
+cleaned when it is loaded (`fetchCart`) and again before a Fastrr checkout is
+signed. A coupon created in Fastrr's dashboard (Settings → Discounts) would
+still be accepted at the Fastrr checkout; on Shopify's own checkout, codes are
+typed into Shopify's discount field.
 
-At Fastrr's checkout LIT100 is Fastrr's own coupon (Fastrr → Settings →
-Discounts: ₹100 off, minimum ₹499, once per customer). It must stay switched
-ON, or Fastrr orders get no LIT100 at all. It also gives LIT100 a
-once-per-customer check on Fastrr orders, which Shopify's own limit never
-covered (our webhook creates them with no customer at pricing time). On
-Shopify's own checkout, LIT100 is typed into Shopify's discount field.
-
-The free gift's ₹798 is counted in the cart, before LIT100, so a customer just
-over it who applies LIT100 at checkout keeps the gift.
+`LIT100` (₹100 off ₹499+) was removed from every page, the cart, `llms.txt`
+and the FAQ on 2026-12-19. The codes themselves still exist in Shopify and
+Fastrr until someone deactivates them.
 
 ### How the cart uses them
 
@@ -543,8 +537,8 @@ them at checkout:
   (`lib/offers.ts`). Fastrr's shipping rule has to say the same.
 - **COD charges and prepaid discounts**, if you want either. Whatever Fastrr
   charges is what the Shopify order records.
-- **One coupon of its own: LIT100**, switched on. It can be applied and
-  removed in the checkout. Bundles and the gift are Shopify's; see below.
+- **No coupons.** `LIT100` was retired; switch it off here too. Bundles and
+  the gift are Shopify's; see below.
 
 ### Prices and discounts
 
@@ -554,11 +548,14 @@ to (`lib/checkout/fastrr-cart.ts`):
 - Normally the bundle and gift savings are **spread over the item prices**
   sent to Fastrr, and no fixed discount is sent. That matters: while a fixed
   `cart_discount` is present, Fastrr's own coupons can't be applied at all
-  (tested 2026-12-03), so LIT100 would stop working at checkout. Prices are
-  spread in proportion, never to ₹0, and the total matches the cart.
+  (tested 2026-12-03). Prices are spread in proportion, never to ₹0, and the
+  total matches the cart. Whole rupees where possible; when none add up (four
+  identical ₹399 sets paying for two, for instance) the unit price carries
+  paise (₹199.50), and only if even that can't add up is a fixed
+  `cart_discount` sent.
 - Only when the cart holds an order discount (the newsletter code the site
   applies for a subscriber) is everything sent as one fixed `cart_discount`
-  instead. Fastrr then can't apply LIT100 on top.
+  instead. Fastrr then can't apply its own coupons on top.
 
 The discount names travel as a custom attribute (`litwalls_discounts`) so the
 Shopify order can still say "BUNDLE+FREE-PRINTS". Fastrr can't be told to open
@@ -641,3 +638,44 @@ node scripts/sync-discounts.mjs                 # report offer setup in Shopify
 node scripts/sync-discounts.mjs --apply         # bundle lists and discounts
 node scripts/sync-discounts.mjs --apply --gift  # also the ₹0 gift (after deploy)
 ```
+
+
+## Performance notes (2026-12-19)
+
+Measured with Lighthouse (mobile, simulated slow 4G) before and after; the
+changes are in the commit that adds this section.
+
+- **Hero carousel** loads only the visible slide's pictures, then the next
+  slide's once the page has loaded and gone idle (`warm` in
+  `components/home/hero-carousel.tsx`). Every slide is in the page stacked in
+  one grid cell, so lazy images in hidden slides used to download at once.
+- **Catalogue artwork** in `public/collections/poster-art/` and
+  `public/brand/hero-products/` has narrower copies in `w384/`, `w640/` and
+  `w828/` subfolders; `lib/image-loader.ts` picks the smallest that fits.
+  After adding a file to either folder run
+  `node scripts/make-image-variants.mjs` (and `--check` to verify). A folder
+  listed in the loader with missing copies serves broken images.
+- **Analytics** load after the page: gtag.js uses `lazyOnload`; fbevents.js is
+  injected on the window `load` event. The small bootstraps still run early and
+  queue every call, so nothing is lost; only visitors who leave before the
+  page has finished loading go uncounted.
+- **Fastrr stylesheet** is added from `FastrrScript` after mount instead of as
+  a `<link>` in the page: it `@import`s a Google font and blocked first paint.
+- **Animated logo** is kept. Its preload (React adds one for any eager image)
+  is `fetchPriority="low"` so it no longer competes with the hero.
+
+## Google Merchant Center feed and headless theme (2026-12-19)
+
+- **Feed:** `/feeds/google-merchant.xml` (RSS 2.0 + `g:` namespace, built in
+  `src/lib/merchant-feed.ts`, revalidated hourly). One item per poster at the
+  default (cheapest) size, so price, sale price and stock match the product
+  page. Custom-upload products are left out. Add it in Merchant Center →
+  Products → Feeds as a scheduled fetch of `https://www.litwalls.in/feeds/google-merchant.xml`.
+  Shopify's Google & YouTube channel was rejected: it builds links from the
+  primary domain `orders.litwalls.in`, not www.
+- **Headless theme:** `shopify/headless-theme/` only redirects storefront URLs
+  (`/products/x`, `/collections/x`, `/pages/x` → `/x`, everything else to the
+  same path) to www.litwalls.in and marks them noindex. Upload it with
+  `node scripts/upload-headless-theme.mjs`; it is created UNPUBLISHED and must
+  be published by hand in Shopify admin. Checkout and order pages are not theme
+  pages and are unaffected.

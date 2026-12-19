@@ -48,7 +48,9 @@ export { FLAT_SHIPPING_FEE } from "@/lib/offers";
 export const DISPATCH_DAYS = 2;
 
 export const BULK_MIN_QUANTITY = 50;
-export const BULK_WHATSAPP_NUMBER = SUPPORT_PHONE;
+/** The number customers message on WhatsApp. Same line as customer care. */
+export const WHATSAPP_NUMBER = SUPPORT_PHONE;
+export const BULK_WHATSAPP_NUMBER = WHATSAPP_NUMBER;
 
 /**
  * Who operates the site, as named in the privacy policy and terms.

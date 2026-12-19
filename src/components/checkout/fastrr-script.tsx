@@ -1,6 +1,7 @@
 "use client";
 
 import Script from "next/script";
+import { useEffect } from "react";
 
 import {
   FASTRR_ASSETS,
@@ -33,12 +34,29 @@ import {
  * ~78KB script that is ready when the button is pressed is the better trade.
  */
 export function FastrrScript() {
-  if (!isFastrrConfigured()) return null;
+  const configured = isFastrrConfigured();
+
+  // Their stylesheet pulls in a Google font (`@import` of Open Sans) and, as a
+  // `<link>` in the page, held back the first paint for it: roughly 0.9s on a
+  // phone, on every page. Nothing in it is needed until the overlay opens, so
+  // it is added from here, after the page is up. A stylesheet inserted this way
+  // loads without blocking what is already on screen.
+  useEffect(() => {
+    if (!configured) return;
+    if (document.querySelector("link[data-fastrr-styles]")) return;
+
+    const link = document.createElement("link");
+    link.rel = "stylesheet";
+    link.href = FASTRR_ASSETS.styles;
+    link.dataset.fastrrStyles = "";
+    document.head.appendChild(link);
+  }, [configured]);
+
+  if (!configured) return null;
 
   return (
     <>
       <input type="hidden" id="sellerDomain" value={FASTRR_SELLER_DOMAIN} readOnly />
-      <link rel="stylesheet" href={FASTRR_ASSETS.styles} />
       <Script src={FASTRR_ASSETS.script} strategy="afterInteractive" />
     </>
   );

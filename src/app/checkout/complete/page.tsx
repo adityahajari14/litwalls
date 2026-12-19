@@ -60,7 +60,6 @@ export default async function CheckoutCompletePage({
   }
 
   const { purchase } = order;
-  const expectedBy = order.expectedBy ? new Date(order.expectedBy) : null;
 
   return (
     <Container className="flex flex-1 flex-col items-center justify-center py-24 text-center">
@@ -89,17 +88,10 @@ export default async function CheckoutCompletePage({
             })}
           </dd>
         </div>
-        {expectedBy && !Number.isNaN(expectedBy.getTime()) ? (
+        {order.expectedBy ? (
           <div className="flex items-baseline justify-between gap-4 px-5 py-3.5">
             <dt className="text-ink-600">Expected by</dt>
-            <dd className="font-medium text-ink-950">
-              {expectedBy.toLocaleDateString("en-IN", {
-                weekday: "short",
-                day: "numeric",
-                month: "short",
-                timeZone: "Asia/Kolkata",
-              })}
-            </dd>
+            <dd className="font-medium text-ink-950">{order.expectedBy}</dd>
           </div>
         ) : null}
         <div className="flex items-baseline justify-between gap-4 px-5 py-3.5">

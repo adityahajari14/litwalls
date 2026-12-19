@@ -3,9 +3,6 @@ import { Container } from "@/components/ui/container";
 import { Rating } from "@/components/ui/rating";
 import {
   bundleFreeCount,
-  FIRST_ORDER_CODE,
-  FIRST_ORDER_DISCOUNT,
-  FIRST_ORDER_MINIMUM,
   GIFT_THRESHOLD,
   SINGLE_BUNDLES,
   SPLIT_BUNDLES,
@@ -31,8 +28,8 @@ const slides: HeroSlide[] = [
     accent: "walls talk.",
     description: `Your interests. Your aesthetic. Your kind of space. Bring it all home with 300gsm matte posters, from ₹${ENTRY_PRICE}.`,
     additionalOffer: {
-      title: `₹${FIRST_ORDER_DISCOUNT} off your first order`,
-      detail: `Use ${FIRST_ORDER_CODE} at checkout on orders of ₹${FIRST_ORDER_MINIMUM} or more.`,
+      title: `Buy ${starterBundle.pay} posters, get ${bundleFreeCount(starterBundle)} free`,
+      detail: `Add ${starterBundle.total} eligible posters. Savings apply automatically.`,
     },
     primary: { label: "Find your posters", href: "/products" },
     secondary: { label: "Explore collections", href: "/collections" },

@@ -83,6 +83,11 @@ export function HeroCarousel({ slides }: { slides: HeroSlide[] }) {
   const [hovered, setHovered] = useState(false);
   const [inView, setInView] = useState(false);
   const [announcement, setAnnouncement] = useState("");
+  // Slides whose pictures may be downloaded. Every slide is in the page, stacked
+  // in one grid cell, so a lazy image in a hidden slide still counts as "in view"
+  // and the browser fetched all of them at once, in front of the first slide's
+  // own picture. Only the visible slide and the one after it are loaded.
+  const [warm, setWarm] = useState<ReadonlySet<number>>(() => new Set([0]));
   const active = selected ?? 0;
   const slideCount = slides.length;
   const rootRef = useRef<HTMLElement>(null);
@@ -99,6 +104,49 @@ export function HeroCarousel({ slides }: { slides: HeroSlide[] }) {
     observer.observe(root);
     return () => observer.disconnect();
   }, [slideCount]);
+
+  useEffect(() => {
+    if (slideCount < 2) return;
+
+    const wanted = [active, (active + 1) % slideCount];
+    const warmUp = () =>
+      setWarm((current) =>
+        wanted.every((index) => current.has(index))
+          ? current
+          : new Set([...current, ...wanted]),
+      );
+
+    // After the shopper has moved on, the next slide is wanted now. On arrival
+    // it waits until the page has loaded and the browser has nothing better to do.
+    if (selected !== null) {
+      warmUp();
+      return;
+    }
+
+    let cancelled = false;
+    let handle = 0;
+    const whenIdle = () => {
+      if (cancelled) return;
+      if ("requestIdleCallback" in window) {
+        handle = window.requestIdleCallback(warmUp, { timeout: 4000 });
+      } else {
+        handle = setTimeout(warmUp, 1500) as unknown as number;
+      }
+    };
+
+    if (document.readyState === "complete") {
+      whenIdle();
+    } else {
+      window.addEventListener("load", whenIdle, { once: true });
+    }
+
+    return () => {
+      cancelled = true;
+      window.removeEventListener("load", whenIdle);
+      if ("cancelIdleCallback" in window) window.cancelIdleCallback(handle);
+      else clearTimeout(handle);
+    };
+  }, [active, selected, slideCount]);
 
   useEffect(() => {
     if (slideCount < 2 || paused || hovered || !inView) return;
@@ -204,18 +252,6 @@ export function HeroCarousel({ slides }: { slides: HeroSlide[] }) {
       }}
     >
       <h1 className="sr-only">Wall posters online in India: posters that make your walls talk</h1>
-      {slideCount > 1 && (
-        <button
-          type="button"
-          className={`${styles.arrow} ${styles.rotation}`}
-          aria-label={paused ? "Play banner rotation" : "Pause banner rotation"}
-          onClick={() => setPaused(!paused)}
-        >
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className="size-4" aria-hidden="true">
-            <path d={paused ? "M9 5l11 7-11 7V5Z" : "M9 6v12m6-12v12"} />
-          </svg>
-        </button>
-      )}
       <div className={styles.slides}>
         {slides.map((slide, index) => (
           <div
@@ -230,7 +266,7 @@ export function HeroCarousel({ slides }: { slides: HeroSlide[] }) {
             data-active={active === index}
           >
             <div className={styles.productVisual}>
-              <HeroScene slide={slide} active={active === index} />
+              {active === index || warm.has(index) ? <HeroScene slide={slide} active={active === index} /> : null}
               {slide.posterWall ? (
                 <div className={styles.posterWall} role="group" aria-label="Posters featured in this bundle">
                   {slide.posterWall.map((poster) => (
@@ -239,7 +275,7 @@ export function HeroCarousel({ slides }: { slides: HeroSlide[] }) {
                       className={styles.posterPrint}
                       style={poster.crop ? { aspectRatio: `${poster.crop.width} / ${poster.crop.height}` } : undefined}
                     >
-                      <Image
+                      {active === index || warm.has(index) ? <Image
                         src={poster.src}
                         alt={poster.alt}
                         width={1000}
@@ -255,7 +291,7 @@ export function HeroCarousel({ slides }: { slides: HeroSlide[] }) {
                           top: `${-poster.crop.top / poster.crop.height * 100}%`,
                         } : undefined}
                         draggable={false}
-                      />
+                      /> : null}
                     </div>
                   ))}
                 </div>

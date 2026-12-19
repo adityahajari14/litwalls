@@ -52,8 +52,12 @@ export function MetaPixel() {
           n.callMethod.apply(n,arguments):n.queue.push(arguments)};
           if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';
           n.queue=[];t=b.createElement(e);t.async=!0;
-          t.src=v;s=b.getElementsByTagName(e)[0];
-          s.parentNode.insertBefore(t,s)}(window, document,'script',
+          t.src=v;
+          // fbevents.js (100KB) is fetched once the page has loaded. Until then
+          // fbq only queues, and the library replays the queue on arrival.
+          var go=function(){(b.head||b.documentElement).appendChild(t)};
+          if(b.readyState==='complete'){setTimeout(go,0)}
+          else{f.addEventListener('load',function(){setTimeout(go,0)})}}(window, document,'script',
           'https://connect.facebook.net/en_US/fbevents.js');
           // Left on, fbevents sends its own PageView on every pushState and
           // replaceState. Route changes are reported below instead, once each.

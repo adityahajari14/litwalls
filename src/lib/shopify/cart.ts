@@ -269,7 +269,7 @@ export async function updateCartDiscounts(
  *    rather than assuming the discount landed.
  *
  * 2. **The cart holds only the codes this system owns.** Coupon codes
- *    (LIT100 and the like) are entered at checkout, not in the cart, so any
+ *    (order-level codes) are entered at checkout, not in the cart, so any
  *    other code found on the cart is dropped here. One left on would travel
  *    to Fastrr inside the fixed discount, where the shopper could not remove
  *    it, and would block Fastrr's own coupons (see fastrr-cart.ts).

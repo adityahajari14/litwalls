@@ -231,9 +231,11 @@ export function Header({
               scripts/optimize-logo.js; the master lives in assets/).
 
               `loading="eager"` rather than `preload`: this is above the fold
-              and must not lazy-load, but it is never the LCP element, and a
-              <link rel="preload"> here competes with the hero for the first
-              bytes on the one page where the hero is the LCP. */}
+              and must not lazy-load, but it is never the LCP element.
+              `fetchPriority="low"` because React still adds a preload for any
+              eager image in the page shell, and at the default priority that
+              ~300KB file fought the hero for the first bytes on every page;
+              as low priority it still loads, just after the hero. */}
           <Image
             src="/brand/logo-animated.webp"
             alt="Litwalls"
@@ -241,6 +243,7 @@ export function Header({
             height={83}
             unoptimized
             loading="eager"
+            fetchPriority="low"
             className="h-8 w-auto lg:h-10"
           />
         </Link>
@@ -419,6 +422,7 @@ export function Header({
               width={240}
               height={83}
               unoptimized
+              fetchPriority="low"
               className="h-8 w-auto"
             />
           </Link>

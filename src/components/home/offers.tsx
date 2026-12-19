@@ -5,9 +5,6 @@ import { Container } from "@/components/ui/container";
 import { BundleOffersModal } from "@/components/home/bundle-offers-modal";
 import {
   bundleFreeCount,
-  FIRST_ORDER_CODE,
-  FIRST_ORDER_DISCOUNT,
-  FIRST_ORDER_MINIMUM,
   FLAT_SHIPPING_FEE,
   FREE_SHIPPING_THRESHOLD,
   GIFT_THRESHOLD,
@@ -20,6 +17,7 @@ import styles from "./offers.module.css";
 export function Offers() {
   const single = SINGLE_BUNDLES[0];
   const split = SPLIT_BUNDLES[0];
+  const bigSplit = SPLIT_BUNDLES[SPLIT_BUNDLES.length - 1];
 
   return (
     <section id="offers" aria-labelledby="offers-title" className={styles.section}>
@@ -58,7 +56,7 @@ export function Offers() {
           </li>
           <li>
             <TagIcon className={styles.icon} aria-hidden="true" />
-            <div><h3>₹{FIRST_ORDER_DISCOUNT} off your first order</h3><p>₹{FIRST_ORDER_MINIMUM}+ orders · Use <code>{FIRST_ORDER_CODE}</code> at checkout</p></div>
+            <div><h3>Buy {bigSplit.pay} split sets, get {bundleFreeCount(bigSplit)} free</h3><p>Add {bigSplit.total} sets · Savings apply automatically</p></div>
           </li>
           <li>
             <GiftIcon className={styles.icon} aria-hidden="true" />

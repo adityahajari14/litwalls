@@ -5,9 +5,6 @@ import { cn } from "@/lib/cn";
 import { formatMoney } from "@/lib/money";
 import {
   bundleFreeCount,
-  FIRST_ORDER_CODE,
-  FIRST_ORDER_DISCOUNT,
-  FIRST_ORDER_MINIMUM,
   GIFT_PHOTOS,
   GIFT_THRESHOLD,
   SINGLE_BUNDLES,
@@ -99,18 +96,6 @@ export function OffersBlock({ product, price }: { product: Product; price: Money
             </div>
           </div>
           <GiftProgress />
-        </div>
-
-        <div className="flex gap-2.5 p-1">
-          <TagIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-brand-800" />
-          <div className="min-w-0">
-            <h3 className="text-sm font-semibold text-ink-950">₹{FIRST_ORDER_DISCOUNT} off your first order</h3>
-            <p className="mt-0.5 text-xs/5 text-ink-700">
-              Orders of ₹{FIRST_ORDER_MINIMUM}+ · Use{" "}
-              <code className="rounded-sm bg-ink-100 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-ink-950">{FIRST_ORDER_CODE}</code>{" "}
-              at checkout
-            </p>
-          </div>
         </div>
       </div>
     </section>

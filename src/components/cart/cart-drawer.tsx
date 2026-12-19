@@ -328,10 +328,6 @@ function CartContents() {
         </div> : null}
         <ul className={`${styles.items} stagger-in`} aria-label="Cart items">{lines.map((line, index) => <LineItem key={line.id} line={line} index={index} {...(isGiftLine(line) ? { photosOpen: giftPhotosOpen, setPhotosOpen: setGiftPhotosOpen } : {})} />)}</ul>
         {cart ? <div className={styles.extras}>
-          <p className={styles.discountSuggestion}>
-            <TagIcon className="mt-px size-3.5 shrink-0" aria-hidden="true" />
-            <span>Have a coupon? Apply it at checkout.</span>
-          </p>
           <PincodeCheck showEstimate className="mt-3.5 p-3" />
         </div> : null}
       </div>

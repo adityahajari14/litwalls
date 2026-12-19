@@ -1,6 +1,6 @@
 import { formatMoney } from "@/lib/money";
 import { displayTitle, isCustomProduct, productCategory } from "@/lib/product";
-import { firstSentence, truncateText } from "@/lib/seo";
+import { describeFrom, firstSentence, sentences } from "@/lib/seo";
 import { FREE_SHIPPING_THRESHOLD } from "@/lib/offers";
 import { sizeOptions, type Product } from "@/lib/shopify/types";
 
@@ -29,28 +29,51 @@ export function productMetaTitle(product: Product): string {
 }
 
 /**
- * A meta description that ends on a whole word and carries the facts that
- * win the click: price, paper, sizes, delivery.
+ * The product's own copy up to the "Things to know before you buy" block that
+ * Shopify descriptions end with. That block is policy text, not a pitch.
+ */
+export function productPitch(product: Product): string {
+  return product.description.split(/Things to know before you buy/i)[0].trim();
+}
+
+/**
+ * A meta description made of whole sentences, so it never trails off mid-thought
+ * and carries the facts that win the click: price, paper, sizes, delivery.
  *
- * The product's own opening sentence leads when it is short enough to leave
- * room for those facts; otherwise the facts lead and the sentence is dropped.
+ * The product's own opening sentence leads when it fits alongside those facts.
+ * When it doesn't, the facts stand alone (the page title already names the
+ * poster) and the size list is the first thing dropped to make room.
  */
 export function productMetaDescription(product: Product): string {
   const sizes = sizeOptions(product);
   const from = formatMoney(product.priceRange.minVariantPrice);
   const sizeText = sizes.length > 1 ? ` in ${sizes.join(", ")}` : "";
-  const facts = `From ${from} on 300gsm matte paper${sizeText}. Free delivery over ₹${FREE_SHIPPING_THRESHOLD}, COD available.`;
+  const delivery = `Free delivery over ₹${FREE_SHIPPING_THRESHOLD}, COD available.`;
+  const facts = `From ${from} on 300gsm matte paper${sizeText}. ${delivery}`;
 
   if (isCustomProduct(product)) {
-    return truncateText(product.description || facts);
+    // Whole sentences of the product's own copy, as many as fit.
+    return describeFrom(
+      sentences(productPitch(product)).length
+        ? sentences(productPitch(product))
+        : [facts],
+    );
   }
 
-  const opening = firstSentence(product.description);
-  if (opening && opening.length + facts.length + 1 <= 160) {
-    return `${opening} ${facts}`;
-  }
+  const name = `${productSearchName(product)}.`;
+  const opening = firstSentence(productPitch(product));
+  const shortFacts = `From ${from} on 300gsm matte paper. ${delivery}`;
 
-  return truncateText(`${productSearchName(product)}. ${facts} ${opening}`);
+  const candidates = [
+    ...(opening ? [`${opening} ${facts}`] : []),
+    `${name} ${facts}`,
+    `${name} ${shortFacts}`,
+  ];
+
+  return (
+    candidates.find((candidate) => candidate.length <= 160) ??
+    describeFrom([name, shortFacts, delivery])
+  );
 }
 
 /**

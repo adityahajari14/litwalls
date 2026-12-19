@@ -15,9 +15,6 @@ import { SectionHeading } from "@/components/ui/section-heading";
 import {
   bundleFreeCount,
   COD_FEE,
-  FIRST_ORDER_CODE,
-  FIRST_ORDER_DISCOUNT,
-  FIRST_ORDER_MINIMUM,
   FLAT_SHIPPING_FEE,
   FREE_SHIPPING_THRESHOLD,
   GIFT_DESCRIPTION,
@@ -51,7 +48,7 @@ const FAQS: AccordionItem[] = [
   {
     question: "What offers can I use?",
     answer:
-      `On single posters, including custom ones, buy ${SINGLE_BUNDLES.map((b) => `${b.pay} and get ${bundleFreeCount(b)} free`).join(", buy ")}, and mix and match any design. On split-in-3 sets, buy ${SPLIT_BUNDLES.map((b) => `${b.pay} and get ${bundleFreeCount(b)} free`).join(", or buy ")}. Orders over ₹${FIRST_ORDER_MINIMUM} qualify for ₹${FIRST_ORDER_DISCOUNT} off with code ${FIRST_ORDER_CODE}; enter it at checkout. Orders of ₹${GIFT_THRESHOLD} or more also receive ${GIFT_DESCRIPTION}, free, on top of a bundle discount or ${FIRST_ORDER_CODE}. The ₹${GIFT_THRESHOLD} is counted on what you pay after bundle discounts. Pick a pack and add 5 photos, one for each print, in the cart. One free pack per order.`,
+      `On single posters, including custom ones, buy ${SINGLE_BUNDLES.map((b) => `${b.pay} and get ${bundleFreeCount(b)} free`).join(", buy ")}, and mix and match any design. On split-in-3 sets, buy ${SPLIT_BUNDLES.map((b) => `${b.pay} and get ${bundleFreeCount(b)} free`).join(", or buy ")}. Bundle savings apply automatically in your cart. Orders of ₹${GIFT_THRESHOLD} or more also receive ${GIFT_DESCRIPTION}, free, on top of a bundle discount. The ₹${GIFT_THRESHOLD} is counted on what you pay after bundle discounts. Pick a pack and add 5 photos, one for each print, in the cart. One free pack per order.`,
   },
   {
     question: "What if my poster arrives damaged or blurred?",

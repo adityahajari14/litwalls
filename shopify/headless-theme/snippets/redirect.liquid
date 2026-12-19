@@ -1,0 +1,20 @@
+{%- comment -%}
+  Sends every storefront URL to the real storefront at www.litwalls.in.
+  Shopify's own checkout, order status pages and the admin are not theme
+  pages, so they keep working on this domain.
+{%- endcomment -%}
+{%- assign path = request.path -%}
+{%- assign target = path -%}
+{%- if path contains '/pages/' -%}
+  {%- assign target = path | replace: '/pages/', '/' -%}
+{%- endif -%}
+{%- if path == '/cart' or path == '/password' or path == '/challenge' -%}
+  {%- assign target = '/' -%}
+{%- endif -%}
+{%- assign destination = 'https://www.litwalls.in' | append: target -%}
+<meta name="robots" content="noindex, nofollow">
+<link rel="canonical" href="{{ destination }}">
+<noscript><meta http-equiv="refresh" content="0; url={{ destination }}"></noscript>
+<script>
+  window.location.replace({{ destination | json }} + window.location.search + window.location.hash);
+</script>

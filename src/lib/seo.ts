@@ -49,6 +49,35 @@ export function truncateText(text: string, max = 160): string {
   return `${(space > max * 0.6 ? cut.slice(0, space) : cut).replace(/[\s,;:.–-]+$/, "")}…`;
 }
 
+/** A description's sentences, in order. Text with no full stop is one sentence. */
+export function sentences(text: string): string[] {
+  const clean = text.replace(/\s+/g, " ").trim();
+  return clean.match(/.+?(?:[.!?]+(?=\s|$)|$)/g)?.map((s) => s.trim()).filter(Boolean) ?? [];
+}
+
+/**
+ * A meta description built from whole sentences, never cut short.
+ *
+ * `parts` are in priority order. Each one that still fits in `max` is added,
+ * one that doesn't is skipped (a later, shorter one can still go in), so the
+ * result always ends on a full stop instead of trailing off into "…". Only
+ * when even the first part is too long for `max` is it shortened, at a word.
+ */
+export function describeFrom(parts: string[], max = 160): string {
+  const kept: string[] = [];
+  let length = 0;
+
+  for (const part of parts.map((p) => p.replace(/\s+/g, " ").trim()).filter(Boolean)) {
+    const next = length + (kept.length ? 1 : 0) + part.length;
+    if (next <= max) {
+      kept.push(part);
+      length = next;
+    }
+  }
+
+  return kept.length ? kept.join(" ") : truncateText(parts.join(" "), max);
+}
+
 /** The first sentence of a description, or the whole thing if it has none. */
 export function firstSentence(text: string): string {
   const clean = text.replace(/\s+/g, " ").trim();

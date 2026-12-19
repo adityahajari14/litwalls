@@ -410,7 +410,7 @@ if (giftNode) {
   console.log(
     `  → create code ${offers.giftCode}: ₹${giftAmount} off once, on ` +
       giftVariants.map((v) => `${v.handle} (${v.title}, ₹${v.price})`).join(" or ") +
-      "; combines with bundles, LIT100 and shipping",
+      "; combines with bundles and shipping",
   );
   plan.push({
     label: `create ${offers.giftCode}`,

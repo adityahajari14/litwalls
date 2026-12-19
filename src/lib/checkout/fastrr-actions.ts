@@ -51,7 +51,7 @@ export async function createFastrrCheckout(): Promise<FastrrCheckoutResult> {
     if (!cart) return { ok: false, reason: "empty-cart" };
 
     // Coupons are entered at checkout. A code still on the cart from before
-    // that (LIT100 typed in the old cart) comes off here, or it would reach
+    // that (one typed in the old cart) comes off here, or it would reach
     // Fastrr inside the fixed discount where it can't be removed.
     cart = await syncCartDiscounts(cart);
 

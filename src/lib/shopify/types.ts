@@ -143,7 +143,7 @@ export type Cart = {
     subtotalAmount: Money;
     totalAmount: Money;
   };
-  /** Order discounts (LIT100), spread across the lines. */
+  /** Order discounts, spread across the lines. */
   discountAllocations: CartDiscountAllocation[];
   lines: { nodes: CartLine[] };
 };
@@ -198,7 +198,7 @@ export type CartDiscountPart = {
 /**
  * Each discount on the cart and what it took off, largest first, in Shopify's
  * own figures: product discounts (bundles, the gift) from the lines, order
- * discounts (LIT100) from the cart. Shopify reports one allocation per line,
+ * discounts from the cart. Shopify reports one allocation per line,
  * so a discount appears several times and is summed here.
  *
  * Whatever the allocations don't account for (in practice nothing) is kept as

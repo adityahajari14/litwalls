@@ -32,6 +32,7 @@ function Chip({
         alt={name}
         width={width}
         height={height}
+        loading="lazy"
         className="h-4 w-auto object-contain"
       />
     </span>

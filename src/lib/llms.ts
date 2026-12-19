@@ -16,9 +16,6 @@ import { formatMoney } from "@/lib/money";
 import {
   bundleFreeCount,
   COD_FEE,
-  FIRST_ORDER_CODE,
-  FIRST_ORDER_DISCOUNT,
-  FIRST_ORDER_MINIMUM,
   FLAT_SHIPPING_FEE,
   FREE_SHIPPING_THRESHOLD,
   PREPAID_DISCOUNT_PERCENT,
@@ -63,7 +60,7 @@ function offerLines(): string[] {
   return [
     `- Single posters, mix and match any design: ${single}.`,
     ...(split ? [`- Split-in-3 poster sets: ${split}.`] : []),
-    `- ₹${FIRST_ORDER_DISCOUNT} off orders over ₹${FIRST_ORDER_MINIMUM} with code ${FIRST_ORDER_CODE} at checkout.`,
+    "- Bundle savings apply automatically in the cart; no code needed.",
   ];
 }
 

@@ -34,11 +34,6 @@ export const COD_FEE = 49;
  */
 export const PREPAID_DISCOUNT_PERCENT = 5;
 
-/** First-order flat discount. Must match a real Shopify code. */
-export const FIRST_ORDER_DISCOUNT = 100;
-export const FIRST_ORDER_MINIMUM = 499;
-export const FIRST_ORDER_CODE = "LIT100";
-
 export type Bundle = {
   pay: number;
   total: number;
@@ -108,9 +103,8 @@ export function bundleFreeCount(bundle: Bundle): number {
  * pack next time. Its own milestone, well past a typical single-poster order,
  * so reaching it means the customer built a real basket.
  *
- * It stacks with everything: a bundle discount and LIT100 included. The
- * threshold is measured on what the cart charges, after bundle discounts.
- * LIT100 is entered at checkout, so it isn't counted here.
+ * It stacks with the bundle discounts. The threshold is measured on what the
+ * cart charges, after bundle discounts.
  */
 export const GIFT_THRESHOLD = 798;
 
@@ -127,8 +121,7 @@ export const GIFT_PHOTOS = 5;
  * Shopify applies only one buy-X-get-Y per order, so a gift made that way
  * could never be had together with a bundle. Instead the cart adds the real
  * pack, marked GIFT_ATTRIBUTE, and puts this code on the cart: a fixed amount
- * off the two gift variants, once per order, that combines with the bundles
- * and LIT100. The site applies it only while the order qualifies and takes it
+ * off the two gift variants, once per order, that combines with the bundles. The site applies it only while the order qualifies and takes it
  * off the moment it doesn't (enforceGift in shopify/cart.ts), and refuses it
  * when typed. scripts/sync-discounts.mjs creates it.
  */

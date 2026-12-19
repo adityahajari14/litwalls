@@ -16,13 +16,36 @@
  * - Judge.me review photos sit on imgix, which takes `w`, `q` and
  *   `auto=format`.
  * - Our own files in /public are already sized WebP and are served as they
- *   are. The `w` parameter is ignored by the static server; it is there so
- *   each srcset entry is a distinct URL, which is what next/image expects a
- *   loader to return.
+ *   are, except the catalogue artwork in VARIANT_FOLDERS, which is served from
+ *   the narrowest pre-made copy that fits. The `w` parameter is ignored by the
+ *   static server; it is there so each srcset entry is a distinct URL, which
+ *   is what next/image expects a loader to return.
  *
  * Images that set `unoptimized` (the animated logo, the hero carousel) never
  * reach this function, and neither do data: or blob: sources.
  */
+/**
+ * Folders of our own artwork that have narrower copies in `w<width>/`
+ * subfolders, made by scripts/make-image-variants.mjs. Keep in step with it:
+ * a folder listed here whose copies are missing serves broken images.
+ */
+const VARIANT_FOLDERS = ["/collections/poster-art/", "/brand/hero-products/"];
+const VARIANT_WIDTHS = [384, 640, 828];
+
+/** `/collections/poster-art/a.webp` → `/collections/poster-art/w640/a.webp`. */
+function localVariant(src: string, width: number): string | null {
+  const folder = VARIANT_FOLDERS.find((prefix) => src.startsWith(prefix));
+  if (!folder) return null;
+
+  const name = src.slice(folder.length);
+  // Only plain files directly in the folder; the copies themselves are not
+  // looked up again.
+  if (!name || name.includes("/") || name.includes("?")) return null;
+
+  const variant = VARIANT_WIDTHS.find((candidate) => candidate >= width);
+  return variant ? `${folder}w${variant}/${name}` : null;
+}
+
 export default function imageLoader({
   src,
   width,
@@ -33,7 +56,10 @@ export default function imageLoader({
   quality?: number;
 }): string {
   if (src.startsWith("/")) {
-    return `${src}${src.includes("?") ? "&" : "?"}w=${width}`;
+    // The smallest copy that is still at least `width` wide, when there is one;
+    // otherwise (wider than every copy) the original file.
+    const target = localVariant(src, width) ?? src;
+    return `${target}${target.includes("?") ? "&" : "?"}w=${width}`;
   }
 
   let url: URL;

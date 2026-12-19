@@ -55,10 +55,14 @@ export function GoogleAnalytics() {
 
   return (
     <>
+      {/* The 180KB library waits for the page to finish loading. The small
+          bootstrap below does not: it defines `gtag` and queues every call on
+          `dataLayer`, and the library replays that queue when it arrives, so
+          nothing that happens in the meantime is lost. */}
       <Script
         id="ga-loader"
         src={`https://www.googletagmanager.com/gtag/js?id=${GA_MEASUREMENT_ID}`}
-        strategy="afterInteractive"
+        strategy="lazyOnload"
       />
       <Script id="ga-base" strategy="afterInteractive">
         {`

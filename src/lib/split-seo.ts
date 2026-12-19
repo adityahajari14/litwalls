@@ -1,6 +1,6 @@
 import { bundleFreeCount, FREE_SHIPPING_THRESHOLD, SPLIT_BUNDLES } from "@/lib/offers";
 import { groupFromPrice, priceGroup } from "@/lib/pricing";
-import { truncateText } from "@/lib/seo";
+import { describeFrom } from "@/lib/seo";
 
 /**
  * Search copy for the split-poster view, /products?format=split.
@@ -25,9 +25,11 @@ const sizeList =
 export const SPLIT_SEO = {
   heading: "Split posters",
   title: "Split Posters – 3-Piece Poster Sets Online in India",
-  description: truncateText(
-    `3-piece split posters: one image across three panels for a wide wall. Cars, anime, F1, Marvel & more on 300gsm matte${from ? `, from ₹${from} a set` : ""}. Free delivery over ₹${FREE_SHIPPING_THRESHOLD}.`,
-  ),
+  description: describeFrom([
+    "3-piece split posters: one image across three panels for a wide wall.",
+    `Cars, anime, F1, Marvel & more on 300gsm matte${from ? `, from ₹${from} a set` : ""}.`,
+    `Free delivery over ₹${FREE_SHIPPING_THRESHOLD}.`,
+  ]),
   /** Under the heading, in place of the All posters line. */
   lead: "One image split across three panels, for a wall a single poster can't fill.",
   intro: [

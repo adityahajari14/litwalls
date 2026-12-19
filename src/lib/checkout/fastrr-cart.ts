@@ -15,10 +15,9 @@ import type { Cart } from "@/lib/shopify/types";
  *
  *   - **Normally:** the bundle and gift savings are spread over the item
  *     prices (`spreadDiscount`) and no `cart_discount` is sent. Coupons are
- *     entered at checkout, not in the cart, and Fastrr's own coupons (LIT100:
- *     Settings → Discounts, ₹100 off, minimum ₹499, once per customer; must
- *     stay ON) only work when no `cart_discount` is present (tested
- *     2026-12-03).
+ *     entered at checkout, not in the cart, and Fastrr's own coupons (if any are
+ *     switched on in its dashboard) only work when no `cart_discount` is
+ *     present (tested 2026-12-03).
  *   - **The cart holds an order discount:** everything Shopify took off is
  *     sent as one fixed amount (`cart_discount`). Fastrr applies that
  *     and nothing else, so its coupons can't stack on it.
@@ -92,51 +91,68 @@ function paise(amount: string | number): number {
 }
 
 /**
- * Spreads `fullPrice − payable` over the item prices, in proportion to each,
- * in whole rupees.
+ * Spreads `fullPrice − payable` over the item prices, in proportion to each.
+ * Returns the new unit prices in paise, or null when no set of prices adds up
+ * to exactly `payable`; the caller then sends the discount as a fixed amount
+ * instead. Nothing is mutated.
  *
  * Proportional rather than line by line: a bundle's free poster would
  * otherwise go to Fastrr at ₹0, and a zero price is one their API may refuse,
- * which would cost the whole checkout. Whole rupees because Fastrr shows these
- * prices to the shopper, and ₹192.31 for a poster reads as a mistake.
+ * which would cost the whole checkout.
  *
- * Each unit price is floored to the rupee; the rupees left over are then added
- * back as +₹1 on some units, chosen so they add up exactly (`exactSplit`).
- * The total therefore matches the cart. If no exact split exists (rare: every
- * item has a quantity above one and none of them fit) it can come out a rupee
- * or two under, which the order webhook absorbs; it derives the discount from
- * what Fastrr charged.
+ * Whole rupees first, because Fastrr shows these prices to the shopper and
+ * ₹192.31 for a poster reads as a mistake. Each unit price is floored to the
+ * rupee; the rupees left over are added back as +₹1 on some units, chosen so
+ * they add up exactly (`exactSplit`).
+ *
+ * Sometimes they can't: four identical ₹399 sets paying for two (₹798) floor
+ * to ₹199 each (₹796), and a single line of four units can't absorb a
+ * remaining ₹2 in whole rupees. What is left is then spread in paise, which
+ * gives ₹199.50 each. That is the one case where a price has paise, and it is
+ * exact, so the cart, Fastrr and the Shopify order all show the same total.
  */
-function spreadDiscount(items: FastrrItem[], fullPrice: number, payable: number) {
-  const rupees = items.map((item) =>
-    Math.max(
-      1,
-      Math.floor((paise(item.catalog_data.price) * payable) / fullPrice / 100),
-    ),
+function spreadDiscount(
+  items: FastrrItem[],
+  fullPrice: number,
+  payable: number,
+): number[] | null {
+  const quantities = items.map((item) => item.quantity);
+  const unitPaise = items.map(
+    (item) =>
+      Math.max(
+        1,
+        Math.floor((paise(item.catalog_data.price) * payable) / fullPrice / 100),
+      ) * 100,
   );
-  const spread = rupees.reduce((sum, unit, i) => sum + unit * items[i].quantity, 0);
-  // Shopify's prices here are whole rupees, so this is too; rounded in case.
-  const rest = Math.round(payable / 100) - spread;
 
-  if (rest > 0) {
-    const extra = exactSplit(
-      items.map((item) => item.quantity),
-      rest,
-    );
-    extra.forEach((add, i) => {
-      rupees[i] += add;
+  const total = () =>
+    unitPaise.reduce((sum, unit, i) => sum + unit * quantities[i], 0);
+
+  // Whole-rupee remainder. Shopify's prices are whole rupees, so this is too;
+  // rounded in case.
+  const rupeesLeft = Math.round(payable / 100) - total() / 100;
+  if (rupeesLeft > 0) {
+    exactSplit(quantities, rupeesLeft).forEach((add, i) => {
+      unitPaise[i] += add * 100;
     });
   }
 
-  items.forEach((item, i) => {
-    item.catalog_data.price = rupees[i];
-  });
+  // Whatever whole rupees could not place, in paise.
+  const paiseLeft = payable - total();
+  if (paiseLeft > 0) {
+    exactSplit(quantities, paiseLeft).forEach((add, i) => {
+      unitPaise[i] += add;
+    });
+  }
+
+  return total() === payable ? unitPaise : null;
 }
 
 /**
- * Extra rupees per unit for each item so that Σ extra × quantity = `rest`,
- * or as close under it as possible. A small change-making problem: `rest` is
- * below the number of units in the cart, so the table stays tiny.
+ * Extra units of price (rupees or paise, the caller decides) for each item so
+ * that Σ extra × quantity = `rest`, or as close under it as possible. A small
+ * change-making problem: `rest` is at most a few hundred, so the table stays
+ * tiny.
  */
 function exactSplit(quantities: number[], rest: number): number[] {
   // best[r] = an item index whose quantity ends a way to make exactly r.
@@ -271,7 +287,20 @@ export function fastrrEligibility(cart: Cart): Eligibility {
       amount: discount / 100,
     };
   } else {
-    spreadDiscount(cartData.items, fullPrice, payable);
+    const spread = spreadDiscount(cartData.items, fullPrice, payable);
+    if (spread) {
+      cartData.items.forEach((item, i) => {
+        item.catalog_data.price = spread[i] / 100;
+      });
+    } else {
+      // No prices add up to the cart's total, so Fastrr is told the amount
+      // instead. Exact, at the cost of Fastrr coupons, which can't be used
+      // next to a fixed discount.
+      cartData.cart_discount = {
+        coupon_code: label ?? "LITWALLS",
+        amount: discount / 100,
+      };
+    }
   }
 
   return { eligible: true, cartData, discountLabel: label };

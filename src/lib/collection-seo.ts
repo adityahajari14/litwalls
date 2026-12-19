@@ -1,6 +1,6 @@
 import { FREE_SHIPPING_THRESHOLD } from "@/lib/offers";
 import { ENTRY_PRICE, priceGroup } from "@/lib/pricing";
-import { truncateText } from "@/lib/seo";
+import { describeFrom, sentences } from "@/lib/seo";
 
 /**
  * Search copy for each collection page, keyed by Shopify handle.
@@ -111,7 +111,7 @@ const ENTRIES: Record<string, CollectionSeoEntry> = {
     heading: "Custom Posters & Photo Prints",
     title: "Custom Photo Prints – Retro, Pocket & Split Posters",
     subjects: ["custom posters", "custom split posters", "retro prints", "mini pocket prints"],
-    description: `Print your own photo as a custom poster, split poster, retro prints or mini pocket prints. Upload, crop and preview online. 300gsm matte, delivered across India.`,
+    description: `Print your own photo as a custom poster, split poster, retro prints or mini pocket prints. Upload, crop and preview online. Delivered across India.`,
     intro:
       "Print your own photo or artwork as a wall poster, a three-panel split poster, retro prints or mini pocket prints. Upload from your phone, crop and preview it at the size you choose, and we print it on the same 300gsm matte paper as the rest of our range.",
   },
@@ -127,6 +127,19 @@ export type CollectionSeo = {
 const posterSizes = priceGroup("poster")
   ?.tiers.map((tier) => tier.label)
   .join(", ");
+
+/**
+ * "Heading: subject, subject & more." with as many subjects as leave room for
+ * the price line after it, so the lead is never cut in half.
+ */
+function fittingLead(heading: string, subjects: string[]): string {
+  const room = 160 - " 300gsm matte, from ₹999.".length;
+  for (let count = subjects.length; count > 1; count--) {
+    const lead = `${heading}: ${subjects.slice(0, count).join(", ")} & more.`;
+    if (lead.length <= room) return lead;
+  }
+  return `${heading}: ${subjects.slice(0, 1).join(", ")} & more.`;
+}
 
 /**
  * Title, description, heading and intro for a collection.
@@ -151,9 +164,16 @@ export function collectionSeo(collection: {
     ? `${heading}: ${entry.subjects.join(", ")} & more.`
     : collection.description.trim() || `Shop ${heading.toLowerCase()} online in India.`;
 
-  const description = truncateText(
-    entry?.description ??
-      `${lead} 300gsm matte, from ₹${ENTRY_PRICE}. Free delivery over ₹${FREE_SHIPPING_THRESHOLD}. COD available.`,
+  // Whole sentences only: what doesn't fit is left out, never cut in half.
+  const description = describeFrom(
+    entry?.description
+      ? sentences(entry.description)
+      : [
+          entry ? fittingLead(heading, entry.subjects) : lead,
+          `300gsm matte, from ₹${ENTRY_PRICE}.`,
+          `Free delivery over ₹${FREE_SHIPPING_THRESHOLD}.`,
+          "COD available.",
+        ],
   );
 
   const sizeLine = posterSizes

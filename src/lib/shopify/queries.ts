@@ -120,7 +120,7 @@ const CART = /* GraphQL */ `
         ...Money
       }
     }
-    # Order discounts (LIT100) land here, spread across the lines; product
+    # Order discounts land here, spread across the lines; product
     # discounts (bundles, the gift) land on the lines below.
     discountAllocations {
       ...DiscountAllocation
