@@ -156,6 +156,7 @@ const CART = /* GraphQL */ `
               ...Money
             }
             product {
+              id
               handle
               title
               # The cart drawer needs to tell a split-in-3 set from a single

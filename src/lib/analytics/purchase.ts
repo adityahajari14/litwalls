@@ -6,7 +6,7 @@
  * component, so whatever is in here ends up in page source.
  */
 export type PurchaseSummary = {
-  /** Fastrr's order id. Doubles as the dedupe key for both trackers. */
+  /** Fastrr's order id, or the Shopify order id for Magic orders. The dedupe key for both trackers. */
   orderId: string;
   value: number;
   currency: string;

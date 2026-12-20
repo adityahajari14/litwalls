@@ -190,7 +190,7 @@ export function AddToCart({
 
           // Shopify navigates away, so the button can stay in its loading
           // state. Fastrr opens an overlay over this page, so it must not.
-          if (outcome.via === "fastrr") setBuying(false);
+          if (outcome.via !== "shopify") setBuying(false);
           return;
         }
         setBuying(false);

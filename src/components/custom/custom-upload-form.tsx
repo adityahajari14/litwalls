@@ -360,7 +360,7 @@ export function CustomUploadForm({
         if (cart?.checkoutUrl) {
           // Fastrr or Shopify — startCheckout owns that decision.
           const outcome = await startCheckout(cart);
-          if (outcome.via === "fastrr") {
+          if (outcome.via !== "shopify") {
             // The overlay opens over this page, and the poster is already in
             // the cart. Left as it was, a shopper who closed the overlay and
             // tapped "Buy now" again would add the same print a second time.

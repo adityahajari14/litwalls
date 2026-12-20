@@ -5,6 +5,8 @@ import { trackGaBeginCheckout } from "@/lib/analytics/google-analytics";
 import { trackMetaInitiateCheckout } from "@/lib/analytics/meta-pixel";
 import { createFastrrCheckout } from "@/lib/checkout/fastrr-actions";
 import { fastrrEligibility } from "@/lib/checkout/fastrr-cart";
+import { openRazorpayCheckout } from "@/lib/checkout/razorpay-checkout";
+import { isRazorpayConfigured, isRazorpayReady } from "@/lib/checkout/razorpay-config";
 import {
   FASTRR_SELLER_DOMAIN,
   isFastrrConfigured,
@@ -23,6 +25,11 @@ import type { Cart } from "@/lib/shopify/types";
  *
  * Order of preference, and why:
  *
+ *   0. Razorpay Magic Checkout, when `NEXT_PUBLIC_CHECKOUT_PROVIDER=magic`,
+ *      `NEXT_PUBLIC_RAZORPAY_KEY_ID` is set and its script has loaded. Razorpay reads the Shopify cart itself and
+ *      creates the Shopify order. If any of its API calls fails, this click
+ *      carries on to (1) — so a Razorpay problem can never cost a sale while
+ *      Fastrr is still configured.
  *   1. Fastrr, when it is configured, loaded, the cart can be represented in
  *      it, and our server could get a checkout token for it. This is the path
  *      that gains COD and UPI.
@@ -37,7 +44,7 @@ import type { Cart } from "@/lib/shopify/types";
 
 export type CheckoutOutcome = {
   /** Which checkout the shopper was actually sent to. */
-  via: "fastrr" | "shopify";
+  via: "razorpay" | "fastrr" | "shopify";
   /** Present when Fastrr was skipped — for logging, never shown to shoppers. */
   reason?: string;
 };
@@ -62,6 +69,11 @@ const REASONS: Record<string, string> = {
     "FASTRR_API_KEY / FASTRR_SECRET_KEY are not set on the server, so no checkout token can be signed.",
   "token-request-failed":
     "Fastrr's access-token API failed or timed out. The server log has the response.",
+  "magic-request-failed":
+    "A Razorpay Magic Checkout API call failed (the server log has the response). A 401 means Razorpay " +
+    "has not yet linked this Shopify store to the Razorpay account for headless checkout.",
+  "multiple-codes":
+    "The cart holds two Shopify codes (bundle + free gift); Magic can prefill only one, so Fastrr takes it.",
   "empty-cart": "Cart is empty.",
   "zero-total": "Cart total is ₹0 — there is no payment for Fastrr to take.",
   "custom-artwork":
@@ -85,7 +97,9 @@ function record(outcome: CheckoutOutcome): CheckoutOutcome {
   }
 
   if (process.env.NODE_ENV === "development") {
-    if (outcome.via === "fastrr") {
+    if (outcome.via === "razorpay") {
+      console.info("[checkout] → Razorpay Magic Checkout");
+    } else if (outcome.via === "fastrr") {
       console.info("[checkout] → Fastrr overlay");
     } else {
       const why = outcome.reason
@@ -140,6 +154,18 @@ export async function startCheckout(
   // did.
   trackMetaInitiateCheckout(cart);
   trackGaBeginCheckout(cart);
+
+  if (isRazorpayConfigured() && isRazorpayReady()) {
+    const magic = await openRazorpayCheckout({ onClose }).catch(
+      () => ({ ok: false, reason: "magic-request-failed" }) as const,
+    );
+    if (magic.ok) return record({ via: "razorpay" });
+    if (process.env.NODE_ENV === "development") {
+      console.info(
+        `[checkout] Razorpay skipped (${magic.reason}) — ${REASONS[magic.reason] ?? magic.reason}`,
+      );
+    }
+  }
 
   const decision = checkoutDecision(cart);
   if (decision.via === "shopify") return goToShopify(cart, decision.reason);

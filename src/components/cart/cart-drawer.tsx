@@ -298,7 +298,7 @@ function CartContents() {
     setCheckoutError(null);
     try {
       const outcome = await startCheckout(target);
-      if (outcome.via === "fastrr") setCheckingOut(false);
+      if (outcome.via !== "shopify") setCheckingOut(false);
     } catch {
       setCheckingOut(false);
       setCheckoutError("We couldn't open checkout. Please try again.");

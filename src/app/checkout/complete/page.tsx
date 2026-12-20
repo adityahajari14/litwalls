@@ -1,6 +1,10 @@
 import type { Metadata } from "next";
 
 import { PurchaseTracker } from "@/components/checkout/purchase-tracker";
+import {
+  RazorpayConfirmation,
+  RazorpayPaymentReceived,
+} from "@/components/checkout/razorpay-confirmation";
 import { CheckIcon } from "@/components/icons";
 import { ButtonLink } from "@/components/ui/button";
 import { Container } from "@/components/ui/container";
@@ -26,9 +30,17 @@ export const metadata: Metadata = {
 export default async function CheckoutCompletePage({
   searchParams,
 }: {
-  searchParams: Promise<{ oid?: string }>;
+  searchParams: Promise<{ oid?: string; rzp?: string; ref?: string }>;
 }) {
-  const { oid } = await searchParams;
+  const { oid, rzp, ref } = await searchParams;
+
+  // Razorpay Magic Checkout: the order was confirmed by our server action in
+  // the shopper's own tab, which left its summary in sessionStorage.
+  if (rzp === "1") return <RazorpayConfirmation />;
+  if (rzp === "pending") {
+    return <RazorpayPaymentReceived reference={/^pay_[A-Za-z0-9]{6,40}$/.test(ref ?? "") ? ref! : ""} />;
+  }
+
   const order = isFastrrOrderId(oid) ? await getOrderConfirmation(oid) : null;
 
   if (!order || order.status !== "confirmed") {

@@ -489,6 +489,58 @@ regardless: `artlessCustomLines` (`lib/shopify/cart.ts`) removes any custom
 line with no `Artwork`, on every add and every cart read. The free gift has
 its own rule, `enforceGift`.
 
+## Razorpay Magic Checkout (behind a flag)
+
+`NEXT_PUBLIC_CHECKOUT_PROVIDER` picks the checkout: `fastrr` (the default) or
+`magic`. With `magic` and `NEXT_PUBLIC_RAZORPAY_KEY_ID` set, `startCheckout`
+tries Razorpay Magic Checkout first; if any Razorpay call fails it carries on to
+Fastrr, then Shopify, in the same click. Anything else and Magic's script is
+not even loaded.
+
+Razorpay reads the **Shopify cart itself** (so Shopify stays the price authority)
+and creates the **Shopify order** when we call its `complete` endpoint — there is
+no catalogue sync, no price spreading and no order webhook of ours involved.
+
+Flow (code in `src/lib/checkout/razorpay-*`, `components/checkout/razorpay-*`):
+
+1. `createRazorpayCheckout` (server action) syncs discounts, then
+   `POST /v1/magic/checkout/shopify` (cart token + numeric ids + line properties)
+   and `POST /v1/magic/order/shopify` (with `ga_id`, `fb_analytics`,
+   `utm_parameters`, `analytics`) → a Razorpay `order_id`.
+2. `razorpay-checkout.ts` opens `new window.Razorpay({ key, one_click_checkout:
+   true, order_id, prefill: { coupon_code } })`.
+3. The SDK `handler` calls `completeRazorpayCheckout`, which checks the HMAC
+   signature with `RAZORPAY_KEY_SECRET` and reads the payment
+   (`GET /v1/payments/:id`: must belong to this order and not have failed),
+   retries `POST /v1/1cc/shopify/complete` up to 3 times, clears the cart and
+   hands the summary to `/checkout/complete?rzp=1` through `sessionStorage`.
+   That page fires Meta `Purchase` / GA4 `purchase` once, keyed on the
+   **Shopify order id**. If `complete` fails after payment the shopper lands on
+   `/checkout/complete?rzp=pending&ref=pay_…`.
+
+**Discounts.** Razorpay does not apply the codes on the Shopify cart by itself
+(guide, step 4): the code Shopify marks applicable is passed as
+`prefill.coupon_code`. That field takes one code, so a cart holding two (a
+bundle and the free gift) goes to Fastrr instead. The codes must also be
+synced into Razorpay's coupon list (Magic → Coupons → "Sync now") once the
+store is linked. Shipping (₹80, free from ₹349), the ₹49 COD fee and the 5%
+prepaid offer are configured in Razorpay's dashboard, not in code.
+
+**Deviation from the guide:** it redirects to Shopify's `order_status_url`;
+we use our own `/checkout/complete` so the Purchase event fires on this domain
+(and `order_status_url` sits behind the dev store's password page). Razorpay's
+own Meta/GA4 integrations must stay off, or Purchase is counted twice.
+
+Env: `NEXT_PUBLIC_CHECKOUT_PROVIDER`, `NEXT_PUBLIC_RAZORPAY_KEY_ID` (public)
+and `RAZORPAY_KEY_SECRET` (server only). All three must also be added in Vercel.
+
+**Prerequisite that is not in our control:** Razorpay must link the Shopify store
+to the Razorpay account for headless (their "Magic app"). Until then the Magic
+endpoints answer `401 AUTHENTICATION_ERROR` and every click falls back to
+Fastrr. Known gaps: a payment made but never `complete`d (tab closed) has no
+server-side safety net yet; bundle/free-gift discounts must be checked against
+Razorpay's total once the API works.
+
 ## Fastrr checkout
 
 Shiprocket Checkout ("Fastrr") is an overlay that opens on top of the site in

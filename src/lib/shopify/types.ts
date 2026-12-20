@@ -109,6 +109,8 @@ export type CartLine = {
     title: string;
     price: Money;
     product: {
+      /** Storefront GID. Razorpay Magic Checkout wants the numeric part. */
+      id: string;
       handle: string;
       title: string;
       /** Carried so the cart can tell split-in-3 sets from single posters. */
