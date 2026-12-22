@@ -147,6 +147,8 @@ export type Cart = {
   };
   /** Order discounts, spread across the lines. */
   discountAllocations: CartDiscountAllocation[];
+  /** Cart-level attributes. Only the gift floor marker today (offers.ts). */
+  attributes: Attribute[];
   lines: { nodes: CartLine[] };
 };
 

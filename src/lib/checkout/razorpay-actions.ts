@@ -23,6 +23,7 @@ import {
   getCart,
   removeCartLines,
   syncCartDiscounts,
+  withoutUnearnedGift,
 } from "@/lib/shopify/cart";
 import type { Cart } from "@/lib/shopify/types";
 
@@ -147,7 +148,7 @@ export async function createRazorpayCheckout(
     // Same housekeeping as every checkout: bundle codes settled, coupons left
     // for Razorpay's own coupon screen, and a gift nobody gave photos for
     // dropped because it cannot be printed.
-    cart = await syncCartDiscounts(cart);
+    cart = await withoutUnearnedGift(await syncCartDiscounts(cart));
     const unprintedGift = giftNeedsPhotos(cart);
     if (unprintedGift) cart = await removeCartLines(cart.id, [unprintedGift.id]);
 

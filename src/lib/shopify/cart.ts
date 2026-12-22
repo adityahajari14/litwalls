@@ -8,6 +8,7 @@ import {
   CREATE_CART,
   GET_CART,
   REMOVE_CART_LINES,
+  UPDATE_CART_ATTRIBUTES,
   UPDATE_CART_DISCOUNTS,
   UPDATE_CART_LINES,
 } from "@/lib/shopify/queries";
@@ -19,7 +20,9 @@ import {
   GIFT_CHOICE_COOKIE,
   GIFT_CODE,
   GIFT_DECLINED_COOKIE,
+  GIFT_FLOOR_ATTRIBUTE,
   GIFT_OPTIONS,
+  giftFullValue,
   isGiftLine,
   qualifiesForGift,
   type GiftOption,
@@ -253,6 +256,17 @@ export async function updateCartDiscounts(
   return unwrap(data.cartDiscountCodesUpdate);
 }
 
+export async function updateCartAttributes(
+  cartId: string,
+  attributes: Attribute[],
+): Promise<Cart> {
+  const data = await storefront<{
+    cartAttributesUpdate: CartMutationPayload;
+  }>(UPDATE_CART_ATTRIBUTES, { variables: { cartId, attributes } });
+
+  return unwrap(data.cartAttributesUpdate);
+}
+
 /**
  * Puts the bundle discount the cart has earned onto the cart.
  *
@@ -381,6 +395,49 @@ export async function enforceGift(cart: Cart): Promise<Cart> {
   }
 
   return cart;
+}
+
+/**
+ * Records the cart's full-price value while it holds the gift, and clears the
+ * record once it doesn't — the marker giftHeld (offers.ts) measures against.
+ * Runs last in every reconcile, so the marker always reflects the cart as the
+ * customer last left it: adding a poster raises it, taking one out lowers it
+ * only if the order still earns the gift on what it pays.
+ */
+export async function syncGiftFloor(cart: Cart): Promise<Cart> {
+  const current = cart.attributes.find(
+    (attribute) => attribute.key === GIFT_FLOOR_ATTRIBUTE,
+  )?.value;
+  const next = cart.lines.nodes.some(isGiftLine)
+    ? String(giftFullValue(cart))
+    : undefined;
+  if (current === next) return cart;
+
+  const others = cart.attributes.filter(
+    (attribute) => attribute.key !== GIFT_FLOOR_ATTRIBUTE,
+  );
+  return updateCartAttributes(
+    cart.id,
+    next === undefined ? others : [...others, { key: GIFT_FLOOR_ATTRIBUTE, value: next }],
+  );
+}
+
+/**
+ * The ₹798 rule, checked once more as checkout starts: a gift the order has
+ * not earned (on what it pays after bundles) and is not holding (giftHeld)
+ * comes out, and its code with it. The cart normally never gets here — every
+ * change and every read reconciles — so this guards a cart that was changed
+ * some other way between the last read and the checkout button.
+ */
+export async function withoutUnearnedGift(cart: Cart): Promise<Cart> {
+  const gifts = cart.lines.nodes.filter(isGiftLine);
+  if (gifts.length === 0 || qualifiesForGift(cart)) return cart;
+
+  const without = await removeCartLines(
+    cart.id,
+    gifts.map((line) => line.id),
+  );
+  return syncCartDiscounts(without);
 }
 
 /**

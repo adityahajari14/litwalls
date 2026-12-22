@@ -24,6 +24,7 @@ import {
   syncCartDiscounts,
   updateCartLines,
   withoutArtlessCustomLines,
+  syncGiftFloor,
   withoutChargedGift,
   type CartLineInput,
 } from "@/lib/shopify/cart";
@@ -38,6 +39,7 @@ import {
 } from "@/lib/custom-poster";
 import {
   GIFT_ATTRIBUTE,
+  GIFT_FLOOR_ATTRIBUTE,
   GIFT_PHOTOS,
   giftPhotos,
   GIFT_OPTIONS,
@@ -59,7 +61,9 @@ export type CartActionResult = { ok: true } | { ok: false; message: string };
  * because its threshold counts what is paid after those discounts. If that
  * adds or removes the gift, the codes are settled once more so its own code
  * follows it. The gift is never counted toward a bundle, so that second pass
- * cannot change Shopify's ruling on the bundles.
+ * cannot change Shopify's ruling on the bundles. Last, the gift floor marker
+ * is brought up to date, so that adding a poster to a cart that holds the gift
+ * keeps it even where the bigger bundle lowers what is paid (giftHeld).
  *
  * Before either, any custom print that has lost — or never had — its artwork
  * is taken out (see artlessCustomLines). Doing it here means a cart that got
@@ -77,7 +81,7 @@ async function reconcileCart(cart: Cart): Promise<void> {
     const withGift = await enforceGift(withCodes);
     const settled =
       withGift === withCodes ? withGift : await syncCartDiscounts(withGift);
-    await withoutChargedGift(settled);
+    await syncGiftFloor(await withoutChargedGift(settled));
   } catch (error) {
     console.error("Cart reconcile failed", error);
   }
@@ -224,8 +228,13 @@ export async function fetchCart() {
     if (!cart) return cart;
 
     const gifts = cart.lines.nodes.filter(isGiftLine);
+    // A held gift with no floor marker (a cart from before the marker) gets
+    // one now, before the next added poster is measured without it.
     const giftWrong =
-      gifts.length > 1 || (gifts.length === 1 && !qualifiesForGift(cart));
+      gifts.length > 1 ||
+      (gifts.length === 1 && !qualifiesForGift(cart)) ||
+      (gifts.length === 1 &&
+        !cart.attributes.some((a) => a.key === GIFT_FLOOR_ATTRIBUTE));
     const managed = new Set(MANAGED_DISCOUNT_CODES);
     const typedCode = cart.discountCodes.some(
       (discount) => !managed.has(discount.code),

@@ -236,8 +236,53 @@ export function giftQualifyingTotal(cart: Cart): number {
   return Math.max(0, Number(cart.cost.totalAmount.amount) - gifts);
 }
 
+/**
+ * Hidden cart attribute: the full-price value of everything except the gift,
+ * as it stood the last time the cart kept the gift. See giftHeld.
+ */
+export const GIFT_FLOOR_ATTRIBUTE = "_gift_floor";
+
+/** Everything except the gift, at full price, before any bundle discount. */
+export function giftFullValue(cart: Cart): number {
+  return cart.lines.nodes
+    .filter((line) => !isGiftLine(line))
+    .reduce((sum, line) => sum + Number(line.cost.subtotalAmount.amount), 0);
+}
+
+function giftFloor(cart: Cart): number | null {
+  const value = cart.attributes?.find(
+    (attribute) => attribute.key === GIFT_FLOOR_ATTRIBUTE,
+  )?.value;
+  const floor = value ? Number(value) : NaN;
+  return Number.isFinite(floor) ? floor : null;
+}
+
+/**
+ * True while a gift already in the cart is kept only because nothing has been
+ * taken out since it was earned.
+ *
+ * Bundle rungs make "what you pay" jump down when a poster is added: nine ₹149
+ * posters pay ₹894, ten pay ₹745 under buy 5 get 5. Measured on the paid total
+ * alone, adding a poster would take the gift away. So once the gift is in, the
+ * cart records its full-price value (GIFT_FLOOR_ATTRIBUTE, kept current by
+ * reconcileCart) and keeps the gift for as long as that value has not gone
+ * down. Taking anything out drops back to the paid-total rule.
+ */
+export function giftHeld(cart: Cart): boolean {
+  const floor = giftFloor(cart);
+  return (
+    floor !== null &&
+    cart.lines.nodes.some(isGiftLine) &&
+    giftFullValue(cart) >= floor
+  );
+}
+
+/**
+ * The order earns the gift at GIFT_THRESHOLD paid after bundle discounts, and
+ * keeps one it already has while posters are only being added (giftHeld).
+ */
 export function qualifiesForGift(cart: Cart): boolean {
-  return giftQualifyingTotal(cart) >= GIFT_THRESHOLD;
+  return giftQualifyingTotal(cart) >= GIFT_THRESHOLD || giftHeld(cart);
 }
 
 /**

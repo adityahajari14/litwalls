@@ -125,6 +125,12 @@ const CART = /* GraphQL */ `
     discountAllocations {
       ...DiscountAllocation
     }
+    # Cart-level, unlike the line attributes below. Holds the hidden marker
+    # that keeps the free gift while posters are being added (offers.ts).
+    attributes {
+      key
+      value
+    }
     lines(first: 100) {
       nodes {
         id
@@ -460,6 +466,21 @@ export const GET_COLLECTIONS = [
 export const UPDATE_CART_DISCOUNTS = cartDoc(/* GraphQL */ `
   mutation UpdateCartDiscounts($cartId: ID!, $discountCodes: [String!]!) {
     cartDiscountCodesUpdate(cartId: $cartId, discountCodes: $discountCodes) {
+      cart {
+        ...Cart
+      }
+      userErrors {
+        field
+        message
+      }
+    }
+  }
+`);
+
+// Replaces the cart's whole attribute list, like cartDiscountCodesUpdate.
+export const UPDATE_CART_ATTRIBUTES = cartDoc(/* GraphQL */ `
+  mutation UpdateCartAttributes($cartId: ID!, $attributes: [AttributeInput!]!) {
+    cartAttributesUpdate(cartId: $cartId, attributes: $attributes) {
       cart {
         ...Cart
       }

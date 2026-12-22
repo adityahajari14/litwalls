@@ -17,6 +17,7 @@ import {
   getCart,
   removeCartLines,
   syncCartDiscounts,
+  withoutUnearnedGift,
 } from "@/lib/shopify/cart";
 import { SITE_URL } from "@/lib/site";
 
@@ -53,7 +54,7 @@ export async function createFastrrCheckout(): Promise<FastrrCheckoutResult> {
     // Coupons are entered at checkout. A code still on the cart from before
     // that (one typed in the old cart) comes off here, or it would reach
     // Fastrr inside the fixed discount where it can't be removed.
-    cart = await syncCartDiscounts(cart);
+    cart = await withoutUnearnedGift(await syncCartDiscounts(cart));
 
     // The cart asks for the gift's photos before checkout; a shopper who went
     // on without them has chosen not to have it, and it cannot be printed.
