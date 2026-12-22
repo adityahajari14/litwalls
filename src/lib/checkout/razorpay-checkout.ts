@@ -7,6 +7,7 @@ import {
   createRazorpayCheckout,
 } from "@/lib/checkout/razorpay-actions";
 import {
+  magicConstructor,
   RAZORPAY_BUSINESS_NAME,
   RAZORPAY_KEY_ID,
   type RazorpaySuccess,
@@ -86,21 +87,24 @@ export async function openRazorpayCheckout({
 }: {
   onClose?: () => void;
 } = {}): Promise<RazorpayOpenResult> {
+  const Magic = magicConstructor();
+  if (!Magic) return { ok: false, reason: "sdk-not-loaded" };
+
   const checkout = await createRazorpayCheckout(analyticsContext()).catch(
     () => ({ ok: false, reason: "magic-request-failed" }) as const,
   );
   if (!checkout.ok) return checkout;
 
   try {
-    const razorpay = new window.Razorpay!({
+    const razorpay = new Magic({
       key: RAZORPAY_KEY_ID,
       one_click_checkout: true,
       name: RAZORPAY_BUSINESS_NAME,
       order_id: checkout.orderId,
       show_coupons: true,
-      // The bundle / gift code Shopify applied to the cart. Razorpay does not
-      // read it off the cart; the SDK applies it as the modal opens.
-      ...(checkout.couponCode ? { prefill: { coupon_code: checkout.couponCode } } : {}),
+      // The bundle / gift codes Shopify applied to the cart. Razorpay does not
+      // read them off the cart; the SDK applies them as the modal opens.
+      ...(checkout.prefill ? { prefill: checkout.prefill } : {}),
       handler: (response: RazorpaySuccess) => {
         void finish(response);
       },
@@ -142,7 +146,7 @@ async function finish(response: RazorpaySuccess) {
   // eslint-disable-next-line @next/next/no-location-assign-relative-destination
   window.location.assign(
     `${window.location.origin}/checkout/complete?rzp=pending&ref=${encodeURIComponent(
-      response.razorpay_payment_id,
+      response.razorpay_payment_id || response.razorpay_order_id,
     )}`,
   );
 }

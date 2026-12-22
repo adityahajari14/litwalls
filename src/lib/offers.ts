@@ -16,21 +16,31 @@ import { CUSTOM_ART_ATTRIBUTE, CUSTOM_CROP_ATTRIBUTE } from "@/lib/custom-poster
 import { ENTRY_PRICE } from "@/lib/pricing";
 import type { Cart, CartLine } from "@/lib/shopify/types";
 
-/** Must match the "Free shipping" rate's minimum in Settings → Shipping. */
+/**
+ * Must match the "Free shipping" rate's minimum in Shopify's Settings →
+ * Shipping, and Razorpay → Magic Checkout → Shipping Setup (free slab from
+ * ₹349, evaluated on the discounted cart value).
+ */
 export const FREE_SHIPPING_THRESHOLD = 349;
 
-/** Flat rate below the threshold. Must match Shopify's shipping profile. */
+/**
+ * Flat rate below the threshold. Must match Shopify's shipping profile and the
+ * ₹80 slab (₹0 to under ₹349) in Razorpay's Shipping Setup.
+ */
 export const FLAT_SHIPPING_FEE = 80;
 
 /**
- * Added to cash on delivery orders. Must match Fastrr → Settings → Shipping
- * Settings → Default value → COD Charges, which is what actually charges it.
+ * Added to cash on delivery orders. Must match what actually charges it:
+ * Razorpay → Magic Checkout → Cash On Delivery → Advanced COD Workflows (the
+ * "COD fee Rs 49" rule) and Fastrr → Settings → Shipping Settings → Default
+ * value → COD Charges.
  */
 export const COD_FEE = 49;
 
 /**
- * Taken off orders paid online. Must match the Prepaid Discount percentage on
- * the same Fastrr screen. Shopify's fallback checkout applies neither of these.
+ * Taken off orders paid online. Must match Razorpay's prepaid offer (Offers,
+ * 5% on Magic Checkout) and Fastrr's Prepaid Discount percentage. Shopify's
+ * fallback checkout applies neither the COD fee nor this.
  */
 export const PREPAID_DISCOUNT_PERCENT = 5;
 

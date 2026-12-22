@@ -489,26 +489,27 @@ regardless: `artlessCustomLines` (`lib/shopify/cart.ts`) removes any custom
 line with no `Artwork`, on every add and every cart read. The free gift has
 its own rule, `enforceGift`.
 
-## Razorpay Magic Checkout (behind a flag)
+## Razorpay Magic Checkout (the default checkout)
 
-`NEXT_PUBLIC_CHECKOUT_PROVIDER` picks the checkout: `fastrr` (the default) or
-`magic`. With `magic` and `NEXT_PUBLIC_RAZORPAY_KEY_ID` set, `startCheckout`
-tries Razorpay Magic Checkout first; if any Razorpay call fails it carries on to
-Fastrr, then Shopify, in the same click. Anything else and Magic's script is
-not even loaded.
+With `NEXT_PUBLIC_RAZORPAY_KEY_ID` set, `startCheckout` tries Razorpay Magic
+Checkout first; if any Razorpay call fails it carries on to Fastrr, then
+Shopify, in the same click. `NEXT_PUBLIC_CHECKOUT_PROVIDER=fastrr` turns Magic
+off (its script is then not even loaded) and every click goes to Fastrr.
 
 Razorpay reads the **Shopify cart itself** (so Shopify stays the price authority)
-and creates the **Shopify order** when we call its `complete` endpoint — there is
+and creates the **Shopify order** when we call its `complete` endpoint. There is
 no catalogue sync, no price spreading and no order webhook of ours involved.
+The store is linked to Razorpay (custom app "MagicCheckout" in Shopify; the
+Magic endpoints answer 200 since 2026-12-22).
 
 Flow (code in `src/lib/checkout/razorpay-*`, `components/checkout/razorpay-*`):
 
-1. `createRazorpayCheckout` (server action) syncs discounts, then
-   `POST /v1/magic/checkout/shopify` (cart token + numeric ids + line properties)
-   and `POST /v1/magic/order/shopify` (with `ga_id`, `fb_analytics`,
-   `utm_parameters`, `analytics`) → a Razorpay `order_id`.
-2. `razorpay-checkout.ts` opens `new window.Razorpay({ key, one_click_checkout:
-   true, order_id, prefill: { coupon_code } })`.
+1. `createRazorpayCheckout` (server action) syncs discounts, drops a gift with
+   no photos, then `POST /v1/magic/checkout/shopify` (cart token + numeric ids
+   + line properties) and `POST /v1/magic/order/shopify` (with `ga_id`,
+   `fb_analytics`, `utm_parameters`, `analytics`) → a Razorpay `order_id`.
+2. `razorpay-checkout.ts` opens Magic with `one_click_checkout: true`, the
+   `order_id` and the cart's codes in `prefill` (see Discounts).
 3. The SDK `handler` calls `completeRazorpayCheckout`, which checks the HMAC
    signature with `RAZORPAY_KEY_SECRET` and reads the payment
    (`GET /v1/payments/:id`: must belong to this order and not have failed),
@@ -518,28 +519,57 @@ Flow (code in `src/lib/checkout/razorpay-*`, `components/checkout/razorpay-*`):
    **Shopify order id**. If `complete` fails after payment the shopper lands on
    `/checkout/complete?rzp=pending&ref=pay_…`.
 
-**Discounts.** Razorpay does not apply the codes on the Shopify cart by itself
-(guide, step 4): the code Shopify marks applicable is passed as
-`prefill.coupon_code`. That field takes one code, so a cart holding two (a
-bundle and the free gift) goes to Fastrr instead. The codes must also be
-synced into Razorpay's coupon list (Magic → Coupons → "Sync now") once the
-store is linked. Shipping (₹80, free from ₹349), the ₹49 COD fee and the 5%
-prepaid offer are configured in Razorpay's dashboard, not in code.
+**Fastrr's script replaces `window.Razorpay`.** At its payment step Fastrr
+loads Razorpay's *standard* `checkout.js`, which overwrites the Magic
+constructor. `razorpay-script.tsx` therefore keeps Magic's constructor aside
+(`window.__litwallsMagicRazorpay`) the moment `magic-checkout.js` loads, and
+`razorpay-checkout.ts` only ever opens that one.
+
+**Discounts** (checked in the live overlay, 2026-12-22). Razorpay does not take
+codes from the Shopify cart by itself, so the codes Shopify marks applicable
+are passed in `prefill`:
+
+- One code → `prefill.coupon_code` with the Shopify code. Priced by Shopify's
+  rules, exactly what the cart shows.
+- Two codes (a bundle plus the free gift; Shopify allows one buy-X-get-Y per
+  order) → `prefill.coupon_codes` with **Razorpay's** coupon names. Razorpay
+  names its copy of a Shopify discount after the discount's *title* in
+  capitals, so `BUY4GET3FREE` is `BUY 4 GET 3 FREE (SINGLE POSTERS)`
+  (`RAZORPAY_COUPON_NAMES` in `razorpay-actions.ts`; update it if a title
+  changes in Shopify). Razorpay's own engine prices this, and its buy-X-get-Y
+  can land a few paise off Shopify's (₹894.06 instead of ₹894 for 9 × ₹149 +
+  gift). Split bundles + gift came out exact.
+- For that to work, in Razorpay → Magic → Coupons: "Enable coupons" and "Let
+  users combine coupons" are on (stack limit 3, auto-apply off, all coupons
+  hidden from the list); every buy-X-get-Y coupon combines with product and
+  shipping coupons, and the gift coupon with everything. Shopify-synced coupons
+  throw a null error on save in Razorpay's editor: tick and untick a
+  "Restricted Payment Methods" entry first (and for the gift, re-pick its two
+  products under Discount Details).
+
+Shipping, COD and the prepaid offer live in Razorpay's dashboard, not in code,
+and must match `offers.ts`: Magic Shipping on, evaluated on the *discounted*
+cart value, ₹80 below ₹349 and free from ₹349; a ₹49 COD fee (Advanced COD
+workflows, overlapping fee rules take the highest charge); 5% off prepaid
+(Offers, `offer_UF806yqxZsmvOF`; the two older offers are disabled, and
+Razorpay offers cannot be deleted). Razorpay's own Meta/GA4 integrations must stay off, or Purchase is
+counted twice.
 
 **Deviation from the guide:** it redirects to Shopify's `order_status_url`;
-we use our own `/checkout/complete` so the Purchase event fires on this domain
-(and `order_status_url` sits behind the dev store's password page). Razorpay's
-own Meta/GA4 integrations must stay off, or Purchase is counted twice.
+we use our own `/checkout/complete` so the Purchase event fires on this domain.
 
-Env: `NEXT_PUBLIC_CHECKOUT_PROVIDER`, `NEXT_PUBLIC_RAZORPAY_KEY_ID` (public)
-and `RAZORPAY_KEY_SECRET` (server only). All three must also be added in Vercel.
+Env: `NEXT_PUBLIC_RAZORPAY_KEY_ID` (public) and `RAZORPAY_KEY_SECRET` (server
+only), set in Vercel for Production; `NEXT_PUBLIC_CHECKOUT_PROVIDER=fastrr`
+only to switch Magic off. `NEXT_PUBLIC_*` values are baked in at build time,
+so redeploy after changing them.
 
-**Prerequisite that is not in our control:** Razorpay must link the Shopify store
-to the Razorpay account for headless (their "Magic app"). Until then the Magic
-endpoints answer `401 AUTHENTICATION_ERROR` and every click falls back to
-Fastrr. Known gaps: a payment made but never `complete`d (tab closed) has no
-server-side safety net yet; bundle/free-gift discounts must be checked against
-Razorpay's total once the API works.
+If the SDK's handler returns an order id without a payment id (how Magic
+reports COD is not documented), `completeRazorpayCheckout` reads the order's
+payments (`GET /v1/orders/:id/payments`) and completes with that one.
+
+Known gaps: a payment made but never `complete`d (tab closed before the
+handler ran) has no server-side safety net yet. Check Razorpay → Magic
+Checkout → Orders against Shopify after the first real orders.
 
 ## Fastrr checkout
 

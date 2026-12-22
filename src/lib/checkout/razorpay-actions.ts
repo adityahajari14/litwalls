@@ -5,6 +5,7 @@ import {
   completeMagicCheckout,
   createMagicCheckoutId,
   createMagicOrderId,
+  fetchOrderPayments,
   fetchPayment,
   isRazorpayOrderId,
   isRazorpayPaymentId,
@@ -29,8 +30,8 @@ export type RazorpayCheckoutResult =
   | {
       ok: true;
       orderId: string;
-      /** The one Shopify code the cart earned, for `prefill.coupon_code`. */
-      couponCode: string | null;
+      /** The codes the cart earned, in the form the SDK's `prefill` takes. */
+      prefill: { coupon_code: string } | { coupon_codes: string[] } | null;
     }
   /** `reason` is for logging. The caller moves on to the next checkout. */
   | { ok: false; reason: string };
@@ -48,6 +49,51 @@ export type RazorpayCompletionResult =
 function numericId(gid: string): number | null {
   const id = gid.split("/").pop()?.split("?")[0] ?? "";
   return /^\d+$/.test(id) ? Number(id) : null;
+}
+
+/**
+ * Razorpay's names for our Shopify codes, where they differ.
+ *
+ * Razorpay copies each Shopify discount into its own coupon engine and names
+ * the copy after the discount's TITLE in capitals, not after its code. These
+ * four have titles that differ from their codes; every other code (split
+ * bundles, the gift) is titled with the code itself. If a discount's title in
+ * Shopify changes, Razorpay's name changes with it and this map must follow
+ * (Razorpay → Magic Checkout → Coupons → All Coupons shows the names).
+ */
+const RAZORPAY_COUPON_NAMES: Record<string, string> = {
+  BUY4GET3FREE: "BUY 4 GET 3 FREE (SINGLE POSTERS)",
+  BUY5GET5FREE: "BUY 5 GET 5 FREE (SINGLE POSTERS)",
+  BUY6GET12FREE: "BUY 6 GET 12 FREE (SINGLE POSTERS)",
+  BUY10GET26FREE: "BUY 10 GET 26 FREE (SINGLE POSTERS)",
+};
+
+/**
+ * How the cart's codes are handed to the SDK. Verified in the live overlay
+ * (2026-12-22):
+ *
+ * - One code goes in `coupon_code` as the Shopify code. Razorpay prices it
+ *   with Shopify's rules, to the paisa of what the cart shows.
+ * - Two codes (a bundle and the free gift; Shopify allows one buy-X-get-Y per
+ *   order, so never more) go in `coupon_codes` under Razorpay's names. That
+ *   list overrides `coupon_code`, and only finds coupons by Razorpay's
+ *   names. Razorpay's own engine prices it, and its buy-X-get-Y comes out a
+ *   few paise under Shopify's (₹446.94 instead of ₹447 for 3 free ₹149
+ *   posters). The bundle and gift coupons are set to combine with each other
+ *   there, and "Let users combine coupons" is on.
+ *
+ * `undefined` means the codes can't be handed over, and the cart goes to the
+ * next checkout instead.
+ */
+function couponPrefill(
+  codes: string[],
+): { coupon_code: string } | { coupon_codes: string[] } | null | undefined {
+  if (codes.length === 0) return null;
+  if (codes.length === 1) return { coupon_code: codes[0] };
+  if (codes.length > 3) return undefined; // Razorpay's stack limit is 3.
+  return {
+    coupon_codes: codes.map((code) => RAZORPAY_COUPON_NAMES[code.toUpperCase()] ?? code),
+  };
 }
 
 /** Shopify's cart token: the part of the Storefront GID after `Cart/`, key included. */
@@ -109,14 +155,11 @@ export async function createRazorpayCheckout(
     if (Number(cart.cost.totalAmount.amount) <= 0) return { ok: false, reason: "zero-total" };
     if (artlessCustomLines(cart).length > 0) return { ok: false, reason: "custom-no-artwork" };
 
-    // Razorpay does not apply the codes on the Shopify cart by itself: the one
-    // code the cart earned is handed to its SDK as `prefill.coupon_code`. It
-    // takes ONE code, so a cart holding two (a bundle and the free gift) could
-    // not be priced as the cart shows it. Fastrr carries those instead.
     const codes = cart.discountCodes
       .filter((discount) => discount.applicable)
       .map((discount) => discount.code);
-    if (codes.length > 1) return { ok: false, reason: "multiple-codes" };
+    const prefill = couponPrefill(codes);
+    if (prefill === undefined) return { ok: false, reason: "multiple-codes" };
 
     const token = cartToken(cart);
     const items = magicItems(cart);
@@ -139,7 +182,7 @@ export async function createRazorpayCheckout(
     if (!isRazorpayOrderId(orderId)) {
       console.error("Razorpay returned an unexpected order id format:", orderId);
     }
-    return { ok: true, orderId, couponCode: codes[0] ?? null };
+    return { ok: true, orderId, prefill };
   } catch (error) {
     if (error instanceof RazorpayError) {
       console.error(`Razorpay Magic Checkout failed (${error.status}):`, error.body);
@@ -161,23 +204,29 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
  * by now, and a blip here is the worst place for one.
  */
 export async function completeRazorpayCheckout(response: {
-  razorpay_payment_id: string;
+  razorpay_payment_id?: string;
   razorpay_order_id: string;
-  razorpay_signature: string;
+  razorpay_signature?: string;
 }): Promise<RazorpayCompletionResult> {
-  const paymentId = response?.razorpay_payment_id;
   const orderId = response?.razorpay_order_id;
+  if (!isRazorpayOrderId(orderId)) return { ok: false, reason: "bad-ids" };
 
-  if (!isRazorpayPaymentId(paymentId) || !isRazorpayOrderId(orderId)) {
-    return { ok: false, reason: "bad-ids" };
+  // No payment id: read it off the order instead (the newest one that did not
+  // fail). Without one `complete` cannot create the Shopify order.
+  let paymentId = response.razorpay_payment_id;
+  if (!isRazorpayPaymentId(paymentId)) {
+    const payments = await fetchOrderPayments(orderId);
+    paymentId = payments?.find((payment) => payment.status !== "failed")?.id;
+    console.warn(`Razorpay handler gave no payment id for ${orderId}; order lists ${paymentId ?? "none"}`);
   }
+  if (!isRazorpayPaymentId(paymentId)) return { ok: false, reason: "bad-ids" };
   // A signature that is there but wrong is a forgery. One that is missing is
   // not proof of anything either way (it is not documented whether COD hands
   // one over), so the payment itself is read: it must belong to this order and
   // must not have failed. If Razorpay cannot be reached for that read, a valid
   // signature alone is enough: the shopper has already paid.
   const signature = response.razorpay_signature;
-  const signed = Boolean(signature) && verifyPaymentSignature(orderId, paymentId, signature);
+  const signed = signature ? verifyPaymentSignature(orderId, paymentId, signature) : false;
   if (signature && !signed) {
     console.error(`Razorpay signature mismatch for ${orderId} / ${paymentId}`);
     return { ok: false, reason: "bad-signature" };

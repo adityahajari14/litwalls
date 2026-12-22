@@ -27,7 +27,7 @@ function keyId(): string {
 
 export function razorpayApiConfigured(): boolean {
   return (
-    process.env.NEXT_PUBLIC_CHECKOUT_PROVIDER === "magic" &&
+    process.env.NEXT_PUBLIC_CHECKOUT_PROVIDER !== "fastrr" &&
     keyId().length > 0 &&
     Boolean(process.env.RAZORPAY_KEY_SECRET)
   );
@@ -228,6 +228,40 @@ export async function fetchPayment(
     return (await response.json()) as { order_id: string | null; status: string; method: string };
   } catch (error) {
     console.error(`Razorpay payment read ${paymentId} failed`, error);
+    return null;
+  }
+}
+
+/**
+ * The payments made against a Razorpay order, newest first. For when the SDK's
+ * handler hands back an order id without a payment id (how Magic reports a
+ * cash on delivery order is not documented), so `complete` still gets the
+ * payment it needs. `null` when Razorpay cannot be read.
+ */
+export async function fetchOrderPayments(
+  orderId: string,
+): Promise<{ id: string; status: string; method: string }[] | null> {
+  const secret = process.env.RAZORPAY_KEY_SECRET;
+  if (!secret) return null;
+  try {
+    const response = await fetch(`${BASE}/v1/orders/${encodeURIComponent(orderId)}/payments`, {
+      headers: {
+        Authorization: `Basic ${Buffer.from(`${keyId()}:${secret}`).toString("base64")}`,
+        Accept: "application/json",
+      },
+      cache: "no-store",
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!response.ok) {
+      console.error(`Razorpay order payments read ${orderId} → ${response.status}`);
+      return null;
+    }
+    const body = (await response.json()) as {
+      items?: { id: string; status: string; method: string; created_at: number }[];
+    };
+    return (body.items ?? []).sort((a, b) => b.created_at - a.created_at);
+  } catch (error) {
+    console.error(`Razorpay order payments read ${orderId} failed`, error);
     return null;
   }
 }

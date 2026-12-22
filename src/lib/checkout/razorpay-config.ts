@@ -15,21 +15,22 @@
  *      signature and calls Razorpay's "complete" endpoint, which creates the
  *      order in Shopify.
  *
- * Magic is used only when `NEXT_PUBLIC_CHECKOUT_PROVIDER=magic` AND
- * `NEXT_PUBLIC_RAZORPAY_KEY_ID` is set. Anything else (the default) and every
- * checkout button behaves as it did before (Fastrr, then Shopify). Even when
- * on, Magic steps aside per click whenever any of its API calls fails.
+ * Magic is the default checkout whenever `NEXT_PUBLIC_RAZORPAY_KEY_ID` is set.
+ * `NEXT_PUBLIC_CHECKOUT_PROVIDER=fastrr` switches it off, and every checkout
+ * button then behaves as it did before (Fastrr, then Shopify). Even when on,
+ * Magic steps aside per click whenever any of its API calls fails, and Fastrr
+ * takes the cart.
  */
 
 /** Public by design: Razorpay's Key ID is what identifies the account to the SDK. */
 export const RAZORPAY_KEY_ID = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID ?? "";
 
 /**
- * `fastrr` (default) or `magic`. Written out in full so Next inlines it into
+ * `magic` (default) or `fastrr`. Written out in full so Next inlines it into
  * the browser bundle.
  */
 export const CHECKOUT_PROVIDER: "magic" | "fastrr" =
-  process.env.NEXT_PUBLIC_CHECKOUT_PROVIDER === "magic" ? "magic" : "fastrr";
+  process.env.NEXT_PUBLIC_CHECKOUT_PROVIDER === "fastrr" ? "fastrr" : "magic";
 
 export const RAZORPAY_SCRIPT_URL = "https://checkout.razorpay.com/v1/magic-checkout.js";
 
@@ -54,18 +55,54 @@ export type RazorpayOptions = {
   name: string;
   order_id: string;
   show_coupons?: boolean;
-  prefill?: { name?: string; email?: string; contact?: string; coupon_code?: string };
+  prefill?: {
+    name?: string;
+    email?: string;
+    contact?: string;
+    /** One Shopify code. Razorpay prices it with Shopify's own rules. */
+    coupon_code?: string;
+    /**
+     * Several codes at once, by their Razorpay coupon names. Razorpay prices
+     * these with its own coupon engine, and it takes over from `coupon_code`.
+     */
+    coupon_codes?: string[];
+  };
   handler: (response: RazorpaySuccess) => void;
   modal?: { ondismiss?: () => void };
 };
 
+type RazorpayConstructor = new (options: RazorpayOptions) => { open: () => void };
+
 declare global {
   interface Window {
-    Razorpay?: new (options: RazorpayOptions) => { open: () => void };
+    Razorpay?: RazorpayConstructor;
+    /** Magic Checkout's constructor, kept aside the moment its script loads. */
+    __litwallsMagicRazorpay?: RazorpayConstructor;
   }
 }
 
-/** True once Razorpay's script has attached its constructor to `window`. */
+/**
+ * Called once Magic Checkout's script has loaded.
+ *
+ * Razorpay's standard `checkout.js` defines the same `window.Razorpay`. Fastrr
+ * loads that script when a shopper reaches its payment step, which replaces the
+ * Magic constructor. A later "Buy now" in the same tab would then open a plain
+ * payment form with no address step. Keeping the Magic one aside avoids that.
+ */
+export function rememberMagicConstructor(): void {
+  if (typeof window === "undefined" || window.__litwallsMagicRazorpay) return;
+  if (typeof window.Razorpay === "function") {
+    window.__litwallsMagicRazorpay = window.Razorpay;
+  }
+}
+
+/** Magic Checkout's constructor, or null until its script has loaded. */
+export function magicConstructor(): RazorpayConstructor | null {
+  if (typeof window === "undefined") return null;
+  return window.__litwallsMagicRazorpay ?? null;
+}
+
+/** True once Magic Checkout's script has loaded. */
 export function isRazorpayReady(): boolean {
-  return typeof window !== "undefined" && typeof window.Razorpay === "function";
+  return magicConstructor() !== null;
 }

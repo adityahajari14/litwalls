@@ -25,8 +25,8 @@ import type { Cart } from "@/lib/shopify/types";
  *
  * Order of preference, and why:
  *
- *   0. Razorpay Magic Checkout, when `NEXT_PUBLIC_CHECKOUT_PROVIDER=magic`,
- *      `NEXT_PUBLIC_RAZORPAY_KEY_ID` is set and its script has loaded. Razorpay reads the Shopify cart itself and
+ *   0. Razorpay Magic Checkout (the default), when `NEXT_PUBLIC_RAZORPAY_KEY_ID`
+ *      is set, `NEXT_PUBLIC_CHECKOUT_PROVIDER` is not `fastrr` and its script has loaded. Razorpay reads the Shopify cart itself and
  *      creates the Shopify order. If any of its API calls fails, this click
  *      carries on to (1) — so a Razorpay problem can never cost a sale while
  *      Fastrr is still configured.
@@ -73,7 +73,8 @@ const REASONS: Record<string, string> = {
     "A Razorpay Magic Checkout API call failed (the server log has the response). A 401 means Razorpay " +
     "has not yet linked this Shopify store to the Razorpay account for headless checkout.",
   "multiple-codes":
-    "The cart holds two Shopify codes (bundle + free gift); Magic can prefill only one, so Fastrr takes it.",
+    "The cart holds more Shopify codes than Razorpay can stack (3), so Fastrr takes it.",
+  "sdk-not-loaded": "Razorpay's Magic Checkout script has not loaded, so Fastrr takes it.",
   "empty-cart": "Cart is empty.",
   "zero-total": "Cart total is ₹0 — there is no payment for Fastrr to take.",
   "custom-artwork":
