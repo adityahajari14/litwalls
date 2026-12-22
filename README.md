@@ -414,10 +414,13 @@ without all 5 photos is offered "Add photos" or "Continue without them".
 **The gift code is a secret, not a rule.** Neither Shopify nor Razorpay can hold
 it to ₹798 after bundles: both count a minimum on the gift products alone. So
 anyone who knew it could type it on an order with a 5-pack in it. It is kept
-unknown instead: `lib/gift-code.ts` is server-only, the cart the browser reads
-shows `free-gift` in its place, and Razorpay is always handed the discount's
-title, "FREE PHOTO PRINTS", which is all the customer sees. Keep the Shopify
-title and the name in `razorpay-actions.ts` the same.
+unknown instead: `lib/gift-code.ts` is server-only, and the cart the browser
+reads shows `free-gift` in its place. Razorpay's checkout still shows the code:
+Razorpay names each coupon after the Shopify title it had when Razorpay first
+synced it and ignores later renames, so the gift's coupon kept the code as its
+name when the title became "FREE PHOTO PRINTS". `RAZORPAY_COUPON_NAMES` in
+`razorpay-actions.ts` must match Razorpay's names (Magic Checkout → Coupons →
+All Coupons), not Shopify's titles.
 
 Bundles must be allowed to combine with product discounts for the gift code to
 apply next to them.

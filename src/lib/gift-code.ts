@@ -17,8 +17,10 @@ import type { Cart } from "@/lib/shopify/types";
  * Shopify nor Razorpay can hold this code to the ₹798-after-bundles rule —
  * their minimums count only the gift products — so a customer who learned it
  * could type it on any order with a 5-pack in it. Keeping it out of the page,
- * the cart the page reads and the checkout (which shows the discount's title,
- * "FREE PHOTO PRINTS", instead) is what keeps it unknown.
+ * and the cart the page reads is what keeps it unknown there. Razorpay's
+ * checkout still shows it: Razorpay names the coupon after the code (the
+ * Shopify title it had when Razorpay first synced) and kept that name when the
+ * title was renamed to "FREE PHOTO PRINTS".
  */
 export const GIFT_CODE = "LWG-L35BDKFSE6D5";
 

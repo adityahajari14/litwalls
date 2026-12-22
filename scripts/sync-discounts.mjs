@@ -49,8 +49,9 @@ const LISTS = {
 };
 
 const OLD_GIFT_TITLE = "Free gift over threshold (storefront adds the line)";
-// Razorpay shows the title as the coupon's name, so it is customer-facing and
-// must not be the code. razorpay-actions.ts sends this name to Razorpay.
+// Razorpay names a coupon after the title it has when Razorpay first syncs it,
+// and the customer sees that name, so it must not be the code. Check the name
+// Razorpay gave it and match RAZORPAY_COUPON_NAMES in razorpay-actions.ts.
 const GIFT_TITLE = "FREE PHOTO PRINTS";
 
 /* ------------------------------------------------------------------ config */
