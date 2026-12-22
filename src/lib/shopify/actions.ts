@@ -44,11 +44,11 @@ import {
   GIFT_OPTIONS,
   giftLineAttributes,
   isGiftLine,
-  MANAGED_DISCOUNT_CODES,
   qualifiesForGift,
   type GiftOption,
 } from "@/lib/offers";
 import { customProductConfig, photoCountFor } from "@/lib/custom-products";
+import { cartForBrowser, MANAGED_DISCOUNT_CODES } from "@/lib/gift-code";
 import { getProduct } from "@/lib/shopify/products";
 import type { Attribute, Cart } from "@/lib/shopify/types";
 
@@ -238,11 +238,12 @@ export async function fetchCart() {
       (discount) => !managed.has(discount.code),
     );
     if (artlessCustomLines(cart).length === 0 && !giftWrong && !typedCode) {
-      return cart;
+      return cartForBrowser(cart);
     }
 
     await reconcileCart(cart);
-    return await getCart();
+    const settled = await getCart();
+    return settled && cartForBrowser(settled);
   } catch {
     return null;
   }

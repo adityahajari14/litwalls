@@ -1,5 +1,5 @@
 import { CUSTOM_ART_ATTRIBUTE } from "@/lib/custom-poster";
-import { GIFT_CODE, MANAGED_DISCOUNT_CODES } from "@/lib/offers";
+import { BUNDLE_DISCOUNT_CODES, GIFT_DISCOUNT_ALIAS } from "@/lib/offers";
 import { absoluteUrl } from "@/lib/site";
 import type { Cart } from "@/lib/shopify/types";
 
@@ -188,13 +188,20 @@ function exactSplit(quantities: number[], rest: number): number[] {
  * by itself are named in words: a shopper has no use for them.
  */
 function discountLabel(cart: Cart): string | null {
-  const managed = new Set(MANAGED_DISCOUNT_CODES);
+  // Runs in the browser too, so it reads the cart as the browser has it: the
+  // gift's code is already its alias there (cartForBrowser in gift-code.ts),
+  // and the server passes the same masked cart.
+  const managed = new Set(BUNDLE_DISCOUNT_CODES);
   const labels = [
     ...new Set(
       cart.discountCodes
         .filter((code) => code.applicable)
         .map(({ code }) =>
-          code === GIFT_CODE ? "FREE-PRINTS" : managed.has(code) ? "BUNDLE" : code,
+          code === GIFT_DISCOUNT_ALIAS
+            ? "FREE-PRINTS"
+            : managed.has(code)
+              ? "BUNDLE"
+              : code,
         ),
     ),
   ];

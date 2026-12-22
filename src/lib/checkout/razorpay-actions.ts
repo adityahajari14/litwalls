@@ -25,6 +25,7 @@ import {
   syncCartDiscounts,
   withoutUnearnedGift,
 } from "@/lib/shopify/cart";
+import { GIFT_CODE } from "@/lib/gift-code";
 import type { Cart } from "@/lib/shopify/types";
 
 export type RazorpayCheckoutResult =
@@ -67,6 +68,9 @@ const RAZORPAY_COUPON_NAMES: Record<string, string> = {
   BUY5GET5FREE: "BUY 5 GET 5 FREE (SINGLE POSTERS)",
   BUY6GET12FREE: "BUY 6 GET 12 FREE (SINGLE POSTERS)",
   BUY10GET26FREE: "BUY 10 GET 26 FREE (SINGLE POSTERS)",
+  // The gift's Shopify title. Razorpay shows this name, never the code, and
+  // the browser only ever receives this name (see GIFT_CODE).
+  [GIFT_CODE]: "FREE PHOTO PRINTS",
 };
 
 /**
@@ -90,7 +94,9 @@ function couponPrefill(
   codes: string[],
 ): { coupon_code: string } | { coupon_codes: string[] } | null | undefined {
   if (codes.length === 0) return null;
-  if (codes.length === 1) return { coupon_code: codes[0] };
+  // The gift always goes by name, even alone: `coupon_code` would hand its
+  // real code to the browser and show it to the customer.
+  if (codes.length === 1 && codes[0] !== GIFT_CODE) return { coupon_code: codes[0] };
   if (codes.length > 3) return undefined; // Razorpay's stack limit is 3.
   return {
     coupon_codes: codes.map((code) => RAZORPAY_COUPON_NAMES[code.toUpperCase()] ?? code),

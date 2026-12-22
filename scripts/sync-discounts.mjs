@@ -14,7 +14,7 @@
  *      date itself (src/lib/shopify/bundle-lists.ts), so adding products or
  *      collections needs nothing from this script.
  *   2. The bundle codes, pointed at those two collections.
- *   3. The free gift's code (GIFT_CODE in offers.ts): a fixed amount off the
+ *   3. The free gift's code (GIFT_CODE in gift-code.ts): a fixed amount off the
  *      two gift packs, once per order, which the site puts on qualifying
  *      carts. The bundles are set to combine with it, which is how the gift
  *      comes on top of a bundle.
@@ -49,7 +49,9 @@ const LISTS = {
 };
 
 const OLD_GIFT_TITLE = "Free gift over threshold (storefront adds the line)";
-const GIFT_TITLE = "Free photo prints (the website applies this code at GIFT_THRESHOLD)";
+// Razorpay shows the title as the coupon's name, so it is customer-facing and
+// must not be the code. razorpay-actions.ts sends this name to Razorpay.
+const GIFT_TITLE = "FREE PHOTO PRINTS";
 
 /* ------------------------------------------------------------------ config */
 
@@ -98,8 +100,10 @@ function readOffers() {
   }));
   if (gifts.length === 0) throw new Error("Could not read GIFT_OPTIONS in offers.ts");
 
-  const giftCode = source.match(/export const GIFT_CODE = "([^"]+)";/)?.[1];
-  if (!giftCode) throw new Error("Could not find GIFT_CODE in offers.ts");
+  // Server-only, so it lives apart from the rest of the offers.
+  const giftSource = fs.readFileSync(path.join(ROOT, "src/lib/gift-code.ts"), "utf8");
+  const giftCode = giftSource.match(/export const GIFT_CODE = "([^"]+)";/)?.[1];
+  if (!giftCode) throw new Error("Could not find GIFT_CODE in gift-code.ts");
 
   return {
     single: bundles("SINGLE_BUNDLES"),

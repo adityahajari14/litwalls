@@ -17,7 +17,6 @@ import {
   DEFAULT_GIFT_OPTION,
   earnedDiscountCodes,
   GIFT_CHOICE_COOKIE,
-  GIFT_CODE,
   GIFT_DECLINED_COOKIE,
   GIFT_OPTIONS,
   GIFT_SAVED_PHOTOS_ATTRIBUTE,
@@ -28,6 +27,7 @@ import {
   qualifiesForGift,
   type GiftOption,
 } from "@/lib/offers";
+import { GIFT_CODE } from "@/lib/gift-code";
 import { admin } from "@/lib/shopify/admin";
 import { getProduct } from "@/lib/shopify/products";
 import { variantForOptions } from "@/lib/shopify/types";

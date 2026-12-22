@@ -126,16 +126,10 @@ export const GIFT_DESCRIPTION = "5 mini pocket prints or retro prints";
 export const GIFT_PHOTOS = 5;
 
 /**
- * How the gift is made free, and why it is not a buy-X-get-Y.
- *
- * Shopify applies only one buy-X-get-Y per order, so a gift made that way
- * could never be had together with a bundle. Instead the cart adds the real
- * pack, marked GIFT_ATTRIBUTE, and puts this code on the cart: a fixed amount
- * off the two gift variants, once per order, that combines with the bundles. The site applies it only while the order qualifies and takes it
- * off the moment it doesn't (enforceGift in shopify/cart.ts), and refuses it
- * when typed. scripts/sync-discounts.mjs creates it.
+ * What the browser sees in place of the gift's discount code. The code itself
+ * is server-only (GIFT_CODE in lib/gift-code.ts, which explains why).
  */
-export const GIFT_CODE = "LWG-L35BDKFSE6D5";
+export const GIFT_DISCOUNT_ALIAS = "free-gift";
 
 export type GiftOption = {
   /** Stable key stored in the preference cookie, never shown. */
@@ -330,17 +324,14 @@ export function appliedBundle(cart: Cart): Bundle | null {
 export { ENTRY_PRICE };
 
 /**
- * Every code the cart applies on the customer's behalf.
- *
- * The auto-apply logic adds and removes exactly these, and leaves anything
- * else on the cart alone — a code the customer typed themselves is theirs, not
- * ours to drop when their basket size changes.
+ * The bundle codes the cart applies on the customer's behalf, retired ones
+ * included. With the gift's code they make MANAGED_DISCOUNT_CODES (in
+ * lib/gift-code.ts, server-only).
  */
 const ALL_BUNDLES: Bundle[] = [...SINGLE_BUNDLES, ...SPLIT_BUNDLES];
 
-export const MANAGED_DISCOUNT_CODES: string[] = [
+export const BUNDLE_DISCOUNT_CODES: string[] = [
   ...ALL_BUNDLES.map((bundle) => bundle.code),
-  GIFT_CODE,
   ...RETIRED_BUNDLE_CODES,
 ];
 

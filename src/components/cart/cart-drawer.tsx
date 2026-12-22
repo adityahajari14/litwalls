@@ -42,7 +42,7 @@ import {
   giftPhotos,
   isGiftLine,
   nextBundle,
-  GIFT_CODE,
+  GIFT_DISCOUNT_ALIAS,
   SINGLE_BUNDLES,
   SPLIT_BUNDLES,
   type Bundle,
@@ -68,7 +68,7 @@ function bundleLabel(bundle: Bundle) {
 
 /** A row of the discount breakdown, in words rather than codes the site applies by itself. */
 function discountName(name: string) {
-  if (name === GIFT_CODE) return "Free gift";
+  if (name === GIFT_DISCOUNT_ALIAS) return "Free gift";
   const bundle = [...SINGLE_BUNDLES, ...SPLIT_BUNDLES].find((entry) => entry.code === name);
   if (bundle) return `Bundle: ${bundleLabel(bundle).toLowerCase()}`;
   return name || "Other discounts";

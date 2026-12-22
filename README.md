@@ -395,18 +395,29 @@ Orders paying ₹798 or more (after bundle discounts and codes) get one pack of 
 photo prints, on top of any offer. The pack is the ordinary product (Mini
 pocket prints or Retro prints, "Set of 5"), marked with a `_gift` line
 attribute. The cart adds it on its own once the order qualifies, and a
-site-applied discount code (`GIFT_CODE` in `lib/offers.ts`) takes its price
+site-applied discount code (`GIFT_CODE` in `lib/gift-code.ts`) takes its price
 off, so it shows struck through like a free bundle item. The customer then adds
 5 photos to it in the cart, one per print, each opening in the crop editor. All
 5 are required (`setGiftPhotos` refuses fewer), and the saved set reopens with
 Replace and Remove on each photo.
 
 `enforceGift` (`lib/shopify/cart.ts`) keeps one pack at most, removes it if the
-order stops qualifying, and runs on every cart change. Removing the pack is
-remembered, so it does not come back on its own; picking a pack again brings it
-back. The gift code cannot be typed in by hand, and if Shopify ever charges for
-the pack, the cart removes it rather than charge. At checkout, a pack without
-all 5 photos is offered "Add photos" or "Continue without them".
+order stops qualifying, and runs on every cart change. A poster added that
+moves the cart to a bigger bundle can bring it under ₹798, and then the gift
+comes out. Its photos are kept (the `_gift_photos` cart attribute) and return
+with it if the order qualifies again. Removing the pack is remembered, so it
+does not come back on its own; picking a pack again brings it back, photos
+included. If Shopify ever charges for the pack, the cart removes it rather than
+charge. Starting a checkout checks the ₹798 rule once more. At checkout, a pack
+without all 5 photos is offered "Add photos" or "Continue without them".
+
+**The gift code is a secret, not a rule.** Neither Shopify nor Razorpay can hold
+it to ₹798 after bundles: both count a minimum on the gift products alone. So
+anyone who knew it could type it on an order with a 5-pack in it. It is kept
+unknown instead: `lib/gift-code.ts` is server-only, the cart the browser reads
+shows `free-gift` in its place, and Razorpay is always handed the discount's
+title, "FREE PHOTO PRINTS", which is all the customer sees. Keep the Shopify
+title and the name in `razorpay-actions.ts` the same.
 
 Bundles must be allowed to combine with product discounts for the gift code to
 apply next to them.

@@ -7,6 +7,7 @@ import {
   fastrrApiConfigured,
 } from "@/lib/checkout/fastrr-api";
 import { fastrrEligibility } from "@/lib/checkout/fastrr-cart";
+import { cartForBrowser } from "@/lib/gift-code";
 import {
   CART_ATTRIBUTE,
   DISCOUNT_ATTRIBUTE,
@@ -61,7 +62,7 @@ export async function createFastrrCheckout(): Promise<FastrrCheckoutResult> {
     const unprintedGift = giftNeedsPhotos(cart);
     if (unprintedGift) cart = await removeGiftLines(cart, [unprintedGift]);
 
-    const eligibility = fastrrEligibility(cart);
+    const eligibility = fastrrEligibility(cartForBrowser(cart));
     if (!eligibility.eligible) {
       return { ok: false, reason: eligibility.reason };
     }
