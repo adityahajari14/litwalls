@@ -546,10 +546,27 @@ export async function setGiftPreference(id: string): Promise<CartActionResult> {
         (line) =>
           isGiftLine(line) && line.merchandise.product.handle !== option.handle,
       );
-      if (other.length > 0) {
+      // Swap the pack inside the gift's own line rather than removing it and
+      // letting the reconcile add the new one: a gift kept only because
+      // posters were added (giftHeld) needs a gift line to stay held, and
+      // would not be added back on what the order pays.
+      const variant = other.length > 0 ? await giftVariant(option) : null;
+      const [swap, ...rest] = variant ? other : [];
+      if (swap && variant) {
+        cart = await updateCartLines(cart.id, [
+          {
+            id: swap.id,
+            merchandiseId: variant.id,
+            quantity: 1,
+            attributes: [{ key: GIFT_ATTRIBUTE, value: "1" }],
+          },
+        ]);
+      }
+      const remove = variant ? rest : other;
+      if (remove.length > 0) {
         cart = await removeCartLines(
           cart.id,
-          other.map((line) => line.id),
+          remove.map((line) => line.id),
         );
       }
       await reconcileCart(cart);

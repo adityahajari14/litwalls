@@ -222,7 +222,12 @@ export async function addCartLines(
 
 export async function updateCartLines(
   cartId: string,
-  lines: { id: string; quantity?: number; attributes?: Attribute[] }[],
+  lines: {
+    id: string;
+    quantity?: number;
+    attributes?: Attribute[];
+    merchandiseId?: string;
+  }[],
 ): Promise<Cart> {
   const data = await storefront<{ cartLinesUpdate: CartMutationPayload }>(
     UPDATE_CART_LINES,
