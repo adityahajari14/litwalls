@@ -27,7 +27,7 @@ import {
   qualifiesForGift,
   type GiftOption,
 } from "@/lib/offers";
-import { GIFT_CODE } from "@/lib/gift-code";
+import { cartForBrowser, GIFT_CODE } from "@/lib/gift-code";
 import { admin } from "@/lib/shopify/admin";
 import { getProduct } from "@/lib/shopify/products";
 import { variantForOptions } from "@/lib/shopify/types";
@@ -377,7 +377,8 @@ export async function withoutArtlessCustomLines(
  */
 export async function enforceGift(cart: Cart): Promise<Cart> {
   const gifts = cart.lines.nodes.filter(isGiftLine);
-  const qualifies = qualifiesForGift(cart);
+  // Masked so the gift code reads as the alias offers.ts looks for.
+  const qualifies = qualifiesForGift(cartForBrowser(cart));
   const keep = qualifies ? gifts[0] : undefined;
 
   const extra = gifts.filter((line) => line !== keep);
@@ -469,7 +470,7 @@ export async function removeGiftLines(
  */
 export async function withoutUnearnedGift(cart: Cart): Promise<Cart> {
   const gifts = cart.lines.nodes.filter(isGiftLine);
-  if (gifts.length === 0 || qualifiesForGift(cart)) return cart;
+  if (gifts.length === 0 || qualifiesForGift(cartForBrowser(cart))) return cart;
 
   return syncCartDiscounts(await removeGiftLines(cart, gifts));
 }

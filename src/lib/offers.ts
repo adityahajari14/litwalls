@@ -280,13 +280,54 @@ export function giftNeedsPhotos(cart: Cart | null): CartLine | null {
   return gift && giftPhotoCount(gift) < GIFT_PHOTOS ? gift : null;
 }
 
-/** What the customer is paying for everything except the gift. */
+/**
+ * What the gift's own code took off this line.
+ *
+ * The code is a fixed amount off the gift products, once per order, and
+ * Shopify spreads such a discount over every line of those products. When the
+ * customer also buys a pack of the same prints, the gift and that pack each
+ * get about half: the gift shows ₹50 and so does the pack. The order total is
+ * right; the lines are not. Recognised by the alias the browser sees, so a
+ * server caller passes its cart through cartForBrowser first.
+ */
+function giftDiscountOn(line: CartLine): number {
+  return line.discountAllocations
+    .filter((allocation) => allocation.code === GIFT_DISCOUNT_ALIAS)
+    .reduce((sum, allocation) => sum + Number(allocation.discountedAmount.amount), 0);
+}
+
+/** The gift code's share that landed on lines other than the gift. */
+function giftDiscountSpill(cart: Cart): number {
+  return cart.lines.nodes
+    .filter((line) => !isGiftLine(line))
+    .reduce((sum, line) => sum + giftDiscountOn(line), 0);
+}
+
+/**
+ * What a line really costs the customer, with the gift's discount moved back
+ * onto the gift: the gift then reads free and a bought pack its full price.
+ */
+export function lineDisplayTotal(cart: Cart, line: CartLine): number {
+  const amount = Number(line.cost.totalAmount.amount);
+  const shown = isGiftLine(line)
+    ? amount - giftDiscountSpill(cart)
+    : amount + giftDiscountOn(line);
+  return Math.max(0, Math.round(shown * 100) / 100);
+}
+
+/**
+ * What the customer is paying for everything except the gift. Pass a server
+ * cart through cartForBrowser first (see giftDiscountOn).
+ */
 export function giftQualifyingTotal(cart: Cart): number {
   const gifts = cart.lines.nodes
     .filter(isGiftLine)
     .reduce((sum, line) => sum + Number(line.cost.totalAmount.amount), 0);
 
-  return Math.max(0, Number(cart.cost.totalAmount.amount) - gifts);
+  return Math.max(
+    0,
+    Number(cart.cost.totalAmount.amount) - gifts + giftDiscountSpill(cart),
+  );
 }
 
 /**

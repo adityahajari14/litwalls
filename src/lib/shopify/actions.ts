@@ -232,7 +232,7 @@ export async function fetchCart() {
 
     const gifts = cart.lines.nodes.filter(isGiftLine);
     const giftWrong =
-      gifts.length > 1 || (gifts.length === 1 && !qualifiesForGift(cart));
+      gifts.length > 1 || (gifts.length === 1 && !qualifiesForGift(cartForBrowser(cart)));
     const managed = new Set(MANAGED_DISCOUNT_CODES);
     const typedCode = cart.discountCodes.some(
       (discount) => !managed.has(discount.code),

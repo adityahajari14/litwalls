@@ -43,6 +43,7 @@ import {
   giftOptionForLine,
   giftPhotos,
   isGiftLine,
+  lineDisplayTotal,
   nextBundle,
   GIFT_DISCOUNT_ALIAS,
   SINGLE_BUNDLES,
@@ -155,8 +156,10 @@ function BundleNudge({ cart }: { cart: Cart }) {
   );
 }
 
-function LineItem({ line, index, photosOpen = false, setPhotosOpen }: {
+function LineItem({ line, amount, index, photosOpen = false, setPhotosOpen }: {
   line: CartLine;
+  /** What the line costs, the gift's discount moved onto the gift (lineDisplayTotal). */
+  amount: number;
   index: number;
   /** The gift line only: whether its photo panel is open. */
   photosOpen?: boolean;
@@ -186,7 +189,7 @@ function LineItem({ line, index, photosOpen = false, setPhotosOpen }: {
   const { product } = line.merchandise;
   const title = product.title.split("|")[0].trim();
   const isGift = isGiftLine(line);
-  const isFree = Number(line.cost.totalAmount.amount) === 0 && Number(line.cost.subtotalAmount.amount) > 0;
+  const isFree = amount === 0 && Number(line.cost.subtotalAmount.amount) > 0;
   const isBundleFree = !isGift && isFree;
   const giftOption = isGift ? giftOptionForLine(line) : null;
   const savedPhotos = isGift ? giftPhotos(line) : [];
@@ -238,7 +241,7 @@ function LineItem({ line, index, photosOpen = false, setPhotosOpen }: {
             </div>
           )}
           <div className={styles.itemPrice}>
-            {isFree ? <><span className={styles.originalPrice}>{formatMoney(line.cost.subtotalAmount)}</span><strong className={styles.free}>Free</strong></> : <strong>{formatMoney(line.cost.totalAmount)}</strong>}
+            {isFree ? <><span className={styles.originalPrice}>{formatMoney(line.cost.subtotalAmount)}</span><strong className={styles.free}>Free</strong></> : <strong>{formatMoney({ amount: String(amount), currencyCode: line.cost.totalAmount.currencyCode })}</strong>}
           </div>
         </div>
         {giftOption && !photosOpen ? (
@@ -344,7 +347,7 @@ function CartContents() {
           <BundleNudge cart={cart} />
           <GiftCard cart={cart} optionIds={giftOptionIds} />
         </div> : null}
-        <ul className={`${styles.items} stagger-in`} aria-label="Cart items">{lines.map((line, index) => <LineItem key={line.id} line={line} index={index} {...(isGiftLine(line) ? { photosOpen: giftPhotosOpen, setPhotosOpen: setGiftPhotosOpen } : {})} />)}</ul>
+        <ul className={`${styles.items} stagger-in`} aria-label="Cart items">{lines.map((line, index) => <LineItem key={line.id} line={line} amount={cart ? lineDisplayTotal(cart, line) : Number(line.cost.totalAmount.amount)} index={index} {...(isGiftLine(line) ? { photosOpen: giftPhotosOpen, setPhotosOpen: setGiftPhotosOpen } : {})} />)}</ul>
         {cart ? <div className={styles.extras}>
           <PincodeCheck showEstimate className="mt-3.5 p-3" />
         </div> : null}
