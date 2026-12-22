@@ -2,7 +2,7 @@
 
 import { isGoogleAnalyticsConfigured } from "@/lib/analytics/google-config";
 import type { PurchaseSummary } from "@/lib/analytics/purchase";
-import type { Cart, Product, ProductVariant } from "@/lib/shopify/types";
+import type { Cart, CartLine, Product, ProductVariant } from "@/lib/shopify/types";
 
 declare global {
   interface Window {
@@ -63,21 +63,6 @@ function gaItem(
   };
 }
 
-/**
- * Fired once per client-side navigation by GoogleAnalytics — mirrors the
- * page_view the base install's own `gtag('config', ...)` sends for the very
- * first load, but that call only runs once at script-insertion time, so every
- * route change after that needs its own event or GA only ever records one
- * page view per session.
- */
-export function trackGaPageView(url: string) {
-  gtag("event", "page_view", {
-    page_path: url,
-    page_location: window.location.href,
-    page_title: document.title,
-  });
-}
-
 /** GA4 `view_item` — the PDP counterpart of Shopify's PRODUCT_VIEW. */
 export function trackGaViewItem(product: Product, variant: ProductVariant | null) {
   const price = variant?.price ?? product.priceRange.minVariantPrice;
@@ -116,24 +101,84 @@ export function trackGaAddToCart(
   });
 }
 
+/** A cart line as a GA4 item. `quantity` overrides the line's own (for +/− by one). */
+function gaLineItem(line: CartLine, quantity = line.quantity): GaItem {
+  return {
+    item_id: numericId(line.merchandise.id),
+    item_name: line.merchandise.product.title,
+    item_variant: line.merchandise.title,
+    price: Number(line.merchandise.price.amount),
+    quantity,
+  };
+}
+
+function gaCartParams(cart: Cart, value = Number(cart.cost.totalAmount.amount)) {
+  return {
+    currency: cart.cost.totalAmount.currencyCode,
+    value,
+    items: cart.lines.nodes.map((line) => gaLineItem(line)),
+  };
+}
+
 /**
- * GA4 `begin_checkout` — fired the moment the customer is handed to Shopify's
- * hosted checkout. The `purchase` that eventually follows is emitted by the
- * Shopify custom pixel (shopify/custom-pixel.js), on Shopify's own domain,
- * which is the only place this app's code cannot run.
+ * GA4 `begin_checkout`, fired the moment the customer clicks Checkout, whichever
+ * checkout then opens. For Magic Checkout the steps after this come from
+ * Razorpay's `mx-analytics` events (lib/checkout/razorpay-checkout.ts) and the
+ * `purchase` from the confirmation page. For Shopify's hosted checkout they come
+ * from the Shopify custom pixel (shopify/custom-pixel.js).
  */
 export function trackGaBeginCheckout(cart: Cart) {
-  gtag("event", "begin_checkout", {
-    currency: cart.cost.totalAmount.currencyCode,
-    value: Number(cart.cost.totalAmount.amount),
-    items: cart.lines.nodes.map((line) => ({
-      item_id: numericId(line.merchandise.id),
-      item_name: line.merchandise.product.title,
-      item_variant: line.merchandise.title,
-      price: Number(line.merchandise.price.amount),
-      quantity: line.quantity,
-    })),
+  gtag("event", "begin_checkout", gaCartParams(cart));
+}
+
+/** GA4 `view_cart`, when the cart drawer opens on a cart with something in it. */
+export function trackGaViewCart(cart: Cart) {
+  if (cart.lines.nodes.length === 0) return;
+  gtag("event", "view_cart", gaCartParams(cart));
+}
+
+/**
+ * The +, − and remove buttons in the cart drawer. `change` is the number of
+ * units added (positive) or taken away (negative).
+ */
+export function trackGaCartLineChange(line: CartLine, change: number) {
+  if (change === 0) return;
+  const quantity = Math.abs(change);
+  gtag("event", change > 0 ? "add_to_cart" : "remove_from_cart", {
+    currency: line.merchandise.price.currencyCode,
+    value: Number(line.merchandise.price.amount) * quantity,
+    items: [gaLineItem(line, quantity)],
   });
+}
+
+/** GA4 `add_shipping_info`: the shopper confirmed an address in Magic Checkout. */
+export function trackGaAddShippingInfo(cart: Cart, value: number, shippingTier?: string) {
+  gtag("event", "add_shipping_info", {
+    ...gaCartParams(cart, value),
+    ...(shippingTier ? { shipping_tier: shippingTier } : {}),
+  });
+}
+
+/** GA4 `add_payment_info`: the shopper chose a payment method and tapped pay. */
+export function trackGaAddPaymentInfo(cart: Cart, value: number, paymentType: string) {
+  gtag("event", "add_payment_info", {
+    ...gaCartParams(cart, value),
+    payment_type: paymentType,
+  });
+}
+
+/**
+ * A GA4 event with no recommended name: Magic Checkout's `payment_failed` and
+ * `checkout_abandoned`, and taps on the email / WhatsApp links. Only plain,
+ * non-personal values belong in `params`.
+ */
+export function trackGaEvent(name: string, params: Record<string, string | number> = {}) {
+  gtag("event", name, params);
+}
+
+/** GA4 `generate_lead`: an email or WhatsApp tap on the bulk-order page. */
+export function trackGaGenerateLead(method: string) {
+  gtag("event", "generate_lead", { method });
 }
 
 /** GA4 `search` — the storefront counterpart of Shopify's SEARCH_VIEW. */
@@ -142,7 +187,7 @@ export function trackGaSearch(term: string) {
 }
 
 /**
- * GA4 `purchase` — for an order placed through the Fastrr overlay. See
+ * GA4 `purchase`: for an order placed in Magic Checkout or the Fastrr overlay. See
  * trackMetaPurchase for why this cannot double-count with the Shopify custom
  * pixel. GA dedupes on `transaction_id` on its own.
  */

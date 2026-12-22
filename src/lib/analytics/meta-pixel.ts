@@ -2,7 +2,13 @@
 
 import { isMetaPixelConfigured } from "@/lib/analytics/meta-config";
 import type { PurchaseSummary } from "@/lib/analytics/purchase";
-import type { Cart, Collection, Product, ProductVariant } from "@/lib/shopify/types";
+import type {
+  Cart,
+  CartLine,
+  Collection,
+  Product,
+  ProductVariant,
+} from "@/lib/shopify/types";
 
 declare global {
   interface Window {
@@ -102,35 +108,66 @@ export function trackMetaAddToCart(
   });
 }
 
-/**
- * Fired the moment a customer is handed off to Shopify's checkout — the last
- * page view this app ever sees for that order, and the one Meta needs to
- * attribute an eventual Purchase (tracked separately, on Shopify's own domain,
- * outside this app's reach) back to the ad that brought them here.
- */
-export function trackMetaInitiateCheckout(cart: Cart) {
-  const lines = cart.lines.nodes;
+/** The "+" button in the cart drawer: one more of a line already in the cart. */
+export function trackMetaCartLineAdd(line: CartLine, quantity: number) {
+  if (quantity <= 0) return;
+  fbq("track", "AddToCart", {
+    content_ids: [line.merchandise.id],
+    content_type: "product",
+    content_name: line.merchandise.product.title,
+    contents: [{ id: line.merchandise.id, quantity }],
+    currency: line.merchandise.price.currencyCode,
+    value: Number(line.merchandise.price.amount) * quantity,
+  });
+}
 
-  fbq("track", "InitiateCheckout", {
+function metaCartParams(cart: Cart, value = Number(cart.cost.totalAmount.amount)) {
+  const lines = cart.lines.nodes;
+  return {
     content_ids: lines.map((line) => line.merchandise.id),
+    content_type: "product",
     contents: lines.map((line) => ({
       id: line.merchandise.id,
       quantity: line.quantity,
     })),
     num_items: cart.totalQuantity,
     currency: cart.cost.totalAmount.currencyCode,
-    value: Number(cart.cost.totalAmount.amount),
-  });
+    value,
+  };
 }
 
 /**
- * Purchase — for an order placed through the Fastrr overlay, fired from the
- * confirmation page on this domain.
+ * Fired the moment the customer clicks Checkout, whichever checkout opens:
+ * Magic Checkout, Fastrr, or Shopify's own. Meta needs it to tie an eventual
+ * Purchase back to the ad that brought them here.
+ */
+export function trackMetaInitiateCheckout(cart: Cart) {
+  fbq("track", "InitiateCheckout", metaCartParams(cart));
+}
+
+/** AddPaymentInfo: the shopper chose a payment method in Magic Checkout and tapped pay. */
+export function trackMetaAddPaymentInfo(cart: Cart, value: number) {
+  fbq("track", "AddPaymentInfo", metaCartParams(cart, value));
+}
+
+/** Contact: a tap on an email or WhatsApp link. */
+export function trackMetaContact() {
+  fbq("track", "Contact");
+}
+
+/** Lead: an email or WhatsApp tap on the bulk-order page. */
+export function trackMetaLead() {
+  fbq("track", "Lead");
+}
+
+/**
+ * Purchase — for an order placed in Magic Checkout or the Fastrr overlay,
+ * fired from the confirmation page on this domain.
  *
  * Orders that go through Shopify's hosted checkout are reported by the Shopify
- * custom pixel instead (shopify/custom-pixel.js). The two never overlap: a
- * Fastrr order is written into Shopify through the Admin API, which does not
- * run a checkout and so never fires that pixel. `eventID` lets Meta discard a
+ * custom pixel instead (shopify/custom-pixel.js). The two never overlap: Magic
+ * and Fastrr orders are written into Shopify through its API, which does not
+ * run a Shopify checkout and so never fires that pixel. `eventID` lets Meta discard a
  * repeat if this page is ever reloaded past the client-side guard.
  */
 export function trackMetaPurchase(order: PurchaseSummary) {

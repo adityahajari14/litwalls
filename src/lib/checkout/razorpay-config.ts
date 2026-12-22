@@ -71,7 +71,34 @@ export type RazorpayOptions = {
   modal?: { ondismiss?: () => void };
 };
 
-type RazorpayConstructor = new (options: RazorpayOptions) => { open: () => void };
+/**
+ * One of Magic Checkout's `mx-analytics` events. The fields read here are the
+ * only ones used. The payload also carries the shopper's phone, email, name and
+ * address, and none of that may be passed on to an analytics tool.
+ */
+export type MagicAnalyticsEvent = {
+  event?: string;
+  /** Current total after discounts and shipping, in paise. */
+  latestTotal?: number;
+  /** shipping_selected: the delivery option's name. */
+  name?: string;
+  /** payment_initiated: upi, card, netbanking, wallet, emi or cod. */
+  paymentMethod?: string;
+  /** payment_failed. */
+  failureReason?: string;
+  /**
+   * Seen on checkout_abandoned (2026-12-22):
+   * `{ last_step_reached: "methods", time_in_checkout_ms: 17850 }`. Razorpay's
+   * docs list a top-level `time_since_open` instead, which was not sent.
+   */
+  params?: { last_step_reached?: string; time_in_checkout_ms?: number };
+};
+
+type RazorpayConstructor = new (options: RazorpayOptions) => {
+  open: () => void;
+  /** Present on Magic Checkout. Must be called before `open()`. */
+  on?: (event: "mx-analytics", listener: (data: MagicAnalyticsEvent) => void) => void;
+};
 
 declare global {
   interface Window {

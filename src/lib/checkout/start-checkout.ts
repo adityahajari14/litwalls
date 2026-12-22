@@ -157,7 +157,7 @@ export async function startCheckout(
   trackGaBeginCheckout(cart);
 
   if (isRazorpayConfigured() && isRazorpayReady()) {
-    const magic = await openRazorpayCheckout({ onClose }).catch(
+    const magic = await openRazorpayCheckout({ cart, onClose }).catch(
       () => ({ ok: false, reason: "magic-request-failed" }) as const,
     );
     if (magic.ok) return record({ via: "razorpay" });

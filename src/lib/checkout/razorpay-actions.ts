@@ -16,7 +16,7 @@ import {
   type MagicCartItem,
 } from "@/lib/checkout/razorpay-api";
 import { shopifyVariantId } from "@/lib/checkout/fastrr-cart";
-import { giftNeedsPhotos } from "@/lib/offers";
+import { GIFT_DISCOUNT_ALIAS, giftNeedsPhotos } from "@/lib/offers";
 import {
   artlessCustomLines,
   clearCartId,
@@ -274,6 +274,9 @@ export async function completeRazorpayCheckout(response: {
     (completion.promotions ?? [])
       .map((promotion) => promotion.code)
       .filter(Boolean)
+      // The gift code is kept out of the browser, and this summary goes there
+      // (and on to GA4) — so it is reported by its alias.
+      .map((code) => (code!.toUpperCase() === GIFT_CODE ? GIFT_DISCOUNT_ALIAS : code))
       .join("+") || null;
 
   return {

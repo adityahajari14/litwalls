@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 
 import {
   BagIcon,
@@ -23,6 +23,8 @@ import { useGiftOptionIds } from "@/components/cart/use-gift-options";
 import { ButtonLink } from "@/components/ui/button";
 import { Overlay } from "@/components/ui/overlay";
 import { startCheckout } from "@/lib/checkout/start-checkout";
+import { trackGaCartLineChange, trackGaViewCart } from "@/lib/analytics/google-analytics";
+import { trackMetaCartLineAdd } from "@/lib/analytics/meta-pixel";
 import { cn } from "@/lib/cn";
 import { REPLACEMENT_WINDOW_DAYS } from "@/lib/company";
 import { PincodeCheck } from "@/components/product/pincode-check";
@@ -163,12 +165,17 @@ function LineItem({ line, index, photosOpen = false, setPhotosOpen }: {
   const { refresh } = useCart();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const mutate = (run: () => Promise<CartActionResult>) => {
+  /** `change`: units added (+) or taken away (−), reported once the cart accepts it. */
+  const mutate = (run: () => Promise<CartActionResult>, change = 0) => {
     setError(null);
     startTransition(async () => {
       try {
         const result = await run();
         if (!result.ok) setError(result.message);
+        else if (change !== 0 && !isGiftLine(line)) {
+          trackGaCartLineChange(line, change);
+          if (change > 0) trackMetaCartLineAdd(line, change);
+        }
         await refresh();
       } catch {
         setError("We couldn't update this item. Please try again.");
@@ -210,7 +217,7 @@ function LineItem({ line, index, photosOpen = false, setPhotosOpen }: {
       <div className={styles.itemContent}>
         <div className={styles.itemHeading}>
           <Link href={`/products/${product.handle}`} className={styles.itemTitle}>{title}</Link>
-          <button type="button" onClick={() => mutate(() => removeItem(line.id))} disabled={pending} aria-label={`Remove ${product.title}`} className={styles.remove}><CloseIcon className="size-4" aria-hidden="true" /></button>
+          <button type="button" onClick={() => mutate(() => removeItem(line.id), -line.quantity)} disabled={pending} aria-label={`Remove ${product.title}`} className={styles.remove}><CloseIcon className="size-4" aria-hidden="true" /></button>
         </div>
         {variant ? <p className={styles.variant}>{variant}</p> : null}
         {isGift || isBundleFree ? (
@@ -225,9 +232,9 @@ function LineItem({ line, index, photosOpen = false, setPhotosOpen }: {
         <div className={styles.itemBottom}>
           {isGift ? <span className={styles.variant}>Qty 1</span> : (
             <div className={styles.quantity} role="group" aria-label={`Quantity for ${product.title}`}>
-              <button type="button" onClick={() => mutate(() => updateItemQuantity(line.id, line.quantity - 1))} disabled={pending} aria-label="Decrease quantity">−</button>
+              <button type="button" onClick={() => mutate(() => updateItemQuantity(line.id, line.quantity - 1), -1)} disabled={pending} aria-label="Decrease quantity">−</button>
               <span aria-live="polite" aria-atomic="true">{line.quantity}</span>
-              <button type="button" onClick={() => mutate(() => updateItemQuantity(line.id, line.quantity + 1))} disabled={pending} aria-label="Increase quantity">+</button>
+              <button type="button" onClick={() => mutate(() => updateItemQuantity(line.id, line.quantity + 1), 1)} disabled={pending} aria-label="Increase quantity">+</button>
             </div>
           )}
           <div className={styles.itemPrice}>
@@ -272,7 +279,18 @@ function LineItem({ line, index, photosOpen = false, setPhotosOpen }: {
 }
 
 export function CartDrawer() {
-  const { isOpen, close } = useCart();
+  const { cart, isOpen, close } = useCart();
+
+  // GA4 view_cart, once each time the drawer opens. The cart is read through a
+  // ref so that a cart update while it is open is not a second view.
+  const latestCart = useRef(cart);
+  useEffect(() => {
+    latestCart.current = cart;
+  }, [cart]);
+  useEffect(() => {
+    if (isOpen && latestCart.current) trackGaViewCart(latestCart.current);
+  }, [isOpen]);
+
   return <Overlay open={isOpen} onClose={close} label="Shopping cart" side="right" className="z-60" panelClassName={styles.panel}><CartContents /></Overlay>;
 }
 

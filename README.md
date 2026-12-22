@@ -217,7 +217,9 @@ side from the root layout.
 | File | What it does |
 | --- | --- |
 | `src/lib/analytics/meta-config.ts` / `google-config.ts` | Read `NEXT_PUBLIC_META_PIXEL_ID` / `NEXT_PUBLIC_GA_MEASUREMENT_ID`. Each `is…Configured()` gates its events — an unset var turns that tracker off, nothing crashes. |
-| `src/components/analytics/meta-pixel.tsx` / `google-analytics.tsx` | Mounted once in the layout's analytics `<Suspense>` boundary. Inject the base script, then fire a page view per client-side navigation. |
+| `src/components/analytics/meta-pixel.tsx` / `google-analytics.tsx` | Mounted once in the layout's analytics `<Suspense>` boundary. Inject the base script. Meta's page view per client-side navigation is sent by `MetaPixel`; GA4's by GA itself (enhanced measurement, "page changes based on browser history events", which must stay on — sending our own as well counted every navigation twice). |
+| `src/components/analytics/contact-clicks.tsx` | One document-level listener for email / WhatsApp / phone links: Meta `Contact` + GA4 `contact`, or `Lead` + `generate_lead` on `/bulk`. Nothing about the address or number is sent. |
+| `src/lib/checkout/razorpay-checkout.ts` (`magicFunnelListener`) | Magic Checkout's `mx-analytics` step events → GA4 / Meta funnel events (table below). Only amounts and step names are forwarded; the payload's phone, email and address never are. |
 | `src/lib/analytics/meta-pixel.ts` / `google-analytics.ts` | The event helpers — one call per semantic event, fanned out from the same spots that already call the Shopify tracker. |
 | `src/components/analytics/{product,collection,search}-view.tsx` | Server pages can't touch `window`, so these `useEffect`-only components fire the view events for all three trackers at once. |
 | `src/lib/analytics/ga-linker.ts` | Appends `?ga_cid=…&ga_sid=…` to the checkout URL so GA4 can join the purchase (fired on Shopify's domain) to the session that earned it. See the custom pixel below. |
@@ -231,12 +233,24 @@ What fires where — every row hits all three trackers unless noted:
 | Collection page | `COLLECTION_VIEW` | `ViewCategory`¹ | `view_item_list` |
 | Search results | `SEARCH_VIEW` | `Search` | `search` + `view_item_list` |
 | Add to cart | `ADD_TO_CART` | `AddToCart` | `add_to_cart` |
+| Cart drawer: + / − / remove | — | `AddToCart` (+ only) | `add_to_cart` / `remove_from_cart` |
+| Opens the cart drawer | — | — | `view_cart` |
+| Taps email / WhatsApp / phone | — | `Contact` (`Lead` on /bulk) | `contact` (`generate_lead` on /bulk) |
 | Clicks "Checkout" | — | `InitiateCheckout` | `begin_checkout` |
-| Enters payment details | native | `AddPaymentInfo`² | `add_payment_info`² |
-| Completes the order | native | `Purchase`² | `purchase`² |
+| Magic: address confirmed | — | — | `add_shipping_info`³ |
+| Magic: taps pay | — | `AddPaymentInfo`³ | `add_payment_info`³ |
+| Magic: payment fails / popup closed | — | — | `checkout_payment_failed` / `checkout_abandoned`³ |
+| Magic or Fastrr order placed | — | `Purchase` | `purchase` (on `/checkout/complete`) |
+| Shopify checkout: payment details | native | `AddPaymentInfo`² | `add_payment_info`² |
+| Shopify checkout: order placed | native | `Purchase`² | `purchase`² |
 
 ¹ A custom event — Meta has no standard one for category pages. ² Fired by the
-Shopify custom pixel, not this app (next section).
+Shopify custom pixel, not this app (next section); only for the Shopify-checkout
+fallback. ³ From Magic Checkout's `mx-analytics` events, once per opening.
+`payment_initiated` is only counted after `payment_page_reached`, because
+Razorpay sends it for UPI while the popup loads, when it draws the QR code.
+Razorpay's own GA / Facebook integrations (Magic Checkout → Settings →
+Analytics Settings) must stay disabled, or these and Purchase double up.
 
 ### The checkout half (`shopify/custom-pixel.js`)
 

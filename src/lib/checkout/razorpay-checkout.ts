@@ -1,6 +1,12 @@
 "use client";
 
 import { GA_MEASUREMENT_ID } from "@/lib/analytics/google-config";
+import {
+  trackGaAddPaymentInfo,
+  trackGaAddShippingInfo,
+  trackGaEvent,
+} from "@/lib/analytics/google-analytics";
+import { trackMetaAddPaymentInfo } from "@/lib/analytics/meta-pixel";
 import type { PurchaseSummary } from "@/lib/analytics/purchase";
 import {
   completeRazorpayCheckout,
@@ -10,9 +16,11 @@ import {
   magicConstructor,
   RAZORPAY_BUSINESS_NAME,
   RAZORPAY_KEY_ID,
+  type MagicAnalyticsEvent,
   type RazorpaySuccess,
 } from "@/lib/checkout/razorpay-config";
 import type { MagicAnalytics } from "@/lib/checkout/razorpay-api";
+import type { Cart } from "@/lib/shopify/types";
 
 /** Where the confirmation page finds the order this tab just placed. */
 export const RAZORPAY_ORDER_STORAGE_KEY = "litwalls:razorpay-order";
@@ -71,6 +79,83 @@ function analyticsContext(): MagicAnalytics {
   }
 }
 
+/**
+ * Turns Magic Checkout's own step events into GA4 and Meta funnel events.
+ *
+ * The InitiateCheckout / begin_checkout before this and the Purchase after it
+ * are sent by the site (start-checkout.ts and the confirmation page). This
+ * fills in what happens inside Razorpay's popup, which our page cannot see
+ * otherwise. Each step is reported once per opening, because Razorpay repeats
+ * some of them (a retried payment, an address picked twice).
+ *
+ * `payment_initiated` is only believed after `payment_page_reached`. Seen on
+ * 2026-12-22: with one-page checkout, Razorpay sends it twice for "upi" while
+ * the popup is still loading, when it draws the UPI QR code, before the
+ * shopper has touched anything. A QR redrawn later (a coupon changing the
+ * total, the QR expiring) can still be counted, so add_payment_info slightly
+ * overstates real intent to pay.
+ *
+ * Only amounts and step names are passed on. The payload also holds the
+ * shopper's phone, email and address, and those never leave this function.
+ * A purchase is never reported from here: Razorpay's docs say not to treat
+ * these events as payment confirmation.
+ */
+function magicFunnelListener(cart: Cart) {
+  const seen = new Set<string>();
+  const once = (step: string) => (seen.has(step) ? false : (seen.add(step), true));
+
+  return (data: MagicAnalyticsEvent) => {
+    try {
+      if (!data?.event) return;
+      const value =
+        typeof data.latestTotal === "number" && data.latestTotal > 0
+          ? data.latestTotal / 100
+          : Number(cart.cost.totalAmount.amount);
+
+      switch (data.event) {
+        // shipping_selected is missing for a returning shopper whose saved
+        // address goes straight to payment, so the address step counts too.
+        case "shipping_selected":
+        case "address_info_submitted":
+          if (once("shipping")) {
+            trackGaAddShippingInfo(
+              cart,
+              value,
+              data.event === "shipping_selected" && typeof data.name === "string" ? data.name : undefined,
+            );
+          }
+          break;
+        case "payment_page_reached":
+          seen.add("payment-page");
+          break;
+        case "payment_initiated":
+          if (seen.has("payment-page") && once("payment")) {
+            const method = typeof data.paymentMethod === "string" ? data.paymentMethod : "unknown";
+            trackGaAddPaymentInfo(cart, value, method);
+            trackMetaAddPaymentInfo(cart, value);
+          }
+          break;
+        case "payment_failed":
+          trackGaEvent("checkout_payment_failed", {
+            reason: String(data.failureReason ?? "unknown").slice(0, 100),
+          });
+          break;
+        case "checkout_abandoned":
+          if (once("abandoned")) {
+            const ms = data.params?.time_in_checkout_ms;
+            trackGaEvent("checkout_abandoned", {
+              seconds_open: typeof ms === "number" ? Math.round(ms / 1000) : 0,
+              last_step: String(data.params?.last_step_reached ?? "unknown").slice(0, 40),
+            });
+          }
+          break;
+      }
+    } catch {
+      // Analytics must never break the checkout.
+    }
+  };
+}
+
 export type RazorpayOpenResult = { ok: true } | { ok: false; reason: string };
 
 /**
@@ -83,10 +168,13 @@ export type RazorpayOpenResult = { ok: true } | { ok: false; reason: string };
  * confirmation page or on an explicit "we have your payment" page.
  */
 export async function openRazorpayCheckout({
+  cart,
   onClose,
 }: {
+  /** The cart the shopper clicked Checkout on, for the funnel events. */
+  cart: Cart;
   onClose?: () => void;
-} = {}): Promise<RazorpayOpenResult> {
+}): Promise<RazorpayOpenResult> {
   const Magic = magicConstructor();
   if (!Magic) return { ok: false, reason: "sdk-not-loaded" };
 
@@ -110,6 +198,11 @@ export async function openRazorpayCheckout({
       },
       modal: { ondismiss: () => onClose?.() },
     });
+    // Registered before open(), as Razorpay requires. A failure here costs the
+    // funnel events, never the checkout.
+    try {
+      razorpay.on?.("mx-analytics", magicFunnelListener(cart));
+    } catch {}
     razorpay.open();
   } catch {
     return { ok: false, reason: "open-threw" };

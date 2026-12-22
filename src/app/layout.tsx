@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Bebas_Neue, Inter } from "next/font/google";
 import { Suspense } from "react";
 
+import { ContactClicks } from "@/components/analytics/contact-clicks";
 import { GoogleAnalytics } from "@/components/analytics/google-analytics";
 import { MetaPixel } from "@/components/analytics/meta-pixel";
 import { ShopifyAnalytics } from "@/components/analytics/shopify-analytics";
@@ -106,6 +107,7 @@ export default async function RootLayout({
           <ShopifyAnalytics />
           <MetaPixel />
           <GoogleAnalytics />
+          <ContactClicks />
         </Suspense>
         <CartProvider>
           <CartLoader />
