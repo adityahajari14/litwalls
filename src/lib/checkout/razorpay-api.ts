@@ -207,9 +207,16 @@ export function verifyPaymentSignature(
  * A standard, key-and-secret authenticated read of the payment, so it does not
  * depend on the Magic store link. Returns null when it cannot be read.
  */
-export async function fetchPayment(
-  paymentId: string,
-): Promise<{ order_id: string | null; status: string; method: string } | null> {
+export type RazorpayPayment = {
+  order_id: string | null;
+  status: string;
+  method: string;
+  /** The shopper's, as given at checkout. Server-only: hashed for Meta's Conversions API, never logged or sent to the browser. */
+  email?: string | null;
+  contact?: string | null;
+};
+
+export async function fetchPayment(paymentId: string): Promise<RazorpayPayment | null> {
   const secret = process.env.RAZORPAY_KEY_SECRET;
   if (!secret) return null;
   try {
@@ -225,7 +232,7 @@ export async function fetchPayment(
       console.error(`Razorpay payment read ${paymentId} → ${response.status}`);
       return null;
     }
-    return (await response.json()) as { order_id: string | null; status: string; method: string };
+    return (await response.json()) as RazorpayPayment;
   } catch (error) {
     console.error(`Razorpay payment read ${paymentId} failed`, error);
     return null;

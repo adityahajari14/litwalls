@@ -270,6 +270,25 @@ identity matching and de-duplication against the `eventID` the custom pixel
 already sets). If you add the channel, delete the `fbq` blocks from the custom
 pixel so Meta doesn't count each purchase twice; keep the pixel for GA4.
 
+### Meta Conversions API (`src/lib/analytics/meta-capi.ts`)
+
+Magic and Fastrr orders also send `Purchase` from the server, so an ad blocker
+or a closed tab doesn't lose the sale. Same `event_id` as the browser's
+`eventID` (the Shopify order id), so Meta keeps one. It goes out after the
+response (`after()`), with the buyer's email, phone, city, state and PIN code
+SHA-256 hashed, plus IP, user agent and the `_fbp` / `_fbc` cookies. The
+Shopify-checkout fallback is not covered (only the custom pixel reports it).
+
+- `META_CAPI_ACCESS_TOKEN` — Events Manager → the pixel → Settings →
+  Conversions API → Generate access token. Server-only; unset turns CAPI off.
+  Redeploy after adding it.
+- `META_CAPI_TEST_EVENT_CODE` — optional, from Events Manager → Test events.
+  While set, every server Purchase goes to Test events only; remove it after
+  checking.
+
+The pixel's traffic permissions allow only `litwalls.in` and its subdomains,
+so events from `litwalls.vercel.app` and localhost are dropped by Meta.
+
 ### Setup checklist
 
 1. **Env vars** (`.env.local`, all public, all already listed in step 4):

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 import { PurchaseTracker } from "@/components/checkout/purchase-tracker";
+import { reportPurchaseToMeta } from "@/lib/analytics/meta-capi";
 import {
   RazorpayConfirmation,
   RazorpayPaymentReceived,
@@ -72,6 +73,10 @@ export default async function CheckoutCompletePage({
   }
 
   const { purchase } = order;
+
+  // The server-side copy of the Purchase PurchaseTracker sends from the
+  // browser. Same event id, so Meta counts it once, reloads included.
+  await reportPurchaseToMeta(purchase, order.shopper).catch(() => {});
 
   return (
     <Container className="flex flex-1 flex-col items-center justify-center py-24 text-center">

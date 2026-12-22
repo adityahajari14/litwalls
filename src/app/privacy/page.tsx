@@ -22,7 +22,7 @@ export default function PrivacyPage() {
     <ProsePage
       title="Privacy policy"
       intro="How we collect, use, share and protect your personal data."
-      updated="2 December 2026"
+      updated="23 December 2026"
     >
       <p>
         This policy applies to litwalls.in, which is operated by {LEGAL_ENTITY}.
@@ -141,6 +141,9 @@ export default function PrivacyPage() {
           <span>
             <strong>Google and Meta:</strong> receive the website usage and
             purchase activity described above through their cookies and tags.
+            When you place an order, our server also tells Meta about the
+            purchase, with your email address and phone number in hashed
+            (scrambled) form, so Meta can match it to the ad you came from.
           </span>
         </li>
       </ul>

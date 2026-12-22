@@ -1,5 +1,6 @@
 "use server";
 
+import { reportPurchaseToMeta } from "@/lib/analytics/meta-capi";
 import type { PurchaseSummary } from "@/lib/analytics/purchase";
 import {
   completeMagicCheckout,
@@ -279,30 +280,39 @@ export async function completeRazorpayCheckout(response: {
       .map((code) => (code!.toUpperCase() === GIFT_CODE ? GIFT_DISCOUNT_ALIAS : code))
       .join("+") || null;
 
+  const purchase: PurchaseSummary = {
+    // The Shopify order id: the Purchase eventID / GA4 transaction_id.
+    orderId: String(completion.id),
+    value: completion.total_amount / 100,
+    currency: "INR",
+    shipping,
+    coupon,
+    items: (cart?.lines.nodes ?? []).map((line) => {
+      const variantId = shopifyVariantId(line.merchandise.id);
+      const { product, title } = line.merchandise;
+      return {
+        variantGid: variantId
+          ? `gid://shopify/ProductVariant/${variantId}`
+          : line.merchandise.id,
+        name: product.title,
+        variant: title && title !== "Default Title" ? title : "",
+        price: Number(line.cost.totalAmount.amount) / line.quantity,
+        quantity: line.quantity,
+      };
+    }),
+  };
+
+  // The server-side copy of the browser's Purchase, sent after this response.
+  // Same event id, so Meta counts the order once.
+  await reportPurchaseToMeta(purchase, {
+    email: payment?.email,
+    phone: payment?.contact,
+  }).catch(() => {});
+
   return {
     ok: true,
     orderNumber: completion.order_id,
     isCod: completion.payment_method === "cod" || (completion.cod_fee ?? 0) > 0,
-    purchase: {
-      // The Shopify order id: the Purchase eventID / GA4 transaction_id.
-      orderId: String(completion.id),
-      value: completion.total_amount / 100,
-      currency: "INR",
-      shipping,
-      coupon,
-      items: (cart?.lines.nodes ?? []).map((line) => {
-        const variantId = shopifyVariantId(line.merchandise.id);
-        const { product, title } = line.merchandise;
-        return {
-          variantGid: variantId
-            ? `gid://shopify/ProductVariant/${variantId}`
-            : line.merchandise.id,
-          name: product.title,
-          variant: title && title !== "Default Title" ? title : "",
-          price: Number(line.cost.totalAmount.amount) / line.quantity,
-          quantity: line.quantity,
-        };
-      }),
-    },
+    purchase,
   };
 }

@@ -1,5 +1,6 @@
 import "server-only";
 
+import type { PurchaseShopper } from "@/lib/analytics/meta-capi";
 import type { PurchaseSummary } from "@/lib/analytics/purchase";
 import { getFastrrOrder, type FastrrOrder } from "@/lib/checkout/fastrr-api";
 import { pincodeDeliveryEstimate } from "@/lib/marketing";
@@ -24,6 +25,11 @@ export type OrderConfirmation = {
    */
   expectedBy: string | null;
   purchase: PurchaseSummary;
+  /**
+   * For Meta's Conversions API only (hashed there). Server-only: never pass
+   * this to a Client Component or render it.
+   */
+  shopper: PurchaseShopper;
 };
 
 const VARIANT_SUMMARIES = /* GraphQL */ `
@@ -134,6 +140,13 @@ export async function getOrderConfirmation(
       shipping: order.shipping_charges ?? 0,
       coupon: order.coupon_codes?.join("+") || null,
       items: order.status === "SUCCESS" ? await describeItems(order) : [],
+    },
+    shopper: {
+      email: order.email ?? order.shipping_address?.email,
+      phone: order.phone ?? order.shipping_address?.phone,
+      city: order.shipping_address?.city,
+      state: order.shipping_address?.state,
+      pincode: order.shipping_address?.pincode,
     },
   };
 }
