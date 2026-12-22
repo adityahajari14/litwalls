@@ -14,7 +14,6 @@ import {
   GIFT_THRESHOLD,
   giftOptionForLine,
   giftPhotoCount,
-  giftHeld,
   giftQualifyingTotal,
   isGiftLine,
   type GiftOption,
@@ -60,10 +59,7 @@ export function GiftCard({
   const gift = cart.lines.nodes.find(isGiftLine);
   const choice = gift ? giftOptionForLine(gift)?.id : (override ?? saved);
   const total = giftQualifyingTotal(cart);
-  // A gift kept while posters were added counts as unlocked even if the
-  // bigger bundle brought the paid total under the threshold.
-  const held = giftHeld(cart);
-  const remaining = held ? 0 : amountToMilestone(total, GIFT_THRESHOLD);
+  const remaining = amountToMilestone(total, GIFT_THRESHOLD);
   const photos = gift ? giftPhotoCount(gift) : 0;
   const money = (amount: number) =>
     formatMoney({ amount: String(amount), currencyCode: currency });
@@ -91,7 +87,7 @@ export function GiftCard({
           {GIFT_PHOTOS} free photo prints
         </h3>
         <span className={styles.rewardCount}>
-          {held ? "Unlocked" : `${money(total)} / ${money(GIFT_THRESHOLD)}`}
+          {money(total)} / {money(GIFT_THRESHOLD)}
         </span>
       </div>
 
@@ -120,10 +116,10 @@ export function GiftCard({
         aria-label="Progress toward the free gift"
         aria-valuemin={0}
         aria-valuemax={GIFT_THRESHOLD}
-        aria-valuenow={held ? GIFT_THRESHOLD : Math.min(total, GIFT_THRESHOLD)}
+        aria-valuenow={Math.min(total, GIFT_THRESHOLD)}
         className={styles.rewardTrack}
       >
-        <span style={{ width: `${held ? 100 : milestoneProgress(total, GIFT_THRESHOLD) * 100}%` }} />
+        <span style={{ width: `${milestoneProgress(total, GIFT_THRESHOLD) * 100}%` }} />
       </div>
 
       <div className={styles.giftChoices} role="group" aria-label="Choose your free prints">

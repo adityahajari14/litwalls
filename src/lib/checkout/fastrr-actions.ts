@@ -15,7 +15,7 @@ import {
 import { giftNeedsPhotos } from "@/lib/offers";
 import {
   getCart,
-  removeCartLines,
+  removeGiftLines,
   syncCartDiscounts,
   withoutUnearnedGift,
 } from "@/lib/shopify/cart";
@@ -59,7 +59,7 @@ export async function createFastrrCheckout(): Promise<FastrrCheckoutResult> {
     // The cart asks for the gift's photos before checkout; a shopper who went
     // on without them has chosen not to have it, and it cannot be printed.
     const unprintedGift = giftNeedsPhotos(cart);
-    if (unprintedGift) cart = await removeCartLines(cart.id, [unprintedGift.id]);
+    if (unprintedGift) cart = await removeGiftLines(cart, [unprintedGift]);
 
     const eligibility = fastrrEligibility(cart);
     if (!eligibility.eligible) {

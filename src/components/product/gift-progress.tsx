@@ -3,7 +3,7 @@
 import { useCart } from "@/components/cart/cart-provider";
 import { amountToMilestone, milestoneProgress } from "@/lib/marketing";
 import { formatMoney } from "@/lib/money";
-import { GIFT_THRESHOLD, giftHeld, giftQualifyingTotal } from "@/lib/offers";
+import { GIFT_THRESHOLD, giftQualifyingTotal } from "@/lib/offers";
 
 /**
  * Shows progress within the gift offer when there is a qualifying cart amount
@@ -13,8 +13,6 @@ export function GiftProgress() {
   const { cart } = useCart();
 
   if (!cart || cart.cost.totalAmount.currencyCode !== "INR") return null;
-  // Already in the cart and kept while posters are added: nothing to go.
-  if (giftHeld(cart)) return null;
 
   const amount = giftQualifyingTotal(cart);
   if (amount <= 0) return null;

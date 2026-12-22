@@ -18,13 +18,13 @@ import {
   giftOfferLive,
   giftVariant,
   removeCartLines,
+  removeGiftLines,
   setCartId,
   setGiftChoice,
   setGiftDeclined,
   syncCartDiscounts,
   updateCartLines,
   withoutArtlessCustomLines,
-  syncGiftFloor,
   withoutChargedGift,
   type CartLineInput,
 } from "@/lib/shopify/cart";
@@ -39,10 +39,10 @@ import {
 } from "@/lib/custom-poster";
 import {
   GIFT_ATTRIBUTE,
-  GIFT_FLOOR_ATTRIBUTE,
   GIFT_PHOTOS,
   giftPhotos,
   GIFT_OPTIONS,
+  giftLineAttributes,
   isGiftLine,
   MANAGED_DISCOUNT_CODES,
   qualifiesForGift,
@@ -61,9 +61,7 @@ export type CartActionResult = { ok: true } | { ok: false; message: string };
  * because its threshold counts what is paid after those discounts. If that
  * adds or removes the gift, the codes are settled once more so its own code
  * follows it. The gift is never counted toward a bundle, so that second pass
- * cannot change Shopify's ruling on the bundles. Last, the gift floor marker
- * is brought up to date, so that adding a poster to a cart that holds the gift
- * keeps it even where the bigger bundle lowers what is paid (giftHeld).
+ * cannot change Shopify's ruling on the bundles.
  *
  * Before either, any custom print that has lost — or never had — its artwork
  * is taken out (see artlessCustomLines). Doing it here means a cart that got
@@ -81,7 +79,7 @@ async function reconcileCart(cart: Cart): Promise<void> {
     const withGift = await enforceGift(withCodes);
     const settled =
       withGift === withCodes ? withGift : await syncCartDiscounts(withGift);
-    await syncGiftFloor(await withoutChargedGift(settled));
+    await withoutChargedGift(settled);
   } catch (error) {
     console.error("Cart reconcile failed", error);
   }
@@ -197,12 +195,17 @@ export async function removeItem(lineId: string): Promise<CartActionResult> {
     if (!cartId) return { ok: false, message: "Your cart has expired." };
 
     const before = await getCart();
-    const cart = await removeCartLines(cartId, [lineId]);
+    const gift = before?.lines.nodes.find(
+      (line) => line.id === lineId && isGiftLine(line),
+    );
 
-    // Taking the gift out is a choice; don't put it straight back.
-    if (before?.lines.nodes.some((line) => line.id === lineId && isGiftLine(line))) {
-      await setGiftDeclined(true);
-    }
+    // Taking the gift out is a choice; don't put it straight back. Its photos
+    // are kept for when the customer picks it again.
+    const cart =
+      before && gift
+        ? await removeGiftLines(before, [gift])
+        : await removeCartLines(cartId, [lineId]);
+    if (gift) await setGiftDeclined(true);
 
     await reconcileCart(cart);
     revalidatePath("/", "layout");
@@ -228,13 +231,8 @@ export async function fetchCart() {
     if (!cart) return cart;
 
     const gifts = cart.lines.nodes.filter(isGiftLine);
-    // A held gift with no floor marker (a cart from before the marker) gets
-    // one now, before the next added poster is measured without it.
     const giftWrong =
-      gifts.length > 1 ||
-      (gifts.length === 1 && !qualifiesForGift(cart)) ||
-      (gifts.length === 1 &&
-        !cart.attributes.some((a) => a.key === GIFT_FLOOR_ATTRIBUTE));
+      gifts.length > 1 || (gifts.length === 1 && !qualifiesForGift(cart));
     const managed = new Set(MANAGED_DISCOUNT_CODES);
     const typedCode = cart.discountCodes.some(
       (discount) => !managed.has(discount.code),
@@ -546,10 +544,8 @@ export async function setGiftPreference(id: string): Promise<CartActionResult> {
         (line) =>
           isGiftLine(line) && line.merchandise.product.handle !== option.handle,
       );
-      // Swap the pack inside the gift's own line rather than removing it and
-      // letting the reconcile add the new one: a gift kept only because
-      // posters were added (giftHeld) needs a gift line to stay held, and
-      // would not be added back on what the order pays.
+      // Swap the pack inside the gift's own line, in one step, rather than
+      // removing it and letting the reconcile add the new one.
       const variant = other.length > 0 ? await giftVariant(option) : null;
       const [swap, ...rest] = variant ? other : [];
       if (swap && variant) {
@@ -643,18 +639,7 @@ export async function setGiftPhotos(
       }
     }
 
-    const attributes: Attribute[] = [{ key: GIFT_ATTRIBUTE, value: "1" }];
-    final.forEach(({ url, crop }, index) => {
-      attributes.push({ key: numbered(CUSTOM_ART_ATTRIBUTE, index), value: url });
-
-      const note = crop?.trim();
-      if (note) {
-        attributes.push({
-          key: numbered(CUSTOM_CROP_ATTRIBUTE, index),
-          value: note.slice(0, 200),
-        });
-      }
-    });
+    const attributes = giftLineAttributes(final);
 
     await reconcileCart(
       await updateCartLines(cart.id, [{ id: gift.id, attributes }]),

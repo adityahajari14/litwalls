@@ -16,14 +16,15 @@ import {
   bundleQuantities,
   DEFAULT_GIFT_OPTION,
   earnedDiscountCodes,
-  GIFT_ATTRIBUTE,
   GIFT_CHOICE_COOKIE,
   GIFT_CODE,
   GIFT_DECLINED_COOKIE,
-  GIFT_FLOOR_ATTRIBUTE,
   GIFT_OPTIONS,
-  giftFullValue,
+  GIFT_SAVED_PHOTOS_ATTRIBUTE,
+  giftLineAttributes,
+  giftPhotos,
   isGiftLine,
+  savedGiftPhotos,
   qualifiesForGift,
   type GiftOption,
 } from "@/lib/offers";
@@ -379,58 +380,90 @@ export async function enforceGift(cart: Cart): Promise<Cart> {
   const qualifies = qualifiesForGift(cart);
   const keep = qualifies ? gifts[0] : undefined;
 
-  const extra = gifts.filter((line) => line !== keep).map((line) => line.id);
-  if (extra.length > 0) cart = await removeCartLines(cart.id, extra);
+  const extra = gifts.filter((line) => line !== keep);
+  if (extra.length > 0) cart = await removeGiftLines(cart, extra);
 
   if (keep && keep.quantity !== 1) {
     cart = await updateCartLines(cart.id, [{ id: keep.id, quantity: 1 }]);
   }
 
   if (!keep && qualifies && !(await giftDeclined()) && (await giftOfferLive())) {
-    const variant = await giftVariant(await getGiftChoice());
+    // Photos saved when the gift last left the cart come back with it, on the
+    // pack they were for (the two print in different shapes).
+    const saved = savedGiftPhotos(cart);
+    const option =
+      GIFT_OPTIONS.find((entry) => entry.handle === saved?.handle) ??
+      (await getGiftChoice());
+    const variant = await giftVariant(option);
     if (variant) {
+      const photos = saved?.handle === option.handle ? saved.photos : [];
       cart = await addCartLines(cart.id, [
         {
           merchandiseId: variant.id,
           quantity: 1,
-          attributes: [{ key: GIFT_ATTRIBUTE, value: "1" }],
+          attributes: giftLineAttributes(photos),
         },
       ]);
+      if (photos.length > 0) cart = await setSavedGiftPhotos(cart, null);
     }
   }
 
   return cart;
 }
 
-/**
- * Records the cart's full-price value while it holds the gift, and clears the
- * record once it doesn't — the marker giftHeld (offers.ts) measures against.
- * Runs last in every reconcile, so the marker always reflects the cart as the
- * customer last left it: adding a poster raises it, taking one out lowers it
- * only if the order still earns the gift on what it pays.
- */
-export async function syncGiftFloor(cart: Cart): Promise<Cart> {
-  const current = cart.attributes.find(
-    (attribute) => attribute.key === GIFT_FLOOR_ATTRIBUTE,
-  )?.value;
-  const next = cart.lines.nodes.some(isGiftLine)
-    ? String(giftFullValue(cart))
-    : undefined;
-  if (current === next) return cart;
-
+/** Writes (or, with null, clears) the photos put aside for the gift. */
+async function setSavedGiftPhotos(
+  cart: Cart,
+  saved: { handle: string; photos: ReturnType<typeof giftPhotos> } | null,
+): Promise<Cart> {
   const others = cart.attributes.filter(
-    (attribute) => attribute.key !== GIFT_FLOOR_ATTRIBUTE,
+    (attribute) => attribute.key !== GIFT_SAVED_PHOTOS_ATTRIBUTE,
   );
+  if (!saved && others.length === cart.attributes.length) return cart;
+
   return updateCartAttributes(
     cart.id,
-    next === undefined ? others : [...others, { key: GIFT_FLOOR_ATTRIBUTE, value: next }],
+    saved
+      ? [...others, { key: GIFT_SAVED_PHOTOS_ATTRIBUTE, value: JSON.stringify(saved) }]
+      : others,
+  );
+}
+
+/**
+ * Takes gift lines out of the cart, first putting aside the photos of the one
+ * with the most, so they return if the gift does (enforceGift). Every path
+ * that removes the gift goes through here. Saving is best effort: a failure
+ * must not keep a gift the order hasn't earned in the cart.
+ */
+export async function removeGiftLines(
+  cart: Cart,
+  lines: CartLine[],
+): Promise<Cart> {
+  const withPhotos = lines
+    .map((line) => ({ line, photos: giftPhotos(line) }))
+    .filter(({ photos }) => photos.length > 0)
+    .sort((a, b) => b.photos.length - a.photos.length)[0];
+
+  if (withPhotos) {
+    try {
+      cart = await setSavedGiftPhotos(cart, {
+        handle: withPhotos.line.merchandise.product.handle,
+        photos: withPhotos.photos,
+      });
+    } catch (error) {
+      console.error("Couldn't save the gift's photos", error);
+    }
+  }
+
+  return removeCartLines(
+    cart.id,
+    lines.map((line) => line.id),
   );
 }
 
 /**
  * The ₹798 rule, checked once more as checkout starts: a gift the order has
- * not earned (on what it pays after bundles) and is not holding (giftHeld)
- * comes out, and its code with it. The cart normally never gets here — every
+ * not earned (on what it pays after bundles) comes out, and its code with it. The cart normally never gets here — every
  * change and every read reconciles — so this guards a cart that was changed
  * some other way between the last read and the checkout button.
  */
@@ -438,11 +471,7 @@ export async function withoutUnearnedGift(cart: Cart): Promise<Cart> {
   const gifts = cart.lines.nodes.filter(isGiftLine);
   if (gifts.length === 0 || qualifiesForGift(cart)) return cart;
 
-  const without = await removeCartLines(
-    cart.id,
-    gifts.map((line) => line.id),
-  );
-  return syncCartDiscounts(without);
+  return syncCartDiscounts(await removeGiftLines(cart, gifts));
 }
 
 /**
@@ -460,5 +489,5 @@ export async function withoutChargedGift(cart: Cart): Promise<Cart> {
   if (codeApplies) return cart;
 
   console.warn("Free gift was charged; removed it", cart.discountCodes);
-  return removeCartLines(cart.id, [gift.id]);
+  return removeGiftLines(cart, [gift]);
 }

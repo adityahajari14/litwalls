@@ -14,7 +14,7 @@
 import { bundleLadderFor } from "@/lib/bundle-ladder.mjs";
 import { CUSTOM_ART_ATTRIBUTE, CUSTOM_CROP_ATTRIBUTE } from "@/lib/custom-poster";
 import { ENTRY_PRICE } from "@/lib/pricing";
-import type { Cart, CartLine } from "@/lib/shopify/types";
+import type { Attribute, Cart, CartLine } from "@/lib/shopify/types";
 
 /**
  * Must match the "Free shipping" rate's minimum in Shopify's Settings →
@@ -217,6 +217,65 @@ export function giftPhotos(line: CartLine): SavedGiftPhoto[] {
   );
 }
 
+/**
+ * The line attributes for a gift pack printed from these photos: the gift
+ * marker, then "Artwork", "Artwork 2" … with a "Crop n" note where one exists.
+ */
+export function giftLineAttributes(photos: SavedGiftPhoto[]): Attribute[] {
+  const attributes: Attribute[] = [{ key: GIFT_ATTRIBUTE, value: "1" }];
+  const numbered = (key: string, index: number) =>
+    index === 0 ? key : `${key} ${index + 1}`;
+
+  photos.forEach(({ url, crop }, index) => {
+    attributes.push({ key: numbered(CUSTOM_ART_ATTRIBUTE, index), value: url });
+
+    const note = crop?.trim();
+    if (note) {
+      attributes.push({
+        key: numbered(CUSTOM_CROP_ATTRIBUTE, index),
+        value: note.slice(0, 200),
+      });
+    }
+  });
+
+  return attributes;
+}
+
+/** Photos put aside when the gift left the cart, and which pack they were for. */
+export type SavedGift = { handle: string; photos: SavedGiftPhoto[] };
+
+/**
+ * Reads GIFT_SAVED_PHOTOS_ATTRIBUTE. Anything that doesn't look like what
+ * saveGiftPhotos wrote is ignored rather than trusted: only https addresses
+ * come back, at most GIFT_PHOTOS of them.
+ */
+export function savedGiftPhotos(cart: Cart): SavedGift | null {
+  const raw = cart.attributes?.find(
+    (attribute) => attribute.key === GIFT_SAVED_PHOTOS_ATTRIBUTE,
+  )?.value;
+  if (!raw) return null;
+
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (typeof parsed !== "object" || parsed === null) return null;
+    const { handle, photos } = parsed as Record<string, unknown>;
+    if (typeof handle !== "string" || !Array.isArray(photos)) return null;
+
+    const clean = photos.flatMap((photo): SavedGiftPhoto[] => {
+      if (typeof photo !== "object" || photo === null) return [];
+      const { url, crop } = photo as Record<string, unknown>;
+      if (typeof url !== "string" || !url.startsWith("https://")) return [];
+      return [typeof crop === "string" && crop ? { url, crop } : { url }];
+    });
+
+    return clean.length > 0
+      ? { handle, photos: clean.slice(0, GIFT_PHOTOS) }
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 export function giftPhotoCount(line: CartLine): number {
   return giftPhotos(line).length;
 }
@@ -237,52 +296,18 @@ export function giftQualifyingTotal(cart: Cart): number {
 }
 
 /**
- * Hidden cart attribute: the full-price value of everything except the gift,
- * as it stood the last time the cart kept the gift. See giftHeld.
+ * Hidden cart attribute holding the photos of a gift that came out of the
+ * cart, so they come back with it (see enforceGift in shopify/cart.ts).
  */
-export const GIFT_FLOOR_ATTRIBUTE = "_gift_floor";
-
-/** Everything except the gift, at full price, before any bundle discount. */
-export function giftFullValue(cart: Cart): number {
-  return cart.lines.nodes
-    .filter((line) => !isGiftLine(line))
-    .reduce((sum, line) => sum + Number(line.cost.subtotalAmount.amount), 0);
-}
-
-function giftFloor(cart: Cart): number | null {
-  const value = cart.attributes?.find(
-    (attribute) => attribute.key === GIFT_FLOOR_ATTRIBUTE,
-  )?.value;
-  const floor = value ? Number(value) : NaN;
-  return Number.isFinite(floor) ? floor : null;
-}
+export const GIFT_SAVED_PHOTOS_ATTRIBUTE = "_gift_photos";
 
 /**
- * True while a gift already in the cart is kept only because nothing has been
- * taken out since it was earned.
- *
- * Bundle rungs make "what you pay" jump down when a poster is added: nine ₹149
- * posters pay ₹894, ten pay ₹745 under buy 5 get 5. Measured on the paid total
- * alone, adding a poster would take the gift away. So once the gift is in, the
- * cart records its full-price value (GIFT_FLOOR_ATTRIBUTE, kept current by
- * reconcileCart) and keeps the gift for as long as that value has not gone
- * down. Taking anything out drops back to the paid-total rule.
- */
-export function giftHeld(cart: Cart): boolean {
-  const floor = giftFloor(cart);
-  return (
-    floor !== null &&
-    cart.lines.nodes.some(isGiftLine) &&
-    giftFullValue(cart) >= floor
-  );
-}
-
-/**
- * The order earns the gift at GIFT_THRESHOLD paid after bundle discounts, and
- * keeps one it already has while posters are only being added (giftHeld).
+ * The gift is in the cart only while the order pays GIFT_THRESHOLD or more
+ * after bundle discounts. A poster added that moves the cart to a bigger
+ * bundle can bring it under, and then the gift comes out (its photos kept).
  */
 export function qualifiesForGift(cart: Cart): boolean {
-  return giftQualifyingTotal(cart) >= GIFT_THRESHOLD || giftHeld(cart);
+  return giftQualifyingTotal(cart) >= GIFT_THRESHOLD;
 }
 
 /**

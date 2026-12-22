@@ -21,7 +21,7 @@ import {
   artlessCustomLines,
   clearCartId,
   getCart,
-  removeCartLines,
+  removeGiftLines,
   syncCartDiscounts,
   withoutUnearnedGift,
 } from "@/lib/shopify/cart";
@@ -150,7 +150,7 @@ export async function createRazorpayCheckout(
     // dropped because it cannot be printed.
     cart = await withoutUnearnedGift(await syncCartDiscounts(cart));
     const unprintedGift = giftNeedsPhotos(cart);
-    if (unprintedGift) cart = await removeCartLines(cart.id, [unprintedGift.id]);
+    if (unprintedGift) cart = await removeGiftLines(cart, [unprintedGift]);
 
     if (cart.lines.nodes.length === 0) return { ok: false, reason: "empty-cart" };
     if (Number(cart.cost.totalAmount.amount) <= 0) return { ok: false, reason: "zero-total" };
