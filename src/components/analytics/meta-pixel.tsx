@@ -1,15 +1,22 @@
 "use client";
 
 import Script from "next/script";
-import { usePathname, useSearchParams } from "next/navigation";
-import { useEffect, useRef } from "react";
 
 import { META_PIXEL_ID, isMetaPixelConfigured } from "@/lib/analytics/meta-config";
-import { trackMetaPageView } from "@/lib/analytics/meta-pixel";
 
 /**
  * Meta Pixel base install — renders nothing itself beyond the script and its
  * <noscript> fallback.
+ *
+ * Page views: the inline `fbq('track', 'PageView')` below sends the first one.
+ * Every navigation after that is sent by fbevents itself, which watches
+ * pushState / replaceState and fires a PageView when the URL changes. It must
+ * be left on (no `fbq.disablePushState = true`): fbevents drops any further
+ * `fbq('track', 'PageView')` call for a pixel that has already sent one,
+ * unless it comes from that history watcher. From 2026-12-17 to 2026-12-23 the
+ * watcher was off and this component sent its own PageView per route, and
+ * Meta silently dropped every one of them (seen in Events Manager → Test
+ * events, and in fbevents' `allowDuplicatePageViews` check).
  *
  * Deliberately unconditional: unlike ShopifyAnalytics, this does not check
  * HAS_USER_CONSENT. If that needs to change, gate the whole component here
@@ -17,30 +24,6 @@ import { trackMetaPageView } from "@/lib/analytics/meta-pixel";
  * so there is exactly one place that decides whether Meta ever loads at all.
  */
 export function MetaPixel() {
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
-  const lastTracked = useRef<string | null>(null);
-
-  const search = searchParams.toString();
-
-  useEffect(() => {
-    if (!isMetaPixelConfigured() || !pathname) return;
-
-    // The base script's own inline call already fires PageView for the very
-    // first load; this effect only needs to cover navigations after that. The
-    // guard mirrors ShopifyAnalytics — a re-render at the same URL is not a
-    // new page view.
-    const url = search ? `${pathname}?${search}` : pathname;
-    if (lastTracked.current === null) {
-      lastTracked.current = url;
-      return;
-    }
-    if (lastTracked.current === url) return;
-    lastTracked.current = url;
-
-    trackMetaPageView();
-  }, [pathname, search]);
-
   if (!isMetaPixelConfigured()) return null;
 
   return (
@@ -59,9 +42,6 @@ export function MetaPixel() {
           if(b.readyState==='complete'){setTimeout(go,0)}
           else{f.addEventListener('load',function(){setTimeout(go,0)})}}(window, document,'script',
           'https://connect.facebook.net/en_US/fbevents.js');
-          // Left on, fbevents sends its own PageView on every pushState and
-          // replaceState. Route changes are reported below instead, once each.
-          fbq.disablePushState = true;
           fbq('init', '${META_PIXEL_ID}');
           fbq('track', 'PageView');
         `}

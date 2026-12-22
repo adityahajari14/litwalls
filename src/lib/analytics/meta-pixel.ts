@@ -28,17 +28,6 @@ function fbq(...args: unknown[]) {
 }
 
 /**
- * Fired once per client-side navigation by MetaPixel — mirrors what the base
- * install's own inline `fbq('track', 'PageView')` does for the very first
- * load, but that call only runs once at script-insertion time, so every route
- * change after that needs its own call or Meta only ever sees one page view
- * per session.
- */
-export function trackMetaPageView() {
-  fbq("track", "PageView");
-}
-
-/**
  * ViewContent — the PDP counterpart of Shopify's PRODUCT_VIEW and GA4's
  * view_item. This is the event Meta's dynamic-ads retargeting keys on, so the
  * content_ids here must match the ids in the catalog feed (per-variant, see
