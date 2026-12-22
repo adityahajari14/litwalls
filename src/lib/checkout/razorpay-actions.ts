@@ -68,9 +68,12 @@ const RAZORPAY_COUPON_NAMES: Record<string, string> = {
   BUY5GET5FREE: "BUY 5 GET 5 FREE (SINGLE POSTERS)",
   BUY6GET12FREE: "BUY 6 GET 12 FREE (SINGLE POSTERS)",
   BUY10GET26FREE: "BUY 10 GET 26 FREE (SINGLE POSTERS)",
-  // The gift's Shopify title. Razorpay shows this name, never the code, and
-  // the browser only ever receives this name (see GIFT_CODE).
-  [GIFT_CODE]: "FREE PHOTO PRINTS",
+  // Razorpay names a coupon after the Shopify title it had when Razorpay first
+  // synced it, and does not follow a later rename: renaming the gift's title
+  // to "FREE PHOTO PRINTS" left Razorpay's coupon named after the code, and
+  // sending the new name dropped the gift (verified live 2026-12-22). So the
+  // gift goes by the name Razorpay actually has, which is the code itself.
+  [GIFT_CODE]: GIFT_CODE,
 };
 
 /**
