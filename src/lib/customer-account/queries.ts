@@ -137,6 +137,59 @@ export const GET_ORDER = /* GraphQL */ `
   ${MONEY}
 `;
 
+/**
+ * The order with only the fields the orders list already reads (and that are
+ * known to work), for when GET_ORDER is refused: the page still shows the
+ * order, just without per-line prices, notes and tracking.
+ */
+export const GET_ORDER_BASIC = /* GraphQL */ `
+  query GetOrderBasic($id: ID!) {
+    order(id: $id) {
+      id
+      name
+      processedAt
+      cancelledAt
+      financialStatus
+      fulfillmentStatus
+      statusPageUrl
+      totalPrice {
+        amount
+        currencyCode
+      }
+      fulfillments(first: 1, sortKey: CREATED_AT, reverse: true) {
+        nodes {
+          latestShipmentStatus
+        }
+      }
+      lineItems(first: 100) {
+        nodes {
+          title
+          quantity
+          image {
+            url
+            altText
+          }
+        }
+      }
+    }
+  }
+`;
+
+/**
+ * TEMPORARY (Dec 2026): GET_ORDER came back 400 in production. Each probe asks
+ * for one part of it, so the log shows which part Shopify refuses. Remove with
+ * the fix.
+ */
+export const ORDER_PROBES: Record<string, string> = {
+  root: `query P($id: ID!) { order(id: $id) { id } }`,
+  totals: `query P($id: ID!) { order(id: $id) { subtotal { amount } totalShipping { amount } discountInformation { totalDiscounts { amount } } } }`,
+  address: `query P($id: ID!) { order(id: $id) { shippingAddress { formatted(withName: true) } } }`,
+  lineFields: `query P($id: ID!) { order(id: $id) { lineItems(first: 100) { nodes { id variantTitle variantId totalPrice { amount } } } } }`,
+  lineAttributes: `query P($id: ID!) { order(id: $id) { lineItems(first: 100) { nodes { customAttributes { key value } } } } }`,
+  fulfillments: `query P($id: ID!) { order(id: $id) { fulfillments(first: 10, sortKey: CREATED_AT, reverse: true) { nodes { status latestShipmentStatus estimatedDeliveryAt trackingInformation { company number url } } } } }`,
+  fragment: `query P($id: ID!) { order(id: $id) { totalPrice { ...Money } } } fragment Money on MoneyV2 { amount currencyCode }`,
+};
+
 export const GET_PROFILE = /* GraphQL */ `
   query GetProfile {
     customer {

@@ -210,12 +210,14 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
                   <dd>−{formatMoney({ amount: String(discount), currencyCode: order.totalPrice.currencyCode })}</dd>
                 </div>
               ) : null}
-              <div className="flex justify-between gap-4 text-ink-700">
-                <dt>Shipping and fees</dt>
-                <dd>
-                  {Number(order.totalShipping.amount) > 0 ? formatMoney(order.totalShipping) : "Free"}
-                </dd>
-              </div>
+              {order.totalShipping ? (
+                <div className="flex justify-between gap-4 text-ink-700">
+                  <dt>Shipping and fees</dt>
+                  <dd>
+                    {Number(order.totalShipping.amount) > 0 ? formatMoney(order.totalShipping) : "Free"}
+                  </dd>
+                </div>
+              ) : null}
               <div className="mt-1 flex justify-between gap-4 border-t border-ink-100 pt-3 text-base font-semibold text-ink-950">
                 <dt>Total</dt>
                 <dd>{formatMoney(order.totalPrice)}</dd>

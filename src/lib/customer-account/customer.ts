@@ -1,7 +1,17 @@
 import "server-only";
 
-import { customerAccountFetch, NotAuthenticatedError } from "@/lib/customer-account/client";
-import { GET_CUSTOMER, GET_ORDER, GET_PROFILE } from "@/lib/customer-account/queries";
+import {
+  CustomerAccountError,
+  customerAccountFetch,
+  NotAuthenticatedError,
+} from "@/lib/customer-account/client";
+import {
+  GET_CUSTOMER,
+  GET_ORDER,
+  GET_ORDER_BASIC,
+  GET_PROFILE,
+  ORDER_PROBES,
+} from "@/lib/customer-account/queries";
 
 export type OrderLineItem = {
   title: string;
@@ -64,7 +74,8 @@ export type OrderDetail = {
   fulfillmentStatus: string | null;
   statusPageUrl: string;
   subtotal: Money | null;
-  totalShipping: Money;
+  /** Null when only the basic order could be read. */
+  totalShipping: Money | null;
   totalPrice: Money;
   discountInformation: { totalDiscounts: Money | null } | null;
   shippingAddress: { formatted: string[] } | null;
@@ -91,15 +102,65 @@ export function orderPathId(id: string): string {
  */
 export async function getOrder(pathId: string): Promise<OrderDetail | null> {
   if (!/^\d{1,20}$/.test(pathId)) return null;
+  const id = `gid://shopify/Order/${pathId}`;
   try {
-    const data = await customerAccountFetch<{ order: OrderDetail | null }>(GET_ORDER, {
-      id: `gid://shopify/Order/${pathId}`,
-    });
+    const data = await customerAccountFetch<{ order: OrderDetail | null }>(GET_ORDER, { id });
     return data.order;
   } catch (error) {
     if (error instanceof NotAuthenticatedError) return null;
-    throw error;
+    if (!(error instanceof CustomerAccountError)) throw error;
+    console.error(`[account] order query refused, showing the basic order: ${error.message}`);
+    await logOrderProbes(id);
+    return getBasicOrder(id);
   }
+}
+
+type BasicOrder = Omit<CustomerOrder, "lineItems"> & { lineItems: { nodes: OrderLineItem[] } };
+
+/** The order as the orders list reads it, shaped like the full order with the gaps empty. */
+async function getBasicOrder(id: string): Promise<OrderDetail | null> {
+  const { order } = await customerAccountFetch<{ order: BasicOrder | null }>(GET_ORDER_BASIC, { id });
+  if (!order) return null;
+  return {
+    ...order,
+    subtotal: null,
+    totalShipping: null,
+    discountInformation: null,
+    shippingAddress: null,
+    lineItems: {
+      nodes: order.lineItems.nodes.map((line, index) => ({
+        ...line,
+        id: `${order.id}-${index}`,
+        variantTitle: null,
+        variantId: null,
+        totalPrice: null,
+        customAttributes: [],
+      })),
+    },
+    fulfillments: {
+      nodes: order.fulfillments.nodes.map((entry) => ({
+        status: null,
+        latestShipmentStatus: entry.latestShipmentStatus,
+        estimatedDeliveryAt: null,
+        trackingInformation: [],
+      })),
+    },
+  };
+}
+
+/** TEMPORARY: logs which part of GET_ORDER Shopify refuses (see ORDER_PROBES). */
+async function logOrderProbes(id: string) {
+  const results = await Promise.all(
+    Object.entries(ORDER_PROBES).map(async ([name, query]) => {
+      try {
+        await customerAccountFetch(query, { id });
+        return `${name}: ok`;
+      } catch (error) {
+        return `${name}: ${error instanceof Error ? error.message : "failed"}`;
+      }
+    }),
+  );
+  console.error(`[account] order probes: ${results.join(" | ")}`);
 }
 
 export type SavedAddress = {

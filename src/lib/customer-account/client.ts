@@ -48,8 +48,24 @@ export async function customerAccountFetch<T>(
   });
 
   if (!response.ok) {
+    // Shopify explains a refused query in the body; keep it (and the request
+    // id Shopify support asks for) so the log says what actually went wrong.
+    const text = await response.text().catch(() => "");
+    let reason = text.slice(0, 500);
+    try {
+      const parsed = JSON.parse(text) as GraphQLResponse<unknown>;
+      if (Array.isArray(parsed.errors) && parsed.errors.length) {
+        reason = parsed.errors.map((error) => error.message).join("; ");
+      }
+    } catch {
+      // Not JSON: keep the raw text.
+    }
+    const requestId = response.headers.get("x-request-id");
     throw new CustomerAccountError(
-      `Customer Account API returned ${response.status} ${response.statusText}`,
+      `Customer Account API returned ${response.status} ${response.statusText}` +
+        (reason ? `: ${reason}` : "") +
+        (requestId ? ` (request ${requestId})` : ""),
+      text,
     );
   }
 
