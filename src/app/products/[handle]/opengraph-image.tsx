@@ -48,7 +48,10 @@ export default async function Image({
 }) {
   const { handle } = await params;
   const [product, fonts] = await Promise.all([
-    getProduct(handle),
+    // A day, not the catalogue's hour: each card is a ~300 KB PNG drawn on
+    // the server, so every redraw costs CPU and ISR writes. A product edit
+    // still redraws it at once (the webhook refreshes `product:<handle>`).
+    getProduct(handle, { revalidate: 60 * 60 * 24 }),
     loadOgFonts(),
   ]);
 

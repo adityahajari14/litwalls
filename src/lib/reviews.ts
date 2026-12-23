@@ -25,8 +25,12 @@ import { splitReviewVideo } from "@/lib/review-media";
 
 const API = "https://api.judge.me/api/v1";
 
-/** Reviews change slowly and a stale one is harmless; a slow PDP is not. */
-const REVIEWS_REVALIDATE = 60 * 30;
+/**
+ * Reviews change slowly and a stale one is harmless; a slow PDP is not. No
+ * shorter than the catalogue window (shopify/products.ts): the product page
+ * is rebuilt as often as its shortest fetch window.
+ */
+const REVIEWS_REVALIDATE = 60 * 60;
 
 export type Review = {
   id: number;

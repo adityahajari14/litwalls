@@ -29,8 +29,15 @@ import {
   type Product,
 } from "@/lib/shopify/types";
 
-/** Catalogue data changes rarely; a short window keeps pages fast but fresh. */
-const CATALOGUE_REVALIDATE = 60 * 10;
+/**
+ * Catalogue data changes rarely. Edits in Shopify reach a product's own page
+ * at once through the catalogue webhook (api/fastrr/catalog-webhook), so this
+ * window only bounds how stale a listing can get. Each page rebuild is a
+ * billed Vercel ISR write (about 85 units for a product page), and a page is
+ * rebuilt as often as its shortest fetch window, so keep every window that a
+ * page reads at least this long.
+ */
+const CATALOGUE_REVALIDATE = 60 * 60;
 
 export type ProductSortKey =
   | "BEST_SELLING"
@@ -245,12 +252,15 @@ export async function searchProducts(term: string, first = 48): Promise<Product[
   }
 }
 
-export async function getProduct(handle: string): Promise<Product | null> {
+export async function getProduct(
+  handle: string,
+  { revalidate = CATALOGUE_REVALIDATE }: { revalidate?: number } = {},
+): Promise<Product | null> {
   const data = await storefront<{ product: Product | null }>(
     GET_PRODUCT_BY_HANDLE,
     {
       variables: { handle },
-      revalidate: CATALOGUE_REVALIDATE,
+      revalidate,
       tags: ["products", `product:${handle}`],
     },
   );
@@ -615,6 +625,7 @@ export async function getAllCollectionProducts(handle: string, options: {
  */
 export async function getVariantQuantities(
   variantIds: string[],
+  handle?: string,
 ): Promise<Record<string, number | null>> {
   const result: Record<string, number | null> = {};
   for (const id of variantIds) result[id] = null;
@@ -626,8 +637,11 @@ export async function getVariantQuantities(
       nodes: ({ id: string; quantityAvailable: number | null } | null)[];
     }>(GET_VARIANTS_INVENTORY, {
       variables: { ids: variantIds },
-      revalidate: 60,
-      tags: ["inventory"],
+      // Not a minute: this fetch sets how often the whole product page is
+      // rebuilt. Stock isn't tracked yet, and when it is, the product webhook
+      // refreshes this through the product's tag.
+      revalidate: CATALOGUE_REVALIDATE,
+      tags: handle ? ["inventory", `product:${handle}`] : ["inventory"],
     });
 
     for (const node of data.nodes) {
@@ -648,7 +662,7 @@ export async function getVariantQuantityAvailable(
       node: { quantityAvailable: number } | null;
     }>(GET_VARIANT_INVENTORY, {
       variables: { id: variantId },
-      revalidate: 60,
+      revalidate: CATALOGUE_REVALIDATE,
       tags: ["inventory"],
     });
 

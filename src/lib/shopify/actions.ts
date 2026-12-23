@@ -1,6 +1,5 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 
 import {
   createStagedUpload,
@@ -133,7 +132,6 @@ async function addLines(lines: CartLineInput[]): Promise<CartActionResult> {
   const settle = async (cart: Cart): Promise<CartActionResult> => {
     const { cart: printable, removed } = await withoutArtlessCustomLines(cart);
     await reconcileCart(printable);
-    revalidatePath("/", "layout");
 
     return removed.some((entry) => added.has(entry.merchandise.id))
       ? { ok: false, message: NEEDS_ARTWORK }
@@ -196,7 +194,6 @@ export async function updateItemQuantity(
     // customer drops below a rung, not just up when they cross one.
     await reconcileCart(cart);
 
-    revalidatePath("/", "layout");
     return { ok: true };
   } catch (error) {
     return toResult(error);
@@ -222,7 +219,6 @@ export async function removeItem(lineId: string): Promise<CartActionResult> {
     if (gift) await setGiftDeclined(true);
 
     await reconcileCart(cart);
-    revalidatePath("/", "layout");
     return { ok: true };
   } catch (error) {
     return toResult(error);
@@ -748,7 +744,6 @@ export async function changeLineSize(
       })),
     );
     await reconcileCart(cart);
-    revalidatePath("/", "layout");
     return { ok: true };
   } catch (error) {
     return toResult(error);
@@ -814,7 +809,6 @@ export async function setGiftPreference(id: string): Promise<CartActionResult> {
       await reconcileCart(cart);
     }
 
-    revalidatePath("/", "layout");
     return { ok: true };
   } catch (error) {
     return toResult(error);
@@ -890,7 +884,6 @@ export async function setGiftPhotos(
     await reconcileCart(
       await updateCartLines(cart.id, [{ id: gift.id, attributes }]),
     );
-    revalidatePath("/", "layout");
     return { ok: true };
   } catch (error) {
     return toResult(error);

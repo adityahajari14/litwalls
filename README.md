@@ -96,7 +96,7 @@ via `/account/login` needs the real callback URL above to complete (see step 3).
 | --- | --- |
 | `src/lib/shopify/client.ts` | Thin Storefront GraphQL client. Shopify answers `200 OK` on GraphQL errors, so the body is checked, not just the status. |
 | `src/lib/shopify/queries.ts` | Every Storefront GraphQL document. Fragments are composed per-document so none is ever defined twice. |
-| `src/lib/shopify/products.ts` | Catalogue reads, cached for 10 minutes and tagged for revalidation. |
+| `src/lib/shopify/products.ts` | Catalogue reads, cached for an hour and tagged (`products`, `product:<handle>`, `collections`, `collection:<handle>`) so the catalogue webhook can refresh them sooner. |
 | `src/lib/shopify/cart.ts` | Cart reads/mutations. The cart id lives in an `httpOnly` cookie. |
 | `src/lib/shopify/actions.ts` | Server Actions the UI calls: add, update quantity, remove. |
 | `src/lib/customer-account/discovery.ts` | Discovers the Customer Account API's OAuth endpoints from `/.well-known/openid-configuration` rather than hardcoding them. |
@@ -116,10 +116,19 @@ via `/account/login` needs the real callback URL above to complete (see step 3).
   what the Cart API takes as its merchandise id. The PDP therefore renders no
   size selector. If you add options in Shopify, `src/app/products/[handle]`
   needs an option picker before it will work.
-- **The catalogue is statically prerendered** with a 10-minute revalidate. The
-  cart and the customer session are both read on the client/at request time
-  so that reading their cookies doesn't force every route to render
-  dynamically.
+- **The catalogue is statically prerendered** with a 1-hour revalidate
+  (product share images: 1 day). Shopify's product and collection webhooks
+  (`src/app/api/fastrr/catalog-webhook`) mark the changed product or collection
+  stale at once, so edits don't wait out the hour. The cart and the customer
+  session are both read on the client/at request time so that reading their
+  cookies doesn't force every route to render dynamically.
+- **Keep Vercel ISR writes down.** Every rebuild of a cached page is a billed
+  write (a product page is about 85 units of 8 KB), and the Hobby plan allows
+  200K per 30 days. So: never call `revalidatePath("/", "layout")` from cart
+  actions (the cart is read in the browser; it only threw away every page's
+  cache), keep every fetch a page reads at least as long as the catalogue
+  window (a page rebuilds as often as its shortest fetch), and keep webhook
+  refreshes narrow (`product:<handle>`, not the whole catalogue).
 - **A stale cart cookie is not an error.** Shopify returns `cart: null` for an
   expired or completed cart; `addItem` quietly starts a new one.
 - **`fetch` is not cached by default** in this Next.js version — caching is

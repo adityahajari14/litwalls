@@ -25,6 +25,12 @@ const nextConfig: NextConfig = {
     // See src/lib/image-loader.ts.
     loader: "custom",
     loaderFile: "./src/lib/image-loader.ts",
+    // Fewer widths than the defaults (8 + 7) keep every srcset, and so every
+    // page Vercel stores and sends, smaller; cards alone list 15 widths each,
+    // about a quarter of a product page's HTML. Keep 384, 640 and 828: the
+    // loader's pre-made artwork copies (VARIANT_WIDTHS) are those widths.
+    deviceSizes: [640, 828, 1080, 1200, 1920, 2048],
+    imageSizes: [96, 256, 384],
     remotePatterns: [
       {
         protocol: "https",

@@ -280,7 +280,7 @@ export default async function ProductPage({
   // request for every variant, since stock differs per size. Fetched alongside
   // the custom-print shelf shown below, which only a standard product needs.
   const [rawQuantities, customProducts, reviews] = await Promise.all([
-    getVariantQuantities(product.variants.nodes.map((node) => node.id)),
+    getVariantQuantities(product.variants.nodes.map((node) => node.id), product.handle),
     isCustom ? Promise.resolve<Product[]>([]) : getCustomProducts(4),
     getProductReviews(product.id),
   ]);
