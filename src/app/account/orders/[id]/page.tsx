@@ -50,7 +50,16 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
     .flatMap((entry) => entry.trackingInformation)
     .filter((entry) => entry.url || entry.number);
   const payment = paymentLabel(order.financialStatus);
-  const discount = Number(order.discountInformation?.totalDiscounts?.amount ?? 0);
+  const lines = order.lineItems.nodes;
+  // Line prices are before discounts, so Items − Savings + Shipping = Total.
+  const items = lines.every((line) => line.totalPrice)
+    ? lines.reduce((sum, line) => sum + Number(line.totalPrice?.amount ?? 0), 0)
+    : null;
+  const discount = [
+    ...lines.flatMap((line) => line.discountAllocations),
+    ...order.shippingDiscountAllocations,
+  ].reduce((sum, entry) => sum + Number(entry.allocatedAmount.amount), 0);
+  const currencyCode = order.totalPrice.currencyCode;
 
   return (
     <AccountShell name={firstNameOf(customer)} contact={contactOf(customer)} active="orders">
@@ -198,16 +207,16 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
               Summary
             </h3>
             <dl className="mt-3 grid gap-2 text-sm">
-              {order.subtotal ? (
+              {items !== null ? (
                 <div className="flex justify-between gap-4 text-ink-700">
                   <dt>Items</dt>
-                  <dd>{formatMoney(order.subtotal)}</dd>
+                  <dd>{formatMoney({ amount: String(items), currencyCode })}</dd>
                 </div>
               ) : null}
               {discount > 0 ? (
                 <div className="flex justify-between gap-4 text-success">
                   <dt>Savings</dt>
-                  <dd>−{formatMoney({ amount: String(discount), currencyCode: order.totalPrice.currencyCode })}</dd>
+                  <dd>−{formatMoney({ amount: String(discount), currencyCode })}</dd>
                 </div>
               ) : null}
               {order.totalShipping ? (

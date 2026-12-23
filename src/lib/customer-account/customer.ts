@@ -10,7 +10,6 @@ import {
   GET_ORDER,
   GET_ORDER_BASIC,
   GET_PROFILE,
-  ORDER_PROBES,
 } from "@/lib/customer-account/queries";
 
 export type OrderLineItem = {
@@ -63,6 +62,7 @@ export type OrderDetailLine = {
   image: { url: string; altText: string | null } | null;
   totalPrice: Money | null;
   customAttributes: { key: string; value: string | null }[];
+  discountAllocations: { allocatedAmount: Money }[];
 };
 
 export type OrderDetail = {
@@ -73,11 +73,10 @@ export type OrderDetail = {
   financialStatus: string | null;
   fulfillmentStatus: string | null;
   statusPageUrl: string;
-  subtotal: Money | null;
   /** Null when only the basic order could be read. */
   totalShipping: Money | null;
   totalPrice: Money;
-  discountInformation: { totalDiscounts: Money | null } | null;
+  shippingDiscountAllocations: { allocatedAmount: Money }[];
   shippingAddress: { formatted: string[] } | null;
   lineItems: { nodes: OrderDetailLine[] };
   fulfillments: {
@@ -110,7 +109,6 @@ export async function getOrder(pathId: string): Promise<OrderDetail | null> {
     if (error instanceof NotAuthenticatedError) return null;
     if (!(error instanceof CustomerAccountError)) throw error;
     console.error(`[account] order query refused, showing the basic order: ${error.message}`);
-    await logOrderProbes(id);
     return getBasicOrder(id);
   }
 }
@@ -123,9 +121,8 @@ async function getBasicOrder(id: string): Promise<OrderDetail | null> {
   if (!order) return null;
   return {
     ...order,
-    subtotal: null,
     totalShipping: null,
-    discountInformation: null,
+    shippingDiscountAllocations: [],
     shippingAddress: null,
     lineItems: {
       nodes: order.lineItems.nodes.map((line, index) => ({
@@ -135,6 +132,7 @@ async function getBasicOrder(id: string): Promise<OrderDetail | null> {
         variantId: null,
         totalPrice: null,
         customAttributes: [],
+        discountAllocations: [],
       })),
     },
     fulfillments: {
@@ -146,21 +144,6 @@ async function getBasicOrder(id: string): Promise<OrderDetail | null> {
       })),
     },
   };
-}
-
-/** TEMPORARY: logs which part of GET_ORDER Shopify refuses (see ORDER_PROBES). */
-async function logOrderProbes(id: string) {
-  const results = await Promise.all(
-    Object.entries(ORDER_PROBES).map(async ([name, query]) => {
-      try {
-        await customerAccountFetch(query, { id });
-        return `${name}: ok`;
-      } catch (error) {
-        return `${name}: ${error instanceof Error ? error.message : "failed"}`;
-      }
-    }),
-  );
-  console.error(`[account] order probes: ${results.join(" | ")}`);
 }
 
 export type SavedAddress = {

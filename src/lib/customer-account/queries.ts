@@ -83,17 +83,17 @@ export const GET_ORDER = /* GraphQL */ `
       financialStatus
       fulfillmentStatus
       statusPageUrl
-      subtotal {
-        ...Money
-      }
       totalShipping {
         ...Money
       }
       totalPrice {
         ...Money
       }
-      discountInformation {
-        totalDiscounts {
+      # 2026-04 has no order-level discount total (the bundled schema's
+      # discountInformation is refused live), so savings are summed from the
+      # allocations on each line and on shipping.
+      shippingDiscountAllocations {
+        allocatedAmount {
           ...Money
         }
       }
@@ -117,6 +117,11 @@ export const GET_ORDER = /* GraphQL */ `
           customAttributes {
             key
             value
+          }
+          discountAllocations {
+            allocatedAmount {
+              ...Money
+            }
           }
         }
       }
@@ -174,21 +179,6 @@ export const GET_ORDER_BASIC = /* GraphQL */ `
     }
   }
 `;
-
-/**
- * TEMPORARY (Dec 2026): GET_ORDER came back 400 in production. Each probe asks
- * for one part of it, so the log shows which part Shopify refuses. Remove with
- * the fix.
- */
-export const ORDER_PROBES: Record<string, string> = {
-  root: `query P($id: ID!) { order(id: $id) { id } }`,
-  totals: `query P($id: ID!) { order(id: $id) { subtotal { amount } totalShipping { amount } discountInformation { totalDiscounts { amount } } } }`,
-  address: `query P($id: ID!) { order(id: $id) { shippingAddress { formatted(withName: true) } } }`,
-  lineFields: `query P($id: ID!) { order(id: $id) { lineItems(first: 100) { nodes { id variantTitle variantId totalPrice { amount } } } } }`,
-  lineAttributes: `query P($id: ID!) { order(id: $id) { lineItems(first: 100) { nodes { customAttributes { key value } } } } }`,
-  fulfillments: `query P($id: ID!) { order(id: $id) { fulfillments(first: 10, sortKey: CREATED_AT, reverse: true) { nodes { status latestShipmentStatus estimatedDeliveryAt trackingInformation { company number url } } } } }`,
-  fragment: `query P($id: ID!) { order(id: $id) { totalPrice { ...Money } } } fragment Money on MoneyV2 { amount currencyCode }`,
-};
 
 export const GET_PROFILE = /* GraphQL */ `
   query GetProfile {
