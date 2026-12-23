@@ -21,7 +21,6 @@ export const GET_CUSTOMER = /* GraphQL */ `
           cancelledAt
           financialStatus
           fulfillmentStatus
-          statusPageUrl
           fulfillments(first: 1, sortKey: CREATED_AT, reverse: true) {
             nodes {
               latestShipmentStatus
@@ -82,7 +81,6 @@ export const GET_ORDER = /* GraphQL */ `
       cancelledAt
       financialStatus
       fulfillmentStatus
-      statusPageUrl
       totalShipping {
         ...Money
       }
@@ -156,7 +154,6 @@ export const GET_ORDER_BASIC = /* GraphQL */ `
       cancelledAt
       financialStatus
       fulfillmentStatus
-      statusPageUrl
       totalPrice {
         amount
         currencyCode

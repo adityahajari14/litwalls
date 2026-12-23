@@ -248,15 +248,6 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
               </address>
             </section>
           ) : null}
-
-          <a
-            href={order.statusPageUrl}
-            target="_blank"
-            rel="noreferrer"
-            className="text-sm font-medium text-ink-700 underline underline-offset-4 hover:text-ink-950"
-          >
-            View Shopify&apos;s order status page
-          </a>
         </aside>
       </div>
     </AccountShell>

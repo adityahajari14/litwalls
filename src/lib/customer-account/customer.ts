@@ -27,7 +27,6 @@ export type CustomerOrder = {
   cancelledAt: string | null;
   financialStatus: string | null;
   fulfillmentStatus: string | null;
-  statusPageUrl: string;
   fulfillments: { nodes: { latestShipmentStatus: string | null }[] };
   totalPrice: Money;
   lineItems: { nodes: OrderLineItem[] };
@@ -72,7 +71,6 @@ export type OrderDetail = {
   cancelledAt: string | null;
   financialStatus: string | null;
   fulfillmentStatus: string | null;
-  statusPageUrl: string;
   /** Null when only the basic order could be read. */
   totalShipping: Money | null;
   totalPrice: Money;
