@@ -194,10 +194,10 @@ function LineItem({ line, amount, index, photosOpen = false, setPhotosOpen }: {
   const giftOption = isGift ? giftOptionForLine(line) : null;
   const savedPhotos = isGift ? giftPhotos(line) : [];
   const photos = savedPhotos.length;
-  // A photo set (Retro Prints, Mini Pocket Prints) carries one per print.
+  // The customer's uploads: one per print in a photo set (Retro Prints, Mini
+  // Pocket Prints), one design on a custom poster. They show in their own row;
+  // the line's picture stays the product's image from Shopify, as for the gift.
   const setPhotos = isGift ? [] : giftPhotos(line);
-  // The gift keeps its product photo; its prints show in their own row.
-  const artwork = isGift ? undefined : line.attributes.find((attribute) => attribute.key === CUSTOM_ART_ATTRIBUTE)?.value;
   // "Artwork", "Artwork 2" … are file links, not something to read.
   const isFileKey = (key: string) =>
     [CUSTOM_ART_ATTRIBUTE, CUSTOM_CROP_ATTRIBUTE].includes(key.replace(/ \d+$/, ""));
@@ -209,11 +209,7 @@ function LineItem({ line, amount, index, photosOpen = false, setPhotosOpen }: {
   return (
     <li className={cn(styles.line, pending && styles.pending)} style={{ "--i": Math.min(index, 6) } as React.CSSProperties} aria-busy={pending}>
       <Link href={`/products/${product.handle}`} className={styles.thumbnail} aria-label={`View ${title}`}>
-        {artwork ? (
-          // Customer artwork is already resized by artworkThumbnail.
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={artworkThumbnail(artwork)} alt="Your artwork" className="size-full object-cover" />
-        ) : product.featuredImage ? (
+        {product.featuredImage ? (
           <Image src={product.featuredImage.url} alt={product.featuredImage.altText ?? product.title} fill sizes="80px" className="object-cover" />
         ) : <BagIcon className="size-6 text-ink-400" aria-hidden="true" />}
       </Link>
@@ -262,7 +258,7 @@ function LineItem({ line, amount, index, photosOpen = false, setPhotosOpen }: {
             </button>
           </div>
         ) : null}
-        {setPhotos.length > 1 ? (
+        {setPhotos.length > 0 ? (
           <div className={styles.giftLinePhotos}>
             <div className={styles.giftLineThumbs}>
               {setPhotos.map((photo, photoIndex) => (
@@ -271,7 +267,7 @@ function LineItem({ line, amount, index, photosOpen = false, setPhotosOpen }: {
                 <img key={photoIndex} src={artworkThumbnail(photo.url, 120)} alt="" />
               ))}
             </div>
-            <span>{setPhotos.length} photos added</span>
+            <span>{setPhotos.length > 1 ? `${setPhotos.length} photos added` : "Your design"}</span>
           </div>
         ) : null}
         {error ? <p className={styles.error} role="alert">{error}</p> : null}
