@@ -89,7 +89,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
         <div className="min-w-0">
           <section aria-label="Progress" className="rounded-card border border-ink-200 bg-white p-5">
             <OrderSteps progress={progress} />
-            {progress.note ? <p className="mt-3 text-sm text-ink-600">{progress.note}</p> : null}
+            {progress.note ? <p className="mt-3 text-sm text-ink-600 first:mt-0">{progress.note}</p> : null}
             {latest?.estimatedDeliveryAt && progress.stage !== "delivered" && !order.cancelledAt ? (
               <p className="mt-3 text-sm text-ink-800">
                 Expected by <strong>{orderDate(latest.estimatedDeliveryAt)}</strong>

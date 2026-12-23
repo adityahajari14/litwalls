@@ -39,7 +39,12 @@ export function orderProgress({
   shipment: string | null | undefined;
 }): OrderProgress {
   if (cancelled) {
-    return { label: "Cancelled", stage: null, tone: "cancelled", note: null };
+    return {
+      label: "Cancelled",
+      stage: null,
+      tone: "cancelled",
+      note: "This order was cancelled, so it won't be printed or shipped. Questions about a refund? Message us below.",
+    };
   }
 
   switch (shipment) {
