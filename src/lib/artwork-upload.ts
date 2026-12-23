@@ -132,9 +132,13 @@ export async function uploadToShopify(target: StagedTarget, file: File) {
   }
 }
 
-/** Gets a prepared file into Shopify as a permanent file and returns its id. */
+/**
+ * Gets a prepared file into Shopify as a permanent file and returns its id.
+ * `usedFor` (the product's handle, or "free-gift") picks its folder in Files.
+ */
 export async function storeArtwork(
   file: File,
+  usedFor: string,
 ): Promise<{ fileId: string } | { error: string }> {
   const staged = await createArtworkUpload({
     name: file.name,
@@ -145,7 +149,7 @@ export async function storeArtwork(
 
   await uploadToShopify(staged.target, file);
 
-  const registered = await registerArtwork(staged.target.resourceUrl);
+  const registered = await registerArtwork(staged.target.resourceUrl, usedFor);
   if (!registered.ok) return { error: registered.message };
 
   return { fileId: registered.fileId };

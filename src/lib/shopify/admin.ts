@@ -19,8 +19,9 @@ type GraphQLResponse<T> = {
 export async function admin<T>(
   query: string,
   variables?: Record<string, unknown>,
+  { version }: { version?: string } = {},
 ): Promise<T> {
-  const { endpoint, accessToken } = adminConfig();
+  const { endpoint, accessToken } = adminConfig(version);
 
   const response = await fetch(endpoint, {
     method: "POST",
@@ -140,64 +141,6 @@ export async function createStagedUpload({
   return target;
 }
 
-const FILE_CREATE = /* GraphQL */ `
-  mutation FileCreate($files: [FileCreateInput!]!) {
-    fileCreate(files: $files) {
-      files {
-        id
-      }
-      userErrors {
-        field
-        message
-      }
-    }
-  }
-`;
-
-type FileCreateResponse = {
-  fileCreate: {
-    files: { id: string }[] | null;
-    userErrors: { field: string[] | null; message: string }[];
-  };
-};
-
-/**
- * Turns a finished staged upload into a permanent file in the store.
- *
- * A staged upload on its own is a temporary object in a holding bucket: fine
- * for a few hours, gone after that. An order placed today is printed tomorrow
- * and may be reprinted next month, so the artwork has to become a real Shopify
- * file — which is also what gives it a stable cdn.shopify.com address, and puts
- * the original under Content → Files in admin for whoever does the printing.
- *
- * Shopify processes the file in the background; see getArtworkFile.
- */
-export async function createArtworkFile(resourceUrl: string): Promise<string> {
-  const data = await admin<FileCreateResponse>(FILE_CREATE, {
-    files: [
-      {
-        originalSource: resourceUrl,
-        contentType: "IMAGE",
-        alt: "Customer artwork",
-      },
-    ],
-  });
-
-  const { files, userErrors } = data.fileCreate;
-
-  if (userErrors.length) {
-    throw new ShopifyError(
-      userErrors.map((error) => error.message).join("; "),
-      userErrors,
-    );
-  }
-
-  const id = files?.[0]?.id;
-  if (!id) throw new ShopifyError("Shopify returned no file");
-
-  return id;
-}
-
 const GET_FILE = /* GraphQL */ `
   query GetFile($id: ID!) {
     node(id: $id) {
@@ -219,7 +162,7 @@ export type ArtworkFile =
   | { status: "processing" }
   | { status: "failed"; message: string };
 
-/** Where a file created by createArtworkFile has got to. */
+/** Where a file created by createArtworkFile (file-folders.ts) has got to. */
 export async function getArtworkFile(id: string): Promise<ArtworkFile> {
   const data = await admin<{
     node: {

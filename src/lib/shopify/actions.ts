@@ -3,11 +3,11 @@
 import { revalidatePath } from "next/cache";
 
 import {
-  createArtworkFile,
   createStagedUpload,
   getArtworkFile,
   type StagedTarget,
 } from "@/lib/shopify/admin";
+import { createArtworkFile, uploadFolder } from "@/lib/shopify/file-folders";
 import {
   addCartLines,
   artlessCustomLines,
@@ -322,6 +322,8 @@ export type RegisterArtworkResult =
  */
 export async function registerArtwork(
   resourceUrl: string,
+  /** A custom product's handle, or "free-gift": picks the folder in Files. */
+  usedFor?: string,
 ): Promise<RegisterArtworkResult> {
   // Echoed back by the browser, so pinned to Shopify's own upload bucket:
   // `fileCreate` will otherwise fetch any URL it is given into the store.
@@ -340,7 +342,10 @@ export async function registerArtwork(
   }
 
   try {
-    return { ok: true, fileId: await createArtworkFile(url.toString()) };
+    return {
+      ok: true,
+      fileId: await createArtworkFile(url.toString(), uploadFolder(usedFor)),
+    };
   } catch (error) {
     console.error("Artwork file creation failed", error);
     return {

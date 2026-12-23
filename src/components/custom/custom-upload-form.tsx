@@ -256,7 +256,7 @@ export function CustomUploadForm({
     if ("error" in upload) return upload;
 
     setPhase("uploading");
-    const stored = await storeArtwork(upload.file);
+    const stored = await storeArtwork(upload.file, product.handle);
     if ("error" in stored) return stored;
 
     saved.current = { signature, fileId: stored.fileId, crop: upload.crop };
@@ -285,7 +285,7 @@ export function CustomUploadForm({
       if ("error" in upload)
         return { error: `Photo ${index + 1}: ${upload.error}` };
 
-      const stored = await storeArtwork(upload.file);
+      const stored = await storeArtwork(upload.file, product.handle);
       if ("error" in stored)
         return { error: `Photo ${index + 1}: ${stored.error}` };
 

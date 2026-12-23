@@ -244,7 +244,7 @@ export function GiftPhotos({
         const upload = await prepareUpload(photo, photo.edit, ratio);
         if ("error" in upload) throw new Error(upload.error);
 
-        const stored = await storeArtwork(upload.file);
+        const stored = await storeArtwork(upload.file, "free-gift");
         if ("error" in stored) throw new Error(stored.error);
 
         sent.push({ fileId: stored.fileId, crop: upload.crop });

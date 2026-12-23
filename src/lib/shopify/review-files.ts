@@ -9,6 +9,10 @@ import {
 } from "@/lib/review-media";
 import { admin, createStagedUpload, type StagedTarget } from "@/lib/shopify/admin";
 import { ShopifyError } from "@/lib/shopify/client";
+import {
+  createFileInFolder,
+  REVIEW_PHOTOS_FOLDER,
+} from "@/lib/shopify/file-folders";
 
 /**
  * Photos and videos attached to reviews, kept in Shopify Files.
@@ -53,45 +57,16 @@ export async function createReviewFile(
     throw new ShopifyError("Not a staged review upload");
   }
 
-  const data = await admin<{
-    fileCreate: {
-      files: { id: string }[] | null;
-      userErrors: { message: string }[];
-    };
-  }>(
-    /* GraphQL */ `
-      mutation ReviewFileCreate($files: [FileCreateInput!]!) {
-        fileCreate(files: $files) {
-          files {
-            id
-          }
-          userErrors {
-            message
-          }
-        }
-      }
-    `,
+  return createFileInFolder(
     {
-      files: [
-        {
-          originalSource: url.toString(),
-          // A video goes in as a plain file: that is served as it is within
-          // seconds, where Shopify's VIDEO type transcodes for minutes first.
-          contentType: kind === "photo" ? "IMAGE" : "FILE",
-          alt: ALT[kind],
-        },
-      ],
+      originalSource: url.toString(),
+      // A video goes in as a plain file: that is served as it is within
+      // seconds, where Shopify's VIDEO type transcodes for minutes first.
+      contentType: kind === "photo" ? "IMAGE" : "FILE",
+      alt: ALT[kind],
     },
+    REVIEW_PHOTOS_FOLDER,
   );
-
-  const { files, userErrors } = data.fileCreate;
-  const id = files?.[0]?.id;
-  if (userErrors.length || !id) {
-    throw new ShopifyError(
-      userErrors.map((error) => error.message).join("; ") || "Shopify returned no file",
-    );
-  }
-  return id;
 }
 
 type FileNode = {

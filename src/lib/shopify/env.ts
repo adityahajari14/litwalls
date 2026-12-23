@@ -24,6 +24,11 @@ function required(name: string) {
 export const STOREFRONT_API_VERSION = "2025-01";
 export const CUSTOMER_ACCOUNT_API_VERSION = "2025-01";
 export const ADMIN_API_VERSION = "2025-01";
+/**
+ * Folders in Content → Files only exist from 2027-01, so file calls that use
+ * them ask for it explicitly (see shopify/file-folders.ts).
+ */
+export const FILES_API_VERSION = "2027-01";
 
 function storeOrigin() {
   const store = required("SHOPIFY_STORE_DOMAIN");
@@ -58,9 +63,9 @@ export function storefrontConfig() {
  * your app → Admin API access token. Needs `write_files`, plus `write_orders`,
  * `read_products` and `write_customers` for Fastrr orders.
  */
-export function adminConfig() {
+export function adminConfig(version: string = ADMIN_API_VERSION) {
   return {
-    endpoint: `${storeOrigin()}/admin/api/${ADMIN_API_VERSION}/graphql.json`,
+    endpoint: `${storeOrigin()}/admin/api/${version}/graphql.json`,
     accessToken: required("SHOPIFY_ADMIN_ACCESS_TOKEN"),
   };
 }
