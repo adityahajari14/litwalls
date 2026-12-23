@@ -9,6 +9,7 @@ import { CheckIcon, CloseIcon, CropIcon, UploadIcon } from "@/components/icons";
 import { DEFAULT_EDIT, isDefaultEdit, type ArtworkEdit } from "@/lib/artwork-edit";
 import { readImage, type Picked } from "@/lib/artwork-upload";
 import { cn } from "@/lib/cn";
+import { HEIC_PICKER_TYPES, withoutHeic } from "@/lib/heic";
 import {
   ACCEPTED_MIME_TYPES,
   checkFile,
@@ -131,9 +132,11 @@ export function PhotoSetPicker({
 
     setReading(true);
     const added: SetPhoto[] = [];
-    for (const file of files.slice(0, room)) {
-      const invalid = checkFile(file);
-      const image = invalid ? null : await readImage(file);
+    for (const picked of files.slice(0, room)) {
+      // An iPhone photo (HEIC) becomes a JPEG before anything else sees it.
+      const file = await withoutHeic(picked);
+      const invalid = file instanceof File ? checkFile(file) : { message: file.error };
+      const image = file instanceof File && !invalid ? await readImage(file) : null;
       if (image) {
         added.push(
           framePhoto(
@@ -142,7 +145,7 @@ export function PhotoSetPicker({
           ),
         );
       } else {
-        problem = invalid?.message ?? `We couldn't read ${file.name}.`;
+        problem = invalid?.message ?? `We couldn't read ${picked.name}.`;
       }
     }
     setReading(false);
@@ -322,7 +325,7 @@ export function PhotoSetPicker({
         ref={inputRef}
         type="file"
         multiple={replacing === null}
-        accept={ACCEPTED_MIME_TYPES.join(",")}
+        accept={[...ACCEPTED_MIME_TYPES, ...HEIC_PICKER_TYPES].join(",")}
         className="hidden"
         aria-label="Choose photos for your prints"
         disabled={disabled}
@@ -348,7 +351,7 @@ export function PhotoSetPicker({
               {photos.length === 0 ? `Choose ${count} photos` : `Add ${plural(missing)} more`}
             </span>
             <span className="mt-1 block text-xs text-ink-600">
-              Drag and drop or pick several at once. JPG, PNG or WebP, up to{" "}
+              Drag and drop or pick several at once. JPG, PNG, WebP or HEIC, up to{" "}
               {formatBytes(MAX_FILE_BYTES)} each
             </span>
           </span>

@@ -50,6 +50,7 @@ import { trackMetaAddToCart } from "@/lib/analytics/meta-pixel";
 import { trackAddToCart } from "@/lib/analytics/shopify";
 import { variantForOptions, type Product } from "@/lib/shopify/types";
 import { cn } from "@/lib/cn";
+import { HEIC_PICKER_TYPES, withoutHeic } from "@/lib/heic";
 
 type Phase = "idle" | "preparing" | "uploading" | "adding";
 
@@ -146,10 +147,20 @@ export function CustomUploadForm({
   }, [pack]);
   useEffect(() => () => releasePhotos(latestPack.current), []);
 
-  async function pick(file: File | undefined) {
-    if (!file || phase !== "idle") return;
+  async function pick(picked: File | undefined) {
+    if (!picked || phase !== "idle") return;
     const version = ++pickVersion.current;
     setArtworkError(null);
+
+    // An iPhone photo (HEIC) becomes a JPEG before anything else sees it.
+    setReading(true);
+    const file = await withoutHeic(picked);
+    if (version !== pickVersion.current) return;
+    if (!(file instanceof File)) {
+      setReading(false);
+      setArtworkError(file.error);
+      return;
+    }
 
     const problem = checkFile(file);
     if (problem) {
@@ -525,7 +536,7 @@ export function CustomUploadForm({
                   ref={inputRef}
                   aria-label="Choose artwork file"
                   type="file"
-                  accept={ACCEPTED_MIME_TYPES.join(",")}
+                  accept={[...ACCEPTED_MIME_TYPES, ...HEIC_PICKER_TYPES].join(",")}
                   className="hidden"
                   disabled={busy}
                   onChange={(event) => {
@@ -645,7 +656,7 @@ export function CustomUploadForm({
                         Choose an image
                       </span>
                       <span className="mt-1 block text-xs text-ink-600">
-                        Drag and drop a JPG, PNG or WebP up to{" "}
+                        Drag and drop a JPG, PNG, WebP or HEIC up to{" "}
                         {formatBytes(MAX_FILE_BYTES)}
                       </span>
                     </span>

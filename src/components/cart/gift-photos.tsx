@@ -17,6 +17,7 @@ import {
   type Picked,
 } from "@/lib/artwork-upload";
 import { ACCEPTED_MIME_TYPES, checkFile } from "@/lib/custom-poster";
+import { HEIC_PICKER_TYPES, withoutHeic } from "@/lib/heic";
 import {
   customProductConfig,
   photoPrintFormatFor,
@@ -130,9 +131,11 @@ export function GiftPhotos({
         : null;
 
     setStatus("Opening photos…");
-    for (const file of chosen.slice(0, room)) {
-      const invalid = checkFile(file);
-      const image = invalid ? null : await readImage(file);
+    for (const picked of chosen.slice(0, room)) {
+      // An iPhone photo (HEIC) becomes a JPEG before anything else sees it.
+      const file = await withoutHeic(picked);
+      const invalid = file instanceof File ? checkFile(file) : { message: file.error };
+      const image = file instanceof File && !invalid ? await readImage(file) : null;
       if (image) {
         added.push({
           ...image,
@@ -142,7 +145,7 @@ export function GiftPhotos({
           preview: framed(image, DEFAULT_EDIT),
         });
       } else {
-        problem = invalid?.message ?? `We couldn't read ${file.name}.`;
+        problem = invalid?.message ?? `We couldn't read ${picked.name}.`;
       }
     }
     setStatus(null);
@@ -384,7 +387,7 @@ export function GiftPhotos({
         ref={inputRef}
         type="file"
         multiple={replacing === null}
-        accept={ACCEPTED_MIME_TYPES.join(",")}
+        accept={[...ACCEPTED_MIME_TYPES, ...HEIC_PICKER_TYPES].join(",")}
         className="hidden"
         aria-label="Choose photos for your free prints"
         onChange={(event) => {

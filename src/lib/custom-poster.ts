@@ -78,7 +78,7 @@ export function checkFile(
   maxBytes = MAX_FILE_BYTES,
 ): FileProblem | null {
   if (!isAcceptedMimeType(file.type)) {
-    return { message: "That file type isn't supported. Use a JPG, PNG or WebP." };
+    return { message: "That file type isn't supported. Use a JPG, PNG, WebP or HEIC." };
   }
   if (file.size > maxBytes) {
     return {

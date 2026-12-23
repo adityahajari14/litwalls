@@ -8,6 +8,7 @@ import { Overlay } from "@/components/ui/overlay";
 import { Star } from "@/components/ui/rating";
 import { uploadToShopify } from "@/lib/artwork-upload";
 import { cn } from "@/lib/cn";
+import { withoutHeic } from "@/lib/heic";
 import {
   finishReviewUpload,
   startReviewUpload,
@@ -93,7 +94,10 @@ const PHOTO_MAX_EDGE = 2000;
  * this drops the file's metadata — phone photos carry the GPS position they
  * were taken at, and this one is going onto a public page.
  */
-async function toJpeg(file: File): Promise<File | null> {
+async function toJpeg(picked: File): Promise<File | null> {
+  // Chrome can't draw an iPhone photo (HEIC); it is decoded to a JPEG first.
+  const file = await withoutHeic(picked);
+  if (!(file instanceof File)) return null;
   const source = URL.createObjectURL(file);
   try {
     const image = new window.Image();
@@ -202,7 +206,7 @@ function MediaPicker({
           <label className={ADD_TILE}>
             <input
               type="file"
-              accept="image/*"
+              accept="image/*,.heic,.heif"
               multiple
               className="sr-only"
               onChange={(event) => {
@@ -301,7 +305,7 @@ export function WriteReview({
     for (const picked of files.slice(0, room)) {
       const file = await toJpeg(picked);
       if (file) added.push({ file, url: URL.createObjectURL(file) });
-      else setProblem("We couldn't read one of those photos. Try a JPG or PNG.");
+      else setProblem("We couldn't read one of those photos. Try a JPG, PNG or HEIC.");
     }
     setPhotos((current) => [...current, ...added].slice(0, MAX_REVIEW_PHOTOS));
     setPreparing(false);
