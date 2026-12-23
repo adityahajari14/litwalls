@@ -104,8 +104,11 @@ via `/account/login` needs the real callback URL above to complete (see step 3).
 | `src/lib/customer-account/session.ts` | Access/refresh tokens live in an `httpOnly` cookie. `getValidAccessToken()` transparently refreshes an expired token. |
 | `src/app/account/login/route.ts` | Redirects to Shopify's hosted login, stashing `state`/`nonce` in short-lived cookies for CSRF/replay protection. |
 | `src/app/account/callback/route.ts` | Verifies `state`, exchanges the code, verifies the `nonce` inside the returned `id_token`, creates the session. |
-| `src/app/account/logout/route.ts` | Clears the session and redirects through Shopify's `end_session_endpoint`. |
-| `src/lib/customer-account/customer.ts` | Fetches the signed-in customer's profile + order history. Returns `null` when signed out rather than throwing. |
+| `src/app/account/logout/route.ts` | `POST` only (the Sign out button is a form): clears the session and redirects through Shopify's `end_session_endpoint` with a 303. A `GET` just goes back to `/account`, so a link prefetch can never sign anyone out. |
+| `src/lib/customer-account/customer.ts` | Fetches the signed-in customer's profile, order history, one order (`getOrder`) and saved addresses (`getProfile`). Returns `null` when signed out rather than throwing. |
+| `src/lib/customer-account/actions.ts` | Server Actions for the Profile and Addresses tabs: change name, add/edit/remove an address, make one the default. |
+| `src/app/account/{page,orders/[id],addresses,profile}` | The account area: orders list with status badges and **Buy again**, an order page (progress, courier tracking, items, summary, delivery address), the address book and the name form. |
+| `src/app/track` + `src/lib/order-lookup.ts` | Order lookup without signing in, by order number + phone. See below. |
 
 ### Notes for whoever works on this next
 
@@ -123,6 +126,22 @@ via `/account/login` needs the real callback URL above to complete (see step 3).
   opt-in per request via `revalidate`.
 - **The Customer Account API's auth header is the raw access token**, not
   `Bearer <token>` — that's Shopify's documented format, not a bug.
+- **Customer Account API version is `2026-04`** (`CUSTOMER_ACCOUNT_API_VERSION`
+  in `src/lib/shopify/env.ts`). Queries are written against the schema bundled
+  in `@shopify/hydrogen-react` (`customer-account.schema.json`).
+- **Never link to `/account/login` or `/account/logout` with `<Link>`.** Both
+  are route handlers with side effects, and `<Link>` prefetches in production.
+  Use a plain `<a>` for login and a `POST` form for logout.
+- **Sign-in is by emailed code only.** A customer who checked out with just a
+  phone number can't sign in (SMS sign-in isn't available to this store), so
+  `/track` looks orders up by order number + phone instead. The Admin API
+  won't return customer phone numbers on the Basic plan, so the phone is
+  checked against the order's own data: the `Phone` attribute on Fastrr
+  orders, and the Razorpay order (`razorpay_order_id` attribute) for Magic
+  Checkout orders. POS orders have neither, so they can't be looked up.
+  The lookup shows status, items and tracking but never the address or the
+  uploaded artwork; it's limited to 8 tries per IP per 10 minutes (in memory,
+  per server instance) and answers wrong guesses with one generic message.
 - This was built against Shopify's documented OAuth shapes on 2026-07-09
   without a live Headless channel to test against. The token exchange, nonce
   verification, and refresh logic are implemented per spec, but the actual
@@ -523,7 +542,34 @@ picked or dropped at once, and each opens in the same crop editor in turn.
 They go on the line as `Artwork`, `Artwork 2` … `Artwork 10` (with `Crop n`
 where needed), the same as the free gift's photos. `addCustomUpload` reads the
 set size from the variant and refuses a line with the wrong number of photos.
-The quantity stepper is hidden for sets, because the set is the quantity.
+
+A customer can add more photos than one pack holds (up to `MAX_SET_PHOTOS`,
+30). `planPacks` (`lib/custom-products.ts`) then picks the cheapest packs that
+take them all, priced from the real variants: 7 photos make a Pack of 10, 13
+make a Pack of 10 + a Pack of 5. The pack-size buttons follow the plan, the
+page says how many photos the last pack still needs (or how many to remove to
+drop it), and every pack must be full before Add to cart. Each pack becomes its
+own cart line, all added in one `cartLinesAdd`, so Studio prepares each like
+any other set. The stepper under the photos is **copies of every print**: it
+is the quantity of every pack line (at most `MAX_SET_COPIES`, 10).
+
+**Several posters at once.** The Custom Poster and the Custom Split Poster
+(`takesManyImages`) also take several images in one go, up to `MAX_POSTERS`
+(10): picked together, dropped together, or added with "Add another image"
+after the first. Each image is its own poster at the size picked, shown in the
+same grid and crop editor as a photo set (with the panel lines on a split), and
+becomes its own cart line; the stepper is then copies of each poster. One image
+keeps the usual single flow with its wall preview.
+
+**Changing things from the cart.** Each line with a size can switch size in
+place (`sizeChoices` in `lib/cart-sizes.ts`, carried out by `changeLineSize`),
+keeping its quantity, artwork and note. A custom poster only offers sizes of
+the same shape as its crop (A5, A4 and A3 swap freely; 13″ × 19″ needs a new
+upload), and photo sets and the free gift keep their size. If Shopify has
+split the item into a paid line and a free one for a buy-X-get-Y offer, both
+change together. Every custom line's artwork opens large with **Preview**
+(`components/cart/line-artwork.tsx`). The crop itself is only set on the
+product page, not in the cart.
 
 Every upload therefore appears in Shopify admin under **Content → Files**, as
 "Customer artwork". Download the print file from there or from the link on the

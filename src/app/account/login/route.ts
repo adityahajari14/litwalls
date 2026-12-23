@@ -1,10 +1,12 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 
-import { buildAuthorizationUrl, randomToken } from "@/lib/customer-account/oauth";
-
-export const OAUTH_STATE_COOKIE = "litwalls_oauth_state";
-export const OAUTH_NONCE_COOKIE = "litwalls_oauth_nonce";
+import {
+  buildAuthorizationUrl,
+  OAUTH_NONCE_COOKIE,
+  OAUTH_STATE_COOKIE,
+  randomToken,
+} from "@/lib/customer-account/oauth";
 
 /** Long enough to cover a slow login, short enough not to linger. */
 const OAUTH_COOKIE_MAX_AGE = 60 * 10;

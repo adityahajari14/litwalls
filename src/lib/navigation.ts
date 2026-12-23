@@ -20,7 +20,7 @@ export const FOOTER_NAV = [
   {
     title: "Help",
     links: [
-      { label: "Track your order", href: "/account" },
+      { label: "Track your order", href: "/track" },
       { label: "Shipping", href: "/shipping" },
       { label: "Returns & refunds", href: "/returns" },
       { label: "Contact us", href: "/contact" },

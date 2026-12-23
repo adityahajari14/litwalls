@@ -18,6 +18,16 @@
 .remove { display: grid; width: 32px; height: 32px; flex-shrink: 0; place-items: center; margin-right: -8px; border-radius: 50%; color: var(--color-ink-500); }
 .remove:hover { background: var(--color-ink-100); color: var(--color-ink-950); }
 .variant { margin-top: 2px; color: var(--color-ink-600); font-size: 12px; line-height: 1.6; }
+.sizeRow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 6px; }
+.sizeRow .variant { margin-top: 0; }
+.sizeField { display: inline-flex; align-items: center; gap: 7px; color: var(--color-ink-600); font-size: 12px; }
+.sizeSelect { position: relative; display: inline-flex; align-items: center; }
+.sizeSelect select { min-height: 32px; padding: 4px 28px 4px 10px; border: 1px solid var(--color-ink-200); border-radius: var(--radius-card); background: white; color: var(--color-ink-900); font-size: 12px; font-weight: 500; appearance: none; cursor: pointer; }
+.sizeSelect select:hover { border-color: var(--color-ink-950); }
+.sizeSelect select:disabled { opacity: 0.6; cursor: wait; }
+.sizeSelect svg { position: absolute; right: 10px; color: var(--color-ink-600); pointer-events: none; }
+/* iOS zooms into a field whose text is under 16px when it is tapped. */
+@media (pointer: coarse) { .sizeSelect select { font-size: 16px; } }
 .unitPrice { margin-top: 3px; color: var(--color-ink-500); font-size: 11px; }
 .itemBottom { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; }
 .quantity { display: inline-flex; flex-shrink: 0; align-items: center; border: 1px solid var(--color-ink-200); border-radius: var(--radius-card); background: white; }
@@ -77,6 +87,16 @@
 .giftEditorTitle { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; font-size: 12px; font-weight: 500; }
 .giftPhotoAdjust { display: inline-flex; width: 100%; min-height: 28px; align-items: center; justify-content: center; gap: 3px; margin-top: 4px; border-radius: var(--radius-card); color: var(--color-ink-800); font-size: 10px; font-weight: 500; text-decoration: underline; text-underline-offset: 3px; }
 .giftPhotoAdjust:disabled { color: var(--color-ink-950); text-decoration: none; }
+.artActions { display: inline-flex; flex-wrap: wrap; gap: 4px; margin-left: auto; }
+.artAction { display: inline-flex; min-height: 32px; align-items: center; gap: 5px; padding: 4px 8px; border-radius: var(--radius-card); color: var(--color-ink-800); font-size: 11px; font-weight: 500; text-decoration: underline; text-underline-offset: 3px; }
+.artAction:hover { background: var(--color-ink-50); color: var(--color-ink-950); }
+.artAction:disabled { opacity: 0.5; }
+.artSize { margin-left: auto; padding: 2px 8px; border-radius: 20px; background: var(--color-ink-100); color: var(--color-ink-600); font-size: 10px; font-weight: 500; }
+.artPreview { display: flex; justify-content: center; padding: 14px; border-radius: var(--radius-card); background: var(--color-ink-100); }
+.artPaper { position: relative; width: 100%; max-width: 240px; overflow: hidden; background: white; box-shadow: 0 6px 18px -10px rgb(17 16 16 / 45%); }
+.artPreview[data-wide] .artPaper { max-width: 100%; }
+.artPager { display: inline-flex; align-items: center; gap: 6px; margin-right: auto; font-size: 11px; color: var(--color-ink-600); }
+.artPager .offerApply { display: grid; width: 40px; place-items: center; padding: 0; }
 .giftLinePhotos { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; color: var(--color-ink-600); font-size: 11px; }
 .giftPrompt { margin-bottom: 12px; font-size: 12px; line-height: 1.6; }
 .giftPrompt div { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }

@@ -5,6 +5,10 @@ import { randomBytes } from "node:crypto";
 import { customerAccountConfig } from "@/lib/shopify/env";
 import { discoverOidcConfig } from "@/lib/customer-account/discovery";
 
+/** Cookies that carry the OAuth state and nonce from /account/login to the callback. */
+export const OAUTH_STATE_COOKIE = "litwalls_oauth_state";
+export const OAUTH_NONCE_COOKIE = "litwalls_oauth_nonce";
+
 export type TokenSet = {
   accessToken: string;
   refreshToken: string;

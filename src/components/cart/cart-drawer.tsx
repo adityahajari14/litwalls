@@ -11,6 +11,7 @@ import {
   ChevronDownIcon,
   CloseIcon,
   GiftIcon,
+  ImageIcon,
   LockIcon,
   TagIcon,
 } from "@/components/icons";
@@ -18,6 +19,7 @@ import { useCart } from "@/components/cart/cart-provider";
 import { FreeShippingBar } from "@/components/cart/free-shipping-bar";
 import { GiftCard } from "@/components/cart/gift-card";
 import { GiftPhotos } from "@/components/cart/gift-photos";
+import { LineArtwork, lineArtwork } from "@/components/cart/line-artwork";
 import { artworkThumbnail } from "@/lib/artwork-thumbnail";
 import { useGiftOptionIds } from "@/components/cart/use-gift-options";
 import { ButtonLink } from "@/components/ui/button";
@@ -29,6 +31,7 @@ import { cn } from "@/lib/cn";
 import { REPLACEMENT_WINDOW_DAYS } from "@/lib/company";
 import { PincodeCheck } from "@/components/product/pincode-check";
 import { amountToFreeShipping } from "@/lib/marketing";
+import { otherOptionsLabel, sizeChoices } from "@/lib/cart-sizes";
 import { CUSTOM_ART_ATTRIBUTE, CUSTOM_CROP_ATTRIBUTE } from "@/lib/custom-poster";
 import { formatMoney } from "@/lib/money";
 import {
@@ -51,6 +54,7 @@ import {
   type Bundle,
 } from "@/lib/offers";
 import {
+  changeLineSize,
   removeItem,
   updateItemQuantity,
   type CartActionResult,
@@ -168,6 +172,8 @@ function LineItem({ line, amount, index, photosOpen = false, setPhotosOpen }: {
   const { refresh } = useCart();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  /** A custom print's artwork, opened large below the line. */
+  const [previewOpen, setPreviewOpen] = useState(false);
   /** `change`: units added (+) or taken away (−), reported once the cart accepts it. */
   const mutate = (run: () => Promise<CartActionResult>, change = 0) => {
     setError(null);
@@ -197,7 +203,10 @@ function LineItem({ line, amount, index, photosOpen = false, setPhotosOpen }: {
   // The customer's uploads: one per print in a photo set (Retro Prints, Mini
   // Pocket Prints), one design on a custom poster. They show in their own row;
   // the line's picture stays the product's image from Shopify, as for the gift.
-  const setPhotos = isGift ? [] : giftPhotos(line);
+  const art = lineArtwork(line);
+  const setPhotos = art?.photos ?? [];
+  // Sizes it can switch to in place, or null to show the variant as text.
+  const sizes = sizeChoices(line);
   // "Artwork", "Artwork 2" … are file links, not something to read.
   const isFileKey = (key: string) =>
     [CUSTOM_ART_ATTRIBUTE, CUSTOM_CROP_ATTRIBUTE].includes(key.replace(/ \d+$/, ""));
@@ -218,7 +227,31 @@ function LineItem({ line, amount, index, photosOpen = false, setPhotosOpen }: {
           <Link href={`/products/${product.handle}`} className={styles.itemTitle}>{title}</Link>
           <button type="button" onClick={() => mutate(() => removeItem(line.id), -line.quantity)} disabled={pending} aria-label={`Remove ${product.title}`} className={styles.remove}><CloseIcon className="size-4" aria-hidden="true" /></button>
         </div>
-        {variant ? <p className={styles.variant}>{variant}</p> : null}
+        {sizes ? (
+          <div className={styles.sizeRow}>
+            <label className={styles.sizeField}>
+              <span>Size</span>
+              <span className={styles.sizeSelect}>
+                <select
+                  value={line.merchandise.id}
+                  disabled={pending}
+                  onChange={(event) => {
+                    const next = event.currentTarget.value;
+                    if (next !== line.merchandise.id) mutate(() => changeLineSize(line.id, next));
+                  }}
+                >
+                  {sizes.map((choice) => (
+                    <option key={choice.variantId} value={choice.variantId} disabled={choice.unavailable !== null}>
+                      {choice.size} · {choice.unavailable ?? formatMoney(choice.price)}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDownIcon className="size-3" aria-hidden="true" />
+              </span>
+            </label>
+            {otherOptionsLabel(line) ? <span className={styles.variant}>{otherOptionsLabel(line)}</span> : null}
+          </div>
+        ) : variant ? <p className={styles.variant}>{variant}</p> : null}
         {isGift || isBundleFree ? (
           <p className={styles.freeLabel}>{isGift ? <GiftIcon className="size-3.5" aria-hidden="true" /> : <TagIcon className="size-3.5" aria-hidden="true" />}{isGift ? "Your free gift" : "Free with your bundle"}</p>
         ) : line.quantity > 1 ? <p className={styles.unitPrice}>{formatMoney(line.merchandise.price)} each</p> : null}
@@ -258,21 +291,28 @@ function LineItem({ line, amount, index, photosOpen = false, setPhotosOpen }: {
             </button>
           </div>
         ) : null}
-        {setPhotos.length > 0 ? (
+        {art && !previewOpen ? (
           <div className={styles.giftLinePhotos}>
-            <div className={styles.giftLineThumbs}>
+            {/* Tapping the artwork opens it large. */}
+            <button type="button" className={styles.giftLineThumbs} onClick={() => setPreviewOpen(true)} aria-label={setPhotos.length > 1 ? "Preview your photos" : `Preview your ${art.noun}`}>
               {setPhotos.map((photo, photoIndex) => (
                 // Already resized by Shopify's CDN.
                 // eslint-disable-next-line @next/next/no-img-element
-                <img key={photoIndex} src={artworkThumbnail(photo.url, 120)} alt="" />
+                <img key={photoIndex} src={artworkThumbnail(photo.url, 120)} alt="" style={art.format ? undefined : { aspectRatio: art.ratio, width: art.ratio > 1 ? 76 : 36 }} />
               ))}
-            </div>
+            </button>
             <span>{setPhotos.length > 1 ? `${setPhotos.length} photos added` : "Your design"}</span>
+            <span className={styles.artActions}>
+              <button type="button" className={styles.artAction} onClick={() => setPreviewOpen(true)}>
+                <ImageIcon className="size-3.5" aria-hidden="true" />Preview
+              </button>
+            </span>
           </div>
         ) : null}
         {error ? <p className={styles.error} role="alert">{error}</p> : null}
       </div>
       {giftOption && photosOpen ? <GiftPhotos option={giftOption} saved={savedPhotos} onClose={() => setPhotosOpen?.(false)} /> : null}
+      {art && previewOpen ? <LineArtwork line={line} onClose={() => setPreviewOpen(false)} /> : null}
     </li>
   );
 }

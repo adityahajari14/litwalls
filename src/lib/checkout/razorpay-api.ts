@@ -274,6 +274,47 @@ export async function fetchOrderPayments(
 }
 
 /**
+ * Every phone number a Magic Checkout order was placed with: the shopper's
+ * contact and the one on each address. Used only to check a number someone
+ * typed into the order lookup; never logged or sent to the browser. `null`
+ * when Razorpay cannot be read.
+ */
+export async function fetchOrderPhones(orderId: string): Promise<string[] | null> {
+  const secret = process.env.RAZORPAY_KEY_SECRET;
+  if (!secret) return null;
+  try {
+    const response = await fetch(`${BASE}/v1/orders/${encodeURIComponent(orderId)}`, {
+      headers: {
+        Authorization: `Basic ${Buffer.from(`${keyId()}:${secret}`).toString("base64")}`,
+        Accept: "application/json",
+      },
+      cache: "no-store",
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!response.ok) {
+      console.error(`Razorpay order read ${orderId} → ${response.status}`);
+      return null;
+    }
+    const body = (await response.json()) as {
+      customer_details?: {
+        contact?: string | null;
+        shipping_address?: { contact?: string | null } | null;
+        billing_address?: { contact?: string | null } | null;
+      } | null;
+    };
+    const details = body.customer_details;
+    return [
+      details?.contact,
+      details?.shipping_address?.contact,
+      details?.billing_address?.contact,
+    ].filter((phone): phone is string => typeof phone === "string" && phone.length > 0);
+  } catch (error) {
+    console.error(`Razorpay order read ${orderId} failed`, error);
+    return null;
+  }
+}
+
+/**
  * `order_` / `pay_` + alphanumerics. The guide says 14 characters; not enforced,
  * because these are checked after the shopper has paid, and a rejected id then
  * means a paid order nobody creates.

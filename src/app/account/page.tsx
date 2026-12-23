@@ -3,28 +3,41 @@ import Image from "next/image";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
-import { ButtonLink } from "@/components/ui/button";
+import { AccountShell, contactOf, firstNameOf } from "@/components/account/account-shell";
+import { BuyAgainButton } from "@/components/account/buy-again-button";
+import { OrderBadge } from "@/components/account/order-progress";
+import { buttonClass, ButtonLink } from "@/components/ui/button";
 import { Container } from "@/components/ui/container";
 import { SUPPORT_EMAIL, SUPPORT_RESPONSE } from "@/lib/company";
 import { formatMoney } from "@/lib/money";
-import { getCustomer } from "@/lib/customer-account/customer";
+import { getCustomer, orderPathId } from "@/lib/customer-account/customer";
 import type { CustomerOrder } from "@/lib/customer-account/customer";
+import { orderDate, orderProgress } from "@/lib/order-status";
 
-export const metadata: Metadata = { title: "Your account" };
+export const metadata: Metadata = {
+  title: "Your account",
+  robots: { index: false, follow: false },
+};
 
-function statusLabel(order: CustomerOrder) {
-  const fulfillment = order.fulfillmentStatus?.toLowerCase().replace(/_/g, " ");
-  return fulfillment || "processing";
+/** Where the order is, read the same way on every account page. */
+function progressOf(order: CustomerOrder) {
+  return orderProgress({
+    cancelled: Boolean(order.cancelledAt),
+    fulfillment: order.fulfillmentStatus,
+    shipment: order.fulfillments.nodes[0]?.latestShipmentStatus,
+  });
 }
 
 function OrderRow({ order }: { order: CustomerOrder }) {
   const items = order.lineItems.nodes;
   const extra = items.length > 3 ? items.length - 3 : 0;
+  const count = items.reduce((sum, item) => sum + item.quantity, 0);
+  const href = `/account/orders/${orderPathId(order.id)}`;
 
   return (
-    <li className="flex flex-col gap-4 border-b border-ink-100 py-6 sm:flex-row sm:items-center sm:justify-between">
-      <div className="flex items-center gap-4">
-        <div className="flex -space-x-3">
+    <li className="relative flex flex-col gap-4 rounded-card border border-ink-200 bg-white p-5 transition-colors hover:border-ink-400 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex min-w-0 items-center gap-4">
+        <div className="flex shrink-0 -space-x-3">
           {items.slice(0, 3).map((item, index) => (
             <div
               key={`${item.title}-${index}`}
@@ -48,30 +61,23 @@ function OrderRow({ order }: { order: CustomerOrder }) {
           ) : null}
         </div>
 
-        <div>
-          <p className="font-medium text-ink-900">{order.name}</p>
-          <p className="text-sm text-ink-500">
-            {new Date(order.processedAt).toLocaleDateString("en-IN", {
-              day: "numeric",
-              month: "short",
-              year: "numeric",
-            })}
-            {" · "}
-            <span className="capitalize">{statusLabel(order)}</span>
+        <div className="min-w-0">
+          <p className="flex flex-wrap items-center gap-2 font-medium text-ink-900">
+            {/* The whole card opens the order; the link carries its name. */}
+            <Link href={href} className="after:absolute after:inset-0">
+              Order {order.name}
+            </Link>
+            <OrderBadge progress={progressOf(order)} />
+          </p>
+          <p className="mt-1 text-sm text-ink-600">
+            {orderDate(order.processedAt)} · {count} {count === 1 ? "item" : "items"}
           </p>
         </div>
       </div>
 
-      <div className="flex items-center gap-4 sm:flex-col sm:items-end sm:gap-1">
+      <div className="relative flex items-center justify-between gap-6 sm:flex-col sm:items-end sm:gap-1.5">
         <p className="font-semibold text-ink-950">{formatMoney(order.totalPrice)}</p>
-        <a
-          href={order.statusPageUrl}
-          target="_blank"
-          rel="noreferrer"
-          className="text-sm text-brand-600 underline underline-offset-4"
-        >
-          Track order
-        </a>
+        <BuyAgainButton orderId={orderPathId(order.id)} compact />
       </div>
     </li>
   );
@@ -105,63 +111,62 @@ export default async function AccountPage({
             try again. If it keeps happening, email {SUPPORT_EMAIL} and a human
             replies {SUPPORT_RESPONSE}.
           </p>
-          <ButtonLink href="/account/login" size="lg" className="mt-6">
+          {/* A plain link: a prefetch of this route would start a new sign-in. */}
+          <a href="/account/login" className={buttonClass({ size: "lg", className: "mt-6" })}>
             Try again
-          </ButtonLink>
+          </a>
         </div>
       </Container>
     );
   }
 
-  const name = [customer.firstName, customer.lastName].filter(Boolean).join(" ");
   const orders = customer.orders.nodes;
 
   return (
-    <Container className="py-12 lg:py-16">
-      <header className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="font-display text-5xl text-ink-950 sm:text-6xl">
-            {name || "Your account"}
-          </h1>
-          {customer.emailAddress ? (
-            <p className="mt-2 text-ink-600">{customer.emailAddress.emailAddress}</p>
+    <AccountShell name={firstNameOf(customer)} contact={contactOf(customer)} active="orders">
+      <section aria-labelledby="orders-heading">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 id="orders-heading" className="font-display text-3xl text-ink-950">
+            Your orders
+          </h2>
+          {orders.length > 0 ? (
+            <p className="text-sm text-ink-600">
+              {orders.length === 20 ? "Your 20 most recent" : `${orders.length} ${orders.length === 1 ? "order" : "orders"}`}
+            </p>
           ) : null}
         </div>
-        <Link
-          href="/account/logout"
-          className="text-sm font-medium text-ink-600 underline underline-offset-4 hover:text-ink-900"
-        >
-          Sign out
-        </Link>
-      </header>
-
-      {customer.defaultAddress ? (
-        <div className="mt-8 rounded-card border border-ink-200 bg-white p-5">
-          <h2 className="text-sm font-semibold text-ink-950">Default address</h2>
-          <p className="mt-2 text-sm text-ink-600">
-            {customer.defaultAddress.formatted.join(", ")}
-          </p>
-        </div>
-      ) : null}
-
-      <section className="mt-10">
-        <h2 className="font-display text-3xl text-ink-950">Order history</h2>
 
         {orders.length === 0 ? (
-          <div className="mt-6">
-            <p className="text-ink-600">You haven&apos;t placed an order yet.</p>
-            <ButtonLink href="/products" variant="ghost" className="mt-4">
+          <div className="mt-6 rounded-card border border-dashed border-ink-300 p-8 text-center">
+            <p className="font-medium text-ink-900">No orders yet</p>
+            <p className="mt-1 text-sm text-ink-600">
+              Ordered with only a phone number? Find it with{" "}
+              <Link href="/track" className="font-medium text-brand-700 underline underline-offset-4">
+                order tracking
+              </Link>
+              .
+            </p>
+            <ButtonLink href="/products" className="mt-5">
               Browse posters
             </ButtonLink>
           </div>
         ) : (
-          <ul className="mt-4 border-t border-ink-100">
-            {orders.map((order) => (
-              <OrderRow key={order.id} order={order} />
-            ))}
-          </ul>
+          <>
+            <ul className="mt-5 grid gap-3">
+              {orders.map((order) => (
+                <OrderRow key={order.id} order={order} />
+              ))}
+            </ul>
+            <p className="mt-4 text-sm text-ink-600">
+              Missing an order you placed with only a phone number?{" "}
+              <Link href="/track" className="font-medium text-brand-700 underline underline-offset-4">
+                Track it here
+              </Link>
+              .
+            </p>
+          </>
         )}
       </section>
-    </Container>
+    </AccountShell>
   );
 }

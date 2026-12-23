@@ -141,22 +141,6 @@ export async function createStagedUpload({
   return target;
 }
 
-const GET_FILE = /* GraphQL */ `
-  query GetFile($id: ID!) {
-    node(id: $id) {
-      ... on MediaImage {
-        fileStatus
-        fileErrors {
-          message
-        }
-        image {
-          url
-        }
-      }
-    }
-  }
-`;
-
 export type ArtworkFile =
   | { status: "ready"; url: string }
   | { status: "processing" }
@@ -164,16 +148,17 @@ export type ArtworkFile =
 
 /** Where a file created by createArtworkFile (file-folders.ts) has got to. */
 export async function getArtworkFile(id: string): Promise<ArtworkFile> {
-  const data = await admin<{
-    node: {
-      fileStatus?: string;
-      fileErrors?: { message: string }[];
-      image?: { url: string } | null;
-    } | null;
-  }>(GET_FILE, { id });
+  const [file] = await getArtworkFiles([id]);
+  return file;
+}
 
-  const file = data.node;
+type FileNode = {
+  fileStatus?: string;
+  fileErrors?: { message: string }[];
+  image?: { url: string } | null;
+} | null;
 
+function toArtworkFile(file: FileNode): ArtworkFile {
   if (!file?.fileStatus) {
     return { status: "failed", message: "That artwork could not be found." };
   }
@@ -188,4 +173,35 @@ export async function getArtworkFile(id: string): Promise<ArtworkFile> {
   return file.fileStatus === "READY" && file.image?.url
     ? { status: "ready", url: file.image.url }
     : { status: "processing" };
+}
+
+const GET_FILES = /* GraphQL */ `
+  query GetFiles($ids: [ID!]!) {
+    nodes(ids: $ids) {
+      ... on MediaImage {
+        fileStatus
+        fileErrors {
+          message
+        }
+        image {
+          url
+        }
+      }
+    }
+  }
+`;
+
+/** Shopify takes at most this many ids in one `nodes` lookup. */
+const NODES_PER_QUERY = 250;
+
+/** getArtworkFile for several files, in one call per 250. Same order as `ids`. */
+export async function getArtworkFiles(ids: string[]): Promise<ArtworkFile[]> {
+  const files: ArtworkFile[] = [];
+  for (let start = 0; start < ids.length; start += NODES_PER_QUERY) {
+    const data = await admin<{ nodes: FileNode[] }>(GET_FILES, {
+      ids: ids.slice(start, start + NODES_PER_QUERY),
+    });
+    files.push(...data.nodes.map(toArtworkFile));
+  }
+  return files;
 }

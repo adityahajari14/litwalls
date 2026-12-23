@@ -275,7 +275,156 @@ export function photoCountFor(
   config: CustomProductConfig,
   selections: Record<string, string>,
 ): number {
-  if (config.kind !== "retro" && config.kind !== "mini") return 1;
-  const match = selections.Quantity?.match(/^Set of (\d+)$/);
-  return match ? Number(match[1]) : 1;
+  if (!isPhotoSet(config)) return 1;
+  return setSize(selections.Quantity) ?? 1;
+}
+
+/* ------------------------------------------------------------ photo packs */
+
+/** Retro Prints and Mini Pocket Prints: packs printed from one photo per print. */
+export function isPhotoSet(config: CustomProductConfig): boolean {
+  return config.kind === "retro" || config.kind === "mini";
+}
+
+/**
+ * Products where several images can be added in one go, each becoming its own
+ * print at the size picked: the Custom Poster, and the Custom Split Poster (an
+ * image each, every one printed across its three panels).
+ */
+export function takesManyImages(config: CustomProductConfig): boolean {
+  return config.kind === "poster" || config.kind === "split";
+}
+
+/** Most posters one add to cart can take. */
+export const MAX_POSTERS = 10;
+
+/** The option the pack size lives in, on a photo set. */
+export const PACK_AXIS = "Quantity";
+
+/** Most photos one visit to the page can take: three packs of ten. */
+export const MAX_SET_PHOTOS = 30;
+
+/** Most copies of each print one add to cart can ask for. */
+export const MAX_SET_COPIES = 10;
+
+/** Most copies of a poster one add to cart can ask for. */
+export const MAX_POSTER_COPIES = 99;
+
+/** "Set of 10" → 10. */
+export function setSize(value: string | undefined): number | null {
+  const match = value?.match(/^Set of (\d+)$/);
+  return match ? Number(match[1]) : null;
+}
+
+/** The Shopify option value for a pack of this many prints. */
+export function setValue(size: number): string {
+  return `Set of ${size}`;
+}
+
+/** What the customer reads: "Pack of 10", the word used across the site. */
+export function packLabel(size: number): string {
+  return `Pack of ${size}`;
+}
+
+/** The pack sizes this product's options offer, smallest first. */
+export function packSizesFor(config: CustomProductConfig): number[] {
+  const axis = config.axes.find((entry) => entry.name === PACK_AXIS);
+  return (axis?.values ?? [])
+    .map((entry) => setSize(entry.value))
+    .filter((size): size is number => size !== null && size > 0)
+    .sort((a, b) => a - b);
+}
+
+/** A pack that can be bought right now, at its real price. */
+export type PackOption = { size: number; price: number };
+
+export type PackPlan = {
+  /** Pack sizes, biggest first: the photos fill them in that order. */
+  packs: number[];
+  /** Prints the packs hold together. */
+  capacity: number;
+  /** Price of one copy of every pack. */
+  cost: number;
+};
+
+/**
+ * The cheapest packs that hold at least `photos` prints, priced from the real
+ * variants rather than any list here, so a price change in Shopify changes the
+ * advice too. Ties go to fewer empty prints, then fewer packs.
+ *
+ * A pack only goes to print full, so a plan with room to spare is one the
+ * customer still has photos to add to. Null when no pack is on sale.
+ */
+export function planPacks(photos: number, options: PackOption[]): PackPlan | null {
+  const usable = options.filter(
+    (option) => Number.isInteger(option.size) && option.size > 0 && Number.isFinite(option.price),
+  );
+  if (usable.length === 0) return null;
+
+  // Whole paise, so two prices that are equal compare as equal.
+  type Entry = { packs: number[]; capacity: number; paise: number };
+  const better = (a: Entry, b: Entry) =>
+    a.paise !== b.paise
+      ? a.paise < b.paise
+      : a.capacity !== b.capacity
+        ? a.capacity < b.capacity
+        : a.packs.length < b.packs.length;
+
+  const target = Math.max(0, Math.floor(photos));
+  // best[n]: the cheapest packs holding at least n prints. Price, room and
+  // count all add up pack by pack, so the best for n is built from the best
+  // for what is left once one pack is taken out.
+  const best: Entry[] = [{ packs: [], capacity: 0, paise: 0 }];
+  for (let n = 1; n <= target; n++) {
+    let pick: Entry | null = null;
+    for (const option of usable) {
+      const rest = best[Math.max(0, n - option.size)];
+      const entry = {
+        packs: [...rest.packs, option.size],
+        capacity: rest.capacity + option.size,
+        paise: rest.paise + Math.round(option.price * 100),
+      };
+      if (!pick || better(entry, pick)) pick = entry;
+    }
+    best[n] = pick!;
+  }
+
+  const chosen = best[target];
+  return {
+    packs: [...chosen.packs].sort((a, b) => b - a),
+    capacity: chosen.capacity,
+    cost: chosen.paise / 100,
+  };
+}
+
+/**
+ * The most photos below `photos` that fill packs exactly, for "or remove 3 to
+ * keep a Pack of 10". Null when there is no such number above nothing.
+ */
+export function trimPlan(
+  photos: number,
+  options: PackOption[],
+): { remove: number; plan: PackPlan } | null {
+  for (let keep = Math.floor(photos) - 1; keep > 0; keep--) {
+    const plan = planPacks(keep, options);
+    if (plan && plan.capacity === keep) return { remove: photos - keep, plan };
+  }
+  return null;
+}
+
+/** "Pack of 10 + Pack of 5": short, for beside a price. */
+export function describePacks(packs: number[]): string {
+  return packs.map(packLabel).join(" + ");
+}
+
+/** "2 Packs of 10 and a Pack of 5": for use inside a sentence. */
+export function packsInWords(packs: number[]): string {
+  const counts = new Map<number, number>();
+  for (const size of packs) counts.set(size, (counts.get(size) ?? 0) + 1);
+  const parts = [...counts].map(([size, count]) =>
+    count === 1 ? `a ${packLabel(size)}` : `${count} Packs of ${size}`,
+  );
+  return parts.length > 1
+    ? `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`
+    : (parts[0] ?? "");
 }

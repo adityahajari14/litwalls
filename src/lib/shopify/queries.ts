@@ -161,10 +161,28 @@ const CART = /* GraphQL */ `
             price {
               ...Money
             }
+            selectedOptions {
+              name
+              value
+            }
             product {
               id
               handle
               title
+              # The other sizes, so the cart can offer a size change.
+              variants(first: 50) {
+                nodes {
+                  id
+                  availableForSale
+                  selectedOptions {
+                    name
+                    value
+                  }
+                  price {
+                    ...Money
+                  }
+                }
+              }
               # The cart drawer needs to tell a split-in-3 set from a single
               # poster to nudge toward the right bundle ladder — the two are
               # counted separately, and nudging a cart of split sets toward

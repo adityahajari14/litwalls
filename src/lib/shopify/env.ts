@@ -22,7 +22,7 @@ function required(name: string) {
 
 /** Pinned so a new Shopify release can't silently change the response shape. */
 export const STOREFRONT_API_VERSION = "2025-01";
-export const CUSTOMER_ACCOUNT_API_VERSION = "2025-01";
+export const CUSTOMER_ACCOUNT_API_VERSION = "2026-04";
 export const ADMIN_API_VERSION = "2025-01";
 /**
  * Folders in Content → Files only exist from 2027-01, so file calls that use

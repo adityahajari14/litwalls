@@ -1,12 +1,12 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 
+import { decodeIdTokenPayload } from "@/lib/customer-account/id-token";
 import {
+  exchangeCodeForTokens,
   OAUTH_NONCE_COOKIE,
   OAUTH_STATE_COOKIE,
-} from "@/app/account/login/route";
-import { decodeIdTokenPayload } from "@/lib/customer-account/id-token";
-import { exchangeCodeForTokens } from "@/lib/customer-account/oauth";
+} from "@/lib/customer-account/oauth";
 import { createSession } from "@/lib/customer-account/session";
 
 function redirectToLoginError(request: Request, reason: string) {

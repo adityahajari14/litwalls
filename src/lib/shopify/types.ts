@@ -93,6 +93,14 @@ export type Attribute = {
   value: string;
 };
 
+/** A variant as the cart knows it: enough to offer it as another size. */
+export type CartVariant = {
+  id: string;
+  availableForSale: boolean;
+  selectedOptions: SelectedOption[];
+  price: Money;
+};
+
 export type CartLine = {
   id: string;
   quantity: number;
@@ -108,11 +116,14 @@ export type CartLine = {
     id: string;
     title: string;
     price: Money;
+    selectedOptions: SelectedOption[];
     product: {
       /** Storefront GID. Razorpay Magic Checkout wants the numeric part. */
       id: string;
       handle: string;
       title: string;
+      /** Every variant, for changing a line's size in the cart (cart-sizes.ts). */
+      variants: { nodes: CartVariant[] };
       /** Carried so the cart can tell split-in-3 sets from single posters. */
       tags: string[];
       featuredImage: Image | null;

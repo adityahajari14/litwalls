@@ -37,7 +37,7 @@ function workingCopy(image: HTMLImageElement, size: Size): HTMLCanvasElement {
   return canvas;
 }
 
-function PanelGuides({ panels }: { panels: number }) {
+export function PanelGuides({ panels }: { panels: number }) {
   if (panels <= 1) return null;
 
   return (

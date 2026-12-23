@@ -195,7 +195,9 @@ export type SavedGiftPhoto = { url: string; crop?: string };
  * The photos attached to a line, in print order: "Artwork", "Artwork 2" …,
  * each with its "Crop n" note if the crop could not be baked into the file.
  */
-export function giftPhotos(line: CartLine): SavedGiftPhoto[] {
+export function giftPhotos(line: {
+  attributes: { key: string; value: string | null }[];
+}): SavedGiftPhoto[] {
   const photos: SavedGiftPhoto[] = [];
   const crops = new Map<number, string>();
 

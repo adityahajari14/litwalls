@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 
 import {
   createStagedUpload,
-  getArtworkFile,
+  getArtworkFiles,
   type StagedTarget,
 } from "@/lib/shopify/admin";
 import { createArtworkFile, uploadFolder } from "@/lib/shopify/file-folders";
@@ -28,7 +28,6 @@ import {
   withoutChargedGift,
   type CartLineInput,
 } from "@/lib/shopify/cart";
-import { ShopifyError } from "@/lib/shopify/client";
 import { saveStockAlert } from "@/lib/shopify/stock-alert";
 import {
   checkFile,
@@ -47,7 +46,19 @@ import {
   qualifiesForGift,
   type GiftOption,
 } from "@/lib/offers";
-import { customProductConfig, photoCountFor } from "@/lib/custom-products";
+import {
+  customProductConfig,
+  isPhotoSet,
+  MAX_POSTER_COPIES,
+  MAX_POSTERS,
+  MAX_SET_COPIES,
+  MAX_SET_PHOTOS,
+  photoCountFor,
+  takesManyImages,
+} from "@/lib/custom-products";
+import { sizeChoices } from "@/lib/cart-sizes";
+import { getOrder } from "@/lib/customer-account/customer";
+import { ShopifyError, storefront } from "@/lib/shopify/client";
 import { cartForBrowser, MANAGED_DISCOUNT_CODES } from "@/lib/gift-code";
 import { getProduct } from "@/lib/shopify/products";
 import type { Attribute, Cart } from "@/lib/shopify/types";
@@ -85,7 +96,7 @@ async function reconcileCart(cart: Cart): Promise<void> {
   }
 }
 
-function toResult(error: unknown): CartActionResult {
+function toResult(error: unknown): Extract<CartActionResult, { ok: false }> {
   if (error instanceof ShopifyError) {
     return { ok: false, message: error.message };
   }
@@ -98,30 +109,33 @@ const NEEDS_ARTWORK =
   "Custom prints need your artwork. Upload it and we'll add it to your cart.";
 
 /**
- * Adds one line to the visitor's cart, creating the cart if there isn't one.
+ * Adds lines to the visitor's cart in one step, creating the cart if there
+ * isn't one. Several lines go in together or not at all, so a customer adding
+ * three packs never ends up with two.
  *
  * Not exported, and that matters: every export of this file is a Server Action
  * callable from any browser. This takes line ATTRIBUTES, which is how artwork
  * gets attached to an order — so it stays private, and the two exports below
  * decide what attributes a caller is allowed to set.
  */
-async function addLine(line: CartLineInput): Promise<CartActionResult> {
-  if (!line.merchandiseId) {
+async function addLines(lines: CartLineInput[]): Promise<CartActionResult> {
+  if (lines.length === 0 || lines.some((line) => !line.merchandiseId)) {
     return { ok: false, message: "This product is unavailable." };
   }
+  const added = new Set(lines.map((line) => line.merchandiseId));
 
   /**
-   * Settles a cart that has just had the line added, and says whether the
-   * line survived. A custom print with no artwork does not: it is taken
-   * straight back out, and the customer is told why instead of finding an
-   * unprintable poster in their cart.
+   * Settles a cart that has just had the lines added, and says whether they
+   * survived. A custom print with no artwork does not: it is taken straight
+   * back out, and the customer is told why instead of finding an unprintable
+   * poster in their cart.
    */
   const settle = async (cart: Cart): Promise<CartActionResult> => {
     const { cart: printable, removed } = await withoutArtlessCustomLines(cart);
     await reconcileCart(printable);
     revalidatePath("/", "layout");
 
-    return removed.some((entry) => entry.merchandise.id === line.merchandiseId)
+    return removed.some((entry) => added.has(entry.merchandise.id))
       ? { ok: false, message: NEEDS_ARTWORK }
       : { ok: true };
   };
@@ -132,7 +146,7 @@ async function addLine(line: CartLineInput): Promise<CartActionResult> {
     if (cartId) {
       let existing: Cart | null = null;
       try {
-        existing = await addCartLines(cartId, [line]);
+        existing = await addCartLines(cartId, lines);
       } catch {
         // The cookie outlived the cart (expired, or checkout completed).
         // Fall through and start a new one rather than surfacing an error.
@@ -145,7 +159,7 @@ async function addLine(line: CartLineInput): Promise<CartActionResult> {
       if (existing) return await settle(existing);
     }
 
-    const cart = await createCart([line]);
+    const cart = await createCart(lines);
     await setCartId(cart.id);
     return await settle(cart);
   } catch (error) {
@@ -154,7 +168,7 @@ async function addLine(line: CartLineInput): Promise<CartActionResult> {
 }
 
 /**
- * Adds a catalogue product. Takes no attributes on purpose — see addLine. A
+ * Adds a catalogue product. Takes no attributes on purpose — see addLines. A
  * custom-print variant passed here is refused, since it would arrive with no
  * artwork; those go through addCustomUpload.
  */
@@ -162,7 +176,7 @@ export async function addItem(
   merchandiseId: string,
   quantity = 1,
 ): Promise<CartActionResult> {
-  return addLine({ merchandiseId, quantity });
+  return addLines([{ merchandiseId, quantity }]);
 }
 
 export async function updateItemQuantity(
@@ -380,24 +394,28 @@ type ArtworkUrls =
  */
 async function artworkUrls(fileIds: string[]): Promise<ArtworkUrls> {
   const deadline = Date.now() + PROCESSING_WAIT_MS;
-  const urls: string[] = [];
+  const urls = new Map<string, string>();
 
-  for (const fileId of fileIds) {
-    for (;;) {
-      const file = await getArtworkFile(fileId);
+  // Every file is asked about at once, and again only while some are still
+  // processing: a set of 30 photos is one lookup, not 30.
+  for (;;) {
+    const waiting = [...new Set(fileIds)].filter((id) => !urls.has(id));
+    if (waiting.length === 0) break;
 
-      if (file.status === "ready") {
-        urls.push(file.url);
-        break;
-      }
+    const files = await getArtworkFiles(waiting);
+    for (const [index, file] of files.entries()) {
+      if (file.status === "ready") urls.set(waiting[index], file.url);
       if (file.status === "failed") {
-        console.error("Artwork processing failed", fileId, file.message);
+        console.error("Artwork processing failed", waiting[index], file.message);
         return {
           ok: false,
           message:
             "We couldn't process that image. Try saving it as a JPG and uploading again.",
         };
       }
+    }
+
+    if (urls.size < new Set(fileIds).size) {
       if (Date.now() + PROCESSING_POLL_MS > deadline) {
         return {
           ok: false,
@@ -405,12 +423,11 @@ async function artworkUrls(fileIds: string[]): Promise<ArtworkUrls> {
           message: "Your artwork is still processing. Give it a moment and try again.",
         };
       }
-
       await new Promise((resolve) => setTimeout(resolve, PROCESSING_POLL_MS));
     }
   }
 
-  return { ok: true, urls };
+  return { ok: true, urls: fileIds.map((id) => urls.get(id)!) };
 }
 
 /** "Artwork", "Artwork 2" … so the first reads like any single custom print. */
@@ -424,38 +441,55 @@ export type CustomUploadPhoto = {
   crop?: string;
 };
 
+/** One line of a custom order: a variant and the photos printed for it. */
+export type CustomUploadPack = {
+  variantId: string;
+  photos: CustomUploadPhoto[];
+};
+
 /**
- * Step 3: add a custom-print variant to the cart, with the artwork's permanent
- * address attached as a line-item attribute so it travels through to the order.
- * A photo set (Retro Prints, Mini Pocket Prints) carries one photo per print:
- * "Artwork", "Artwork 2" …, the same way the free gift does.
+ * Step 3: add custom prints to the cart, with each artwork's permanent address
+ * attached as a line-item attribute so it travels through to the order.
+ *
+ * A poster is one pack of one image, and a Custom Poster order can hold
+ * several: one line per image, all at the same size. A photo set (Retro
+ * Prints, Mini Pocket Prints) carries one photo per print: "Artwork",
+ * "Artwork 2" …, the same way the free gift does. A customer with more photos
+ * than one pack holds sends several packs, and each becomes its own line. All
+ * the lines are added in one step. `quantity` is the copies of every pack.
  *
  * The addresses are looked up from the files' ids, never accepted from the
  * browser, and `processing: true` means the form should ask again — see
  * artworkUrls.
  *
- * `variantId` is resolved on the client via `variantForOptions`; Shopify's
- * cart is the price authority regardless of who picked it. It is checked here
- * against the product only for how many photos it needs, so a set of 10 can't
- * reach an order with 5.
+ * Each `variantId` is resolved on the client via `variantForOptions`;
+ * Shopify's cart is the price authority regardless of who picked it. It is
+ * checked here against the product for how many photos it needs, so a set of
+ * 10 can't reach an order with 5.
  */
 export async function addCustomUpload({
   handle,
-  variantId,
-  photos,
+  packs,
   note,
   quantity = 1,
 }: {
   handle: string;
-  variantId: string;
-  photos: CustomUploadPhoto[];
+  packs: CustomUploadPack[];
   note?: string;
   quantity?: number;
 }): Promise<CustomUploadResult> {
-  if (!variantId) return { ok: false, message: "Pick your options." };
+  // Every pack holds at least one photo, so the photo cap bounds the packs too.
+  if (!Array.isArray(packs) || packs.length === 0 || packs.length > MAX_SET_PHOTOS) {
+    return { ok: false, message: "Pick your options." };
+  }
+  const photos = packs.flatMap((pack) => (Array.isArray(pack?.photos) ? pack.photos : []));
   if (
-    !Array.isArray(photos) ||
-    photos.length === 0 ||
+    packs.some(
+      (pack) =>
+        typeof pack?.variantId !== "string" ||
+        !Array.isArray(pack.photos) ||
+        pack.photos.length === 0,
+    ) ||
     photos.some((photo) => !ARTWORK_ID.test(photo?.fileId ?? ""))
   ) {
     return { ok: false, message: BAD_ARTWORK };
@@ -464,52 +498,258 @@ export async function addCustomUpload({
   try {
     const config = customProductConfig(handle);
     const product = config ? await getProduct(handle) : null;
-    const variant = product?.variants.nodes.find((entry) => entry.id === variantId);
-    if (!config || !variant) return { ok: false, message: "Pick your options." };
+    if (!config || !product) return { ok: false, message: "Pick your options." };
 
-    const needed = photoCountFor(
-      config,
-      Object.fromEntries(variant.selectedOptions.map((o) => [o.name, o.value])),
-    );
-    if (photos.length !== needed) {
+    const set = isPhotoSet(config);
+    const many = takesManyImages(config);
+    if (!set && !many && packs.length > 1) return { ok: false, message: "Pick your options." };
+    if (many && packs.length > MAX_POSTERS) {
+      return { ok: false, message: `Add up to ${MAX_POSTERS} posters at a time.` };
+    }
+    if (photos.length > MAX_SET_PHOTOS) {
       return {
         ok: false,
-        message:
-          needed === 1
-            ? "Upload one image for this print."
-            : `Add ${needed} photos, one for each print.`,
+        message: `Add up to ${MAX_SET_PHOTOS} photos at a time.`,
       };
+    }
+
+    for (const pack of packs) {
+      const variant = product.variants.nodes.find((entry) => entry.id === pack.variantId);
+      if (!variant) return { ok: false, message: "Pick your options." };
+
+      const needed = photoCountFor(
+        config,
+        Object.fromEntries(variant.selectedOptions.map((o) => [o.name, o.value])),
+      );
+      if (pack.photos.length !== needed) {
+        return {
+          ok: false,
+          message:
+            needed === 1
+              ? "Upload one image for this print."
+              : `Add ${needed} photos, one for each print.`,
+        };
+      }
     }
 
     const artwork = await artworkUrls(photos.map((photo) => photo.fileId));
     if (!artwork.ok) return artwork;
 
-    const attributes: Attribute[] = [];
-    artwork.urls.forEach((url, index) => {
-      attributes.push({ key: numbered(CUSTOM_ART_ATTRIBUTE, index), value: url });
+    const trimmedNote = note?.trim().slice(0, 500);
+    const copies = Math.min(
+      set ? MAX_SET_COPIES : MAX_POSTER_COPIES,
+      Math.max(1, Math.floor(quantity) || 1),
+    );
 
-      const crop = photos[index].crop?.trim();
-      if (crop) {
+    let next = 0;
+    const lines: CartLineInput[] = packs.map((pack) => {
+      const attributes: Attribute[] = [];
+      pack.photos.forEach((photo, index) => {
         attributes.push({
-          key: numbered(CUSTOM_CROP_ATTRIBUTE, index),
-          value: crop.slice(0, 200),
+          key: numbered(CUSTOM_ART_ATTRIBUTE, index),
+          value: artwork.urls[next++],
         });
+
+        const crop = photo.crop?.trim();
+        if (crop) {
+          attributes.push({
+            key: numbered(CUSTOM_CROP_ATTRIBUTE, index),
+            value: crop.slice(0, 200),
+          });
+        }
+      });
+
+      // On every pack, since each is printed and packed on its own.
+      if (trimmedNote) {
+        attributes.push({ key: CUSTOM_NOTE_ATTRIBUTE, value: trimmedNote });
       }
+
+      return { merchandiseId: pack.variantId, quantity: copies, attributes };
     });
 
-    const trimmedNote = note?.trim();
-    if (trimmedNote) {
-      attributes.push({
-        key: CUSTOM_NOTE_ATTRIBUTE,
-        value: trimmedNote.slice(0, 500),
+    return await addLines(lines);
+  } catch (error) {
+    return toResult(error);
+  }
+}
+
+/* ------------------------------------------------------------- buy again */
+
+const BUY_AGAIN_VARIANTS = /* GraphQL */ `
+  query BuyAgainVariants($ids: [ID!]!) {
+    nodes(ids: $ids) {
+      ... on ProductVariant {
+        id
+        availableForSale
+        product {
+          handle
+        }
+      }
+    }
+  }
+`;
+
+export type BuyAgainResult =
+  | {
+      ok: true;
+      /** Posters put back in the cart, counting copies. */
+      added: number;
+      /** What couldn't come back, by title, and why. */
+      skipped: { title: string; reason: "custom" | "unavailable" }[];
+    }
+  | { ok: false; message: string; skipped?: { title: string; reason: "custom" | "unavailable" }[] };
+
+/**
+ * Puts an earlier order's posters back in the cart.
+ *
+ * Takes only the order's number: the order itself is read again here with the
+ * customer's own session (getOrder), so nobody can reorder someone else's
+ * order or slip other items in. The free gift stays behind, custom prints are
+ * skipped because their artwork has to be uploaded again (addLines would
+ * refuse them anyway), and so is anything no longer on sale.
+ */
+export async function buyAgain(orderPathId: string): Promise<BuyAgainResult> {
+  try {
+    const order = typeof orderPathId === "string" ? await getOrder(orderPathId) : null;
+    if (!order) {
+      return { ok: false, message: "We couldn't open that order. Sign in again and retry." };
+    }
+
+    const wanted = new Map<string, { title: string; quantity: number }>();
+    const skipped: { title: string; reason: "custom" | "unavailable" }[] = [];
+    for (const line of order.lineItems.nodes) {
+      if (line.customAttributes.some((attribute) => attribute.key === GIFT_ATTRIBUTE)) continue;
+      if (!line.variantId) {
+        skipped.push({ title: line.title, reason: "unavailable" });
+        continue;
+      }
+      const seen = wanted.get(line.variantId);
+      wanted.set(line.variantId, {
+        title: line.title,
+        quantity: (seen?.quantity ?? 0) + line.quantity,
       });
     }
 
-    return await addLine({
-      merchandiseId: variantId,
-      quantity: Math.min(99, Math.max(1, Math.floor(quantity) || 1)),
-      attributes,
+    const ids = [...wanted.keys()];
+    const data =
+      ids.length > 0
+        ? await storefront<{
+            nodes: ({ id: string; availableForSale: boolean; product: { handle: string } } | null)[];
+          }>(BUY_AGAIN_VARIANTS, { variables: { ids } })
+        : { nodes: [] };
+
+    const lines: CartLineInput[] = [];
+    ids.forEach((id, index) => {
+      const { title, quantity } = wanted.get(id)!;
+      const variant = data.nodes[index];
+      if (variant && customProductConfig(variant.product.handle)) {
+        skipped.push({ title, reason: "custom" });
+      } else if (!variant?.id || !variant.availableForSale) {
+        skipped.push({ title, reason: "unavailable" });
+      } else {
+        lines.push({ merchandiseId: variant.id, quantity: Math.min(quantity, MAX_POSTER_COPIES) });
+      }
     });
+
+    if (lines.length === 0) {
+      return {
+        ok: false,
+        skipped,
+        message: skipped.some((entry) => entry.reason === "custom")
+          ? "Custom prints need your artwork again, so open them from the shop to reorder."
+          : "None of these posters are available right now.",
+      };
+    }
+
+    const added = await addLines(lines);
+    if (!added.ok) return added;
+    return {
+      ok: true,
+      added: lines.reduce((sum, line) => sum + (line.quantity ?? 1), 0),
+      skipped,
+    };
+  } catch (error) {
+    return toResult(error);
+  }
+}
+
+/* ------------------------------------------------------------ line edits */
+
+/**
+ * The line the customer is changing, read from the server's own copy of the
+ * cart, and every line Shopify split off the same item: a buy-X-get-Y offer
+ * can show one item as a paid line and a free one, and a change the customer
+ * makes to "their poster" is meant for both. Lines with the same variant and
+ * the same attributes can only be such a split, since adding the same thing
+ * twice puts it on one line.
+ */
+async function lineAndTwins(lineId: string) {
+  const cart = await getCart();
+  const line = cart?.lines.nodes.find((entry) => entry.id === lineId);
+  if (!cart || !line) return null;
+
+  const sameAttributes = (a: Attribute[], b: Attribute[]) => {
+    const key = (list: Attribute[]) =>
+      JSON.stringify(list.map(({ key, value }) => [key, value]).sort());
+    return key(a) === key(b);
+  };
+  const lines = cart.lines.nodes.filter(
+    (entry) =>
+      entry.id === line.id ||
+      (!isGiftLine(entry) &&
+        entry.merchandise.id === line.merchandise.id &&
+        sameAttributes(entry.attributes, line.attributes)),
+  );
+
+  return { cart, line, lines };
+}
+
+const LINE_GONE = "That item isn't in your cart any more.";
+
+/**
+ * Switches a line to another size of the same product, keeping its quantity
+ * and its attributes (a custom print's artwork and note) exactly as the cart
+ * has them. Which sizes are allowed is sizeChoices' decision, the same rule
+ * the drawer's menu is built from.
+ */
+export async function changeLineSize(
+  lineId: string,
+  variantId: string,
+): Promise<CartActionResult> {
+  if (typeof lineId !== "string" || typeof variantId !== "string") {
+    return { ok: false, message: "That size isn't available." };
+  }
+
+  try {
+    const found = await lineAndTwins(lineId);
+    if (!found) return { ok: false, message: LINE_GONE };
+
+    const choice = sizeChoices(found.line)?.find(
+      (entry) => entry.variantId === variantId,
+    );
+    if (!choice || choice.unavailable) {
+      return {
+        ok: false,
+        message:
+          choice?.unavailable === "sold out"
+            ? `${choice.size} is sold out right now.`
+            : "That size isn't available for this item.",
+      };
+    }
+    if (choice.current) return { ok: true };
+
+    const cart = await updateCartLines(
+      found.cart.id,
+      found.lines.map((line) => ({
+        id: line.id,
+        merchandiseId: choice.variantId,
+        quantity: line.quantity,
+        attributes: line.attributes.map(({ key, value }) => ({ key, value })),
+      })),
+    );
+    await reconcileCart(cart);
+    revalidatePath("/", "layout");
+    return { ok: true };
   } catch (error) {
     return toResult(error);
   }

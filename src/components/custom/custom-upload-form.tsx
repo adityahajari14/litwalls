@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { useCart } from "@/components/cart/cart-provider";
 import { giftNeedsPhotos } from "@/lib/offers";
@@ -9,7 +9,9 @@ import { ArtworkEditor } from "@/components/custom/artwork-editor";
 import {
   framePhoto,
   PhotoSetPicker,
+  readPhotos,
   releasePhotos,
+  toSetPhoto,
   type SetPhoto,
 } from "@/components/custom/photo-set-picker";
 import {
@@ -38,17 +40,42 @@ import {
   MAX_FILE_BYTES,
 } from "@/lib/custom-poster";
 import {
+  describePacks,
+  isPhotoSet,
+  MAX_POSTER_COPIES,
+  MAX_POSTERS,
+  MAX_SET_COPIES,
+  MAX_SET_PHOTOS,
+  PACK_AXIS,
+  packLabel,
+  packSizesFor,
+  packsInWords,
   photoCountFor,
   photoPrintFormatFor,
+  planPacks,
   printAspectFor,
   selectionsComplete,
+  setSize,
+  setValue,
+  takesManyImages,
+  trimPlan,
   type CustomProductConfig,
 } from "@/lib/custom-products";
-import { addCustomUpload, type CustomUploadPhoto } from "@/lib/shopify/actions";
+import { formatMoney } from "@/lib/money";
+import {
+  addCustomUpload,
+  type CustomUploadPack,
+  type CustomUploadPhoto,
+} from "@/lib/shopify/actions";
 import { trackGaAddToCart } from "@/lib/analytics/google-analytics";
 import { trackMetaAddToCart } from "@/lib/analytics/meta-pixel";
 import { trackAddToCart } from "@/lib/analytics/shopify";
-import { variantForOptions, type Product } from "@/lib/shopify/types";
+import {
+  variantForOptions,
+  type Money,
+  type Product,
+  type ProductVariant,
+} from "@/lib/shopify/types";
 import { cn } from "@/lib/cn";
 import { HEIC_PICKER_TYPES, withoutHeic } from "@/lib/heic";
 
@@ -74,8 +101,12 @@ export function CustomUploadForm({
   const gallery = product.images.nodes;
   // Retro Prints and Mini Pocket Prints come in sets, printed from one photo
   // per print; everything else is one image.
-  const isSet = config.kind === "retro" || config.kind === "mini";
+  const isSet = isPhotoSet(config);
+  // A Custom Poster can also take several images at once, a poster from each.
+  // They are held like a set's photos, in `pack`, while there are any.
+  const manyImages = takesManyImages(config);
   const [pack, setPack] = useState<SetPhoto[]>([]);
+  const multi = manyImages && pack.length > 0;
   const [progress, setProgress] = useState<string | null>(null);
   const [picked, setPicked] = useState<Picked | null>(null);
   const [edit, setEdit] = useState<ArtworkEdit>(DEFAULT_EDIT);
@@ -97,14 +128,26 @@ export function CustomUploadForm({
   );
   const [note, setNote] = useState("");
   const [quantity, setQuantity] = useState(1);
+  /** Why a pack-size button the customer pressed didn't change the packs. */
+  // Kept with the photo count it was about, so it goes once the photos change.
+  const [packNotice, setPackNotice] = useState<{ photos: number; text: string } | null>(
+    null,
+  );
   const [phase, setPhase] = useState<Phase>("idle");
   const [buying, setBuying] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [artworkError, setArtworkError] = useState<string | null>(null);
   const [reading, setReading] = useState(false);
+  /** "Opening image 2 of 4…" while several are read. */
+  const [openingText, setOpeningText] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
 
   const inputRef = useRef<HTMLInputElement>(null);
+  /** "Add another image": always takes several. */
+  const moreRef = useRef<HTMLInputElement>(null);
+  // The single image's object URL, once it has become poster 1 of several and
+  // must outlive `picked`.
+  const handedOver = useRef<string | null>(null);
   const artworkHeading = useRef<HTMLHeadingElement>(null);
   const { refresh, open, openAfterAdd } = useCart();
   const router = useRouter();
@@ -132,7 +175,9 @@ export function CustomUploadForm({
   // of the page every time the customer swaps their image.
   useEffect(() => {
     return () => {
-      if (picked) URL.revokeObjectURL(picked.previewUrl);
+      if (picked && picked.previewUrl !== handedOver.current) {
+        URL.revokeObjectURL(picked.previewUrl);
+      }
     };
   }, [picked]);
 
@@ -187,6 +232,67 @@ export function CustomUploadForm({
     setPreview(null);
   }
 
+  /**
+   * Files from the upload button, "Change image" or a drop. One image is the
+   * usual single print, replacing any there was; several, on a product that
+   * takes them, make a poster from each instead.
+   */
+  function pickFiles(files: File[]) {
+    if (files.length === 0) return;
+    if (manyImages && files.length > 1) void addPosters(files, false);
+    else void pick(files[0]);
+  }
+
+  /**
+   * Makes a poster from each of `files`. With `keepCurrent` ("Add another
+   * image"), the image already chosen keeps its crop and becomes poster 1.
+   */
+  async function addPosters(files: File[], keepCurrent: boolean) {
+    if (phase !== "idle" || reading) return;
+    const version = ++pickVersion.current;
+    setArtworkError(null);
+
+    const keep = keepCurrent ? picked : null;
+    const room = MAX_POSTERS - (keep ? 1 : 0);
+    setReading(true);
+    const { added, problem } = await readPhotos(
+      files.slice(0, room),
+      printRatio,
+      setOpeningText,
+      "image",
+    );
+    setReading(false);
+    setOpeningText(null);
+    if (version !== pickVersion.current) {
+      releasePhotos(added);
+      return;
+    }
+
+    const overflow =
+      files.length > room
+        ? `Only the first ${room} image${room === 1 ? " was" : "s were"} added: we can take ${MAX_POSTERS} posters at once. Add these to your cart, then come back for the rest.`
+        : null;
+    setArtworkError([overflow, problem].filter(Boolean).join(" ") || null);
+    if (added.length === 0) return;
+
+    if (!keep && added.length === 1) {
+      // Only one of them could be used: that is the usual single print.
+      setPicked(added[0]);
+      saved.current = null;
+      setEdit(DEFAULT_EDIT);
+      setPreview(null);
+      return;
+    }
+
+    if (keep) handedOver.current = keep.previewUrl;
+    const first = keep ? [toSetPhoto(keep, printRatio, edit)] : [];
+    setPicked(null);
+    saved.current = null;
+    setEdit(DEFAULT_EDIT);
+    setPreview(null);
+    setPack([...first, ...added]);
+  }
+
   function clear() {
     pickVersion.current++;
     setReading(false);
@@ -202,25 +308,85 @@ export function CustomUploadForm({
     if (inputRef.current) inputRef.current.value = "";
   }
 
-  const variant = variantForOptions(product, selections);
-  const displayPrice = variant?.price ?? product.priceRange.minVariantPrice;
+  const currencyCode = product.priceRange.minVariantPrice.currencyCode;
+  const money = (amount: number): Money => ({ amount: String(amount), currencyCode });
+
+  // A photo set's packs, at the selected size: each size that is on sale,
+  // with its real variant and price.
+  const sizeSelection = config.sizingAxis ? selections[config.sizingAxis] : undefined;
+  const packVariants = useMemo(() => {
+    const found = new Map<number, ProductVariant>();
+    if (!isSet) return found;
+    for (const size of packSizesFor(config)) {
+      const entry = variantForOptions(product, {
+        ...(config.sizingAxis && sizeSelection ? { [config.sizingAxis]: sizeSelection } : {}),
+        [PACK_AXIS]: setValue(size),
+      });
+      if (entry?.availableForSale) found.set(size, entry);
+    }
+    return found;
+  }, [isSet, config, product, sizeSelection]);
+
+  // The pack size picked is where the photos start; more photos than it holds
+  // make the cheapest packs that take them all (planPacks).
+  const chosenSize = photoCountFor(config, selections);
+  const packOptions = [...packVariants].map(([size, entry]) => ({
+    size,
+    price: Number(entry.price.amount),
+  }));
+  const plan = isSet ? planPacks(Math.max(pack.length, chosenSize), packOptions) : null;
+  const packPlan = plan?.packs ?? [];
+  const singlePack = packPlan.length === 1 ? packPlan[0] : null;
+  const trim = isSet && pack.length > chosenSize ? trimPlan(pack.length, packOptions) : null;
+
+  const variant = isSet
+    ? singlePack !== null
+      ? (packVariants.get(singlePack) ?? null)
+      : null
+    : variantForOptions(product, selections);
+  const displayPrice = isSet
+    ? plan
+      ? money(plan.cost)
+      : product.priceRange.minVariantPrice
+    : (variant?.price ?? product.priceRange.minVariantPrice);
+  // Lines this add makes: one per poster for several posters; a set's packs
+  // are already in its price.
+  const posterCount = multi ? pack.length : 1;
+  const orderTotal = money(Number(displayPrice.amount) * posterCount * quantity);
   const photoPrint = photoPrintFormatFor(config, selections);
   const printAspect = printAspectFor(config, selections);
   const printRatio = printAspect
     ? printAspect.width / printAspect.height
     : 4 / 5;
 
-  const photoCount = photoCountFor(config, selections);
+  const photoCount = plan?.capacity ?? chosenSize;
   const missingPhotos = Math.max(0, photoCount - pack.length);
-  const extraPhotos = Math.max(0, pack.length - photoCount);
 
   const busy = phase !== "idle";
   const artworkReady = isSet
-    ? pack.length === photoCount
-    : Boolean(!reading && picked && preview);
+    ? pack.length > 0 && missingPhotos === 0
+    : multi
+      ? !reading
+      : Boolean(!reading && picked && preview);
   const ready = Boolean(
-    artworkReady && variant && selectionsComplete(config, selections),
+    artworkReady &&
+      (isSet ? packPlan.length > 0 : variant) &&
+      selectionsComplete(config, selections),
   );
+
+  // What the photos add up to, said once whenever it changes.
+  const lastPack = packPlan.length > 1 ? packPlan.length : null;
+  const packStatus = !isSet || !plan || pack.length === 0 || missingPhotos === 0
+    ? null
+    : lastPack
+      ? `Pack ${lastPack} needs ${missingPhotos} more photo${missingPhotos === 1 ? "" : "s"}.${
+          trim ? ` Or remove ${trim.remove} to order just ${packsInWords(trim.plan.packs)}.` : ""
+        }`
+      : singlePack !== null && singlePack !== chosenSize && pack.length > chosenSize
+        ? `${pack.length} photos won't fit a ${packLabel(chosenSize)}, so this is now a ${packLabel(singlePack)}. Add ${missingPhotos} more${
+            trim ? `, or remove ${trim.remove} to keep ${packsInWords(trim.plan.packs)}` : ""
+          }.`
+        : null;
   const visibleSticky = ready && showSticky;
 
   function confirmCrop() {
@@ -269,6 +435,8 @@ export function CustomUploadForm({
    * not sent again.
    */
   async function savePack(): Promise<CustomUploadPhoto[] | { error: string }> {
+    const noun = multi ? "poster" : "photo";
+    const Noun = multi ? "Poster" : "Photo";
     const sent: CustomUploadPhoto[] = [];
 
     for (const [index, photo] of pack.entries()) {
@@ -279,15 +447,15 @@ export function CustomUploadForm({
       }
 
       setPhase("uploading");
-      setProgress(`Uploading photo ${index + 1} of ${pack.length}…`);
+      setProgress(`Uploading ${noun} ${index + 1} of ${pack.length}…`);
 
       const upload = await prepareUpload(photo, photo.edit, printRatio);
       if ("error" in upload)
-        return { error: `Photo ${index + 1}: ${upload.error}` };
+        return { error: `${Noun} ${index + 1}: ${upload.error}` };
 
       const stored = await storeArtwork(upload.file, product.handle);
       if ("error" in stored)
-        return { error: `Photo ${index + 1}: ${stored.error}` };
+        return { error: `${Noun} ${index + 1}: ${stored.error}` };
 
       const result = { signature, fileId: stored.fileId, crop: upload.crop };
       setPack((list) =>
@@ -308,7 +476,7 @@ export function CustomUploadForm({
    * the regular AddToCart button gets to do.
    */
   async function submit(then: "drawer" | "checkout", trigger: HTMLButtonElement) {
-    if (!variant || !ready || busy) return;
+    if (!ready || busy) return;
 
     setError(null);
     if (then === "checkout") setBuying(true);
@@ -320,47 +488,81 @@ export function CustomUploadForm({
       setBuying(false);
     };
 
+    // Fixed now: the controls are locked until this finishes.
+    const packSizes = packPlan;
+    const packVariantList = packSizes.map((size) => packVariants.get(size) ?? null);
+    const unavailable = "This pack isn't available right now. Pick another size.";
+    // What analytics counts: each pack's variant, or the poster size once per poster.
+    const bought = isSet
+      ? packVariantList
+      : Array.from({ length: multi ? pack.length : 1 }, () => variant);
+
     try {
-      let photos: CustomUploadPhoto[];
+      const packs: CustomUploadPack[] = [];
       if (isSet) {
+        if (packSizes.length === 0 || packVariantList.some((entry) => !entry)) {
+          return fail(unavailable);
+        }
         const uploaded = await savePack();
         if ("error" in uploaded) return fail(uploaded.error);
-        photos = uploaded;
+
+        // The photos fill the packs in order, as the page shows them.
+        let from = 0;
+        packSizes.forEach((size, index) => {
+          packs.push({
+            variantId: packVariantList[index]!.id,
+            photos: uploaded.slice(from, from + size),
+          });
+          from += size;
+        });
+      } else if (multi) {
+        if (!variant) return fail("Pick your options.");
+        const uploaded = await savePack();
+        if ("error" in uploaded) return fail(uploaded.error);
+        // A line per poster, all at the size picked.
+        for (const photo of uploaded) packs.push({ variantId: variant.id, photos: [photo] });
       } else {
+        if (!variant) return fail("Pick your options.");
         if (!picked) return fail("Upload an image to continue.");
         const artwork = await saveArtwork(picked);
         if ("error" in artwork) return fail(artwork.error);
-        photos = [{ fileId: artwork.fileId, crop: artwork.crop }];
+        packs.push({
+          variantId: variant.id,
+          photos: [{ fileId: artwork.fileId, crop: artwork.crop }],
+        });
       }
 
       setPhase("adding");
       setProgress(null);
 
       const result = await untilProcessed(() =>
-        addCustomUpload({
-          handle: product.handle,
-          variantId: variant.id,
-          photos,
-          note,
-          // A set's own option is its quantity.
-          quantity: isSet ? 1 : quantity,
-        }),
+        addCustomUpload({ handle: product.handle, packs, note, quantity }),
       );
 
       if (!result.ok) return fail(result.message);
+      // In the cart now; the next order starts from one copy again.
+      setQuantity(1);
 
       const cart = then === "drawer"
         ? await openAfterAdd({
             trigger,
-            imageUrl: isSet ? pack[0]?.preview ?? pack[0]?.previewUrl : preview?.src,
+            imageUrl: isSet || multi ? pack[0]?.preview ?? pack[0]?.previewUrl : preview?.src,
           })
         : await refresh();
 
       if (cart) {
-        const added = isSet ? 1 : quantity;
-        trackAddToCart(cart, product, variant, added);
-        trackMetaAddToCart(product, variant, added);
-        trackGaAddToCart(product, variant, added);
+        // One event per variant, counting every copy of every pack of it.
+        const added = new Map<string, { variant: ProductVariant; count: number }>();
+        for (const entry of bought) {
+          if (!entry) continue;
+          const seen = added.get(entry.id);
+          added.set(entry.id, { variant: entry, count: (seen?.count ?? 0) + quantity });
+        }
+        for (const { variant: entry, count } of added.values()) {
+          trackAddToCart(cart, product, entry, count);
+          trackMetaAddToCart(product, entry, count);
+          trackGaAddToCart(product, entry, count);
+        }
       }
 
       // An order that has just earned the free prints stops at the cart, where
@@ -448,66 +650,121 @@ export function CustomUploadForm({
               showDiscount={false}
               className="text-xl"
             />
+            {isSet && packPlan.length > 1 ? (
+              <span className="text-sm text-ink-500">
+                for {describePacks(packPlan)}
+              </span>
+            ) : multi && pack.length > 1 ? (
+              <span className="text-sm text-ink-500">each</span>
+            ) : null}
           </div>
           <p className="mt-1 text-sm text-ink-500">
             Shipping calculated at checkout.
           </p>
 
-          {config.axes.map((axis) => (
-            <fieldset key={axis.name} className="mt-8" disabled={busy}>
-              <legend className="text-sm font-medium text-ink-900">
-                {axis.name}
-              </legend>
-              <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
-                {axis.values.map((entry) => {
-                  const selected = selections[axis.name] === entry.value;
-                  return (
-                    <button
-                      key={entry.value}
-                      type="button"
-                      onClick={() => {
-                        if (selected) return;
-                        if (axis.name === config.sizingAxis) {
-                          setPreview(null);
-                          // The set's thumbnails are redrawn in the new shape.
-                          const aspect = printAspectFor(config, {
-                            ...selections,
-                            [axis.name]: entry.value,
-                          });
-                          if (aspect) {
-                            const ratio = aspect.width / aspect.height;
-                            setPack((list) =>
-                              list.map((photo) => framePhoto(photo, ratio)),
+          {config.axes.map((axis) => {
+            // A photo set's pack size is shown as "Pack of 10" with its price,
+            // and follows the packs the photos make (see planPacks).
+            const packAxis = isSet && axis.name === PACK_AXIS;
+            const notice =
+              packAxis && packNotice?.photos === pack.length ? packNotice.text : null;
+
+            return (
+              <fieldset key={axis.name} className="mt-8" disabled={busy}>
+                <legend className="text-sm font-medium text-ink-900">
+                  {packAxis ? "Pack size" : axis.name}
+                </legend>
+                <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
+                  {axis.values.map((entry) => {
+                    const size = packAxis ? setSize(entry.value) : null;
+                    const packVariant = size !== null ? packVariants.get(size) : undefined;
+                    const soldOut = packAxis && !packVariant;
+                    const selected = packAxis
+                      ? size !== null && size === singlePack
+                      : selections[axis.name] === entry.value;
+
+                    return (
+                      <button
+                        key={entry.value}
+                        type="button"
+                        disabled={soldOut}
+                        onClick={() => {
+                          if (packAxis) {
+                            setSelections((previous) => ({
+                              ...previous,
+                              [axis.name]: entry.value,
+                            }));
+                            setPackNotice(
+                              size !== null && pack.length > size
+                                ? {
+                                    photos: pack.length,
+                                    text: `A ${packLabel(size)} holds ${size} photos. Remove ${pack.length - size} to switch to it.`,
+                                  }
+                                : null,
                             );
+                            return;
                           }
-                        }
-                        setSelections((previous) => ({
-                          ...previous,
-                          [axis.name]: entry.value,
-                        }));
-                      }}
-                      aria-pressed={selected}
-                      className={cn(
-                        "rounded-card border px-3 py-3 text-left transition-colors",
-                        selected
-                          ? "border-brand-500 bg-brand-50"
-                          : "border-ink-200 bg-white hover:border-ink-300",
-                      )}
-                    >
-                      <span className="block font-medium text-ink-950">
-                        {entry.value}
-                      </span>
-                      {entry.detail ? (
-                        <span className="mt-0.5 block text-xs text-ink-500">
-                          {entry.detail}
+                          if (selected) return;
+                          if (axis.name === config.sizingAxis) {
+                            setPreview(null);
+                            // The set's thumbnails are redrawn in the new shape.
+                            const aspect = printAspectFor(config, {
+                              ...selections,
+                              [axis.name]: entry.value,
+                            });
+                            if (aspect) {
+                              const ratio = aspect.width / aspect.height;
+                              setPack((list) =>
+                                list.map((photo) => framePhoto(photo, ratio)),
+                              );
+                            }
+                          }
+                          setSelections((previous) => ({
+                            ...previous,
+                            [axis.name]: entry.value,
+                          }));
+                        }}
+                        aria-pressed={selected}
+                        className={cn(
+                          "rounded-card border px-3 py-3 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50",
+                          selected
+                            ? "border-brand-500 bg-brand-50"
+                            : "border-ink-200 bg-white hover:border-ink-300",
+                        )}
+                      >
+                        <span className="block font-medium text-ink-950">
+                          {size !== null ? packLabel(size) : entry.value}
                         </span>
-                      ) : null}
-                    </button>
-                  );
-                })}
-              </div>
-            </fieldset>
-          ))}
+                        {packAxis ? (
+                          <span className="mt-0.5 block text-xs text-ink-500">
+                            {packVariant ? formatMoney(packVariant.price) : "Sold out"}
+                          </span>
+                        ) : entry.detail ? (
+                          <span className="mt-0.5 block text-xs text-ink-500">
+                            {entry.detail}
+                          </span>
+                        ) : null}
+                      </button>
+                    );
+                  })}
+                </div>
+                {packAxis && packPlan.length > 1 ? (
+                  <p className="mt-3 text-sm text-ink-700">
+                    Your {pack.length} photos make{" "}
+                    <span className="font-medium text-ink-950">
+                      {packsInWords(packPlan)}
+                    </span>
+                    .
+                  </p>
+                ) : null}
+                {notice ? (
+                  <p role="status" className="mt-3 text-sm text-ink-700">
+                    {notice}
+                  </p>
+                ) : null}
+              </fieldset>
+            );
+          })}
 
           <section
             aria-labelledby="artwork-title"
@@ -521,14 +778,25 @@ export function CustomUploadForm({
                     ({pack.length} of {photoCount})
                   </span>
                 </h2>
-                <PhotoSetPicker
-                  photos={pack}
-                  setPhotos={setPack}
-                  count={photoCount}
-                  ratio={printRatio}
-                  format={photoPrint}
-                  disabled={busy}
-                />
+                {plan ? (
+                  <PhotoSetPicker
+                    photos={pack}
+                    setPhotos={setPack}
+                    packs={packPlan}
+                    max={MAX_SET_PHOTOS}
+                    ratio={printRatio}
+                    format={photoPrint}
+                    disabled={busy}
+                  />
+                ) : (
+                  <p className="text-sm text-ink-700">
+                    This size is sold out right now. Pick another size, or check
+                    back soon.
+                  </p>
+                )}
+                <p aria-live="polite" className="text-sm font-medium text-ink-800 empty:hidden">
+                  {packStatus}
+                </p>
               </>
             ) : (
               <>
@@ -536,15 +804,51 @@ export function CustomUploadForm({
                   ref={inputRef}
                   aria-label="Choose artwork file"
                   type="file"
+                  multiple={manyImages}
                   accept={[...ACCEPTED_MIME_TYPES, ...HEIC_PICKER_TYPES].join(",")}
                   className="hidden"
                   disabled={busy}
                   onChange={(event) => {
-                    pick(event.currentTarget.files?.[0]);
+                    pickFiles([...(event.currentTarget.files ?? [])]);
                     event.currentTarget.value = "";
                   }}
                 />
+                {manyImages ? (
+                  <input
+                    ref={moreRef}
+                    aria-label="Add more images, a poster from each"
+                    type="file"
+                    multiple
+                    accept={[...ACCEPTED_MIME_TYPES, ...HEIC_PICKER_TYPES].join(",")}
+                    className="hidden"
+                    disabled={busy}
+                    onChange={(event) => {
+                      const files = [...(event.currentTarget.files ?? [])];
+                      event.currentTarget.value = "";
+                      if (files.length > 0) void addPosters(files, true);
+                    }}
+                  />
+                ) : null}
 
+                {multi ? (
+                  <>
+                    <h2 id="artwork-title" className="font-semibold text-ink-950">
+                      Your posters{" "}
+                      <span className="font-normal text-ink-500">({pack.length})</span>
+                    </h2>
+                    <PhotoSetPicker
+                      photos={pack}
+                      setPhotos={setPack}
+                      max={MAX_POSTERS}
+                      ratio={printRatio}
+                      unit="poster"
+                      panels={config.splitPanels}
+                      sizeLabel={config.sizingAxis ? selections[config.sizingAxis] : ""}
+                      disabled={busy}
+                    />
+                  </>
+                ) : (
+                <>
                 <div>
                   <h2
                     id="artwork-title"
@@ -611,11 +915,21 @@ export function CustomUploadForm({
                       <button
                         type="button"
                         onClick={() => inputRef.current?.click()}
-                        disabled={busy}
+                        disabled={busy || reading}
                         className="min-h-11 text-sm font-medium text-ink-800 underline underline-offset-4 hover:text-brand-700 disabled:opacity-50"
                       >
                         Change image
                       </button>
+                      {manyImages ? (
+                        <button
+                          type="button"
+                          onClick={() => moreRef.current?.click()}
+                          disabled={busy || reading}
+                          className="min-h-11 text-sm font-medium text-ink-800 underline underline-offset-4 hover:text-brand-700 disabled:opacity-50"
+                        >
+                          Add another image
+                        </button>
+                      ) : null}
                       <button
                         type="button"
                         onClick={clear}
@@ -639,7 +953,7 @@ export function CustomUploadForm({
                     onDrop={(event) => {
                       event.preventDefault();
                       setDragging(false);
-                      pick(event.dataTransfer.files?.[0]);
+                      pickFiles([...(event.dataTransfer.files ?? [])]);
                     }}
                     className={cn(
                       "flex w-full items-center gap-3 rounded-card border-2 border-dashed px-4 py-4 text-left transition-colors sm:px-5",
@@ -653,19 +967,30 @@ export function CustomUploadForm({
                     </span>
                     <span className="pointer-events-none min-w-0">
                       <span className="block text-sm font-medium text-ink-900">
-                        Choose an image
+                        {manyImages ? "Choose images" : "Choose an image"}
                       </span>
                       <span className="mt-1 block text-xs text-ink-600">
-                        Drag and drop a JPG, PNG, WebP or HEIC up to{" "}
-                        {formatBytes(MAX_FILE_BYTES)}
+                        {manyImages ? (
+                          <>
+                            One image, or several for a poster each. JPG, PNG,
+                            WebP or HEIC, up to {formatBytes(MAX_FILE_BYTES)} each
+                          </>
+                        ) : (
+                          <>
+                            Drag and drop a JPG, PNG, WebP or HEIC up to{" "}
+                            {formatBytes(MAX_FILE_BYTES)}
+                          </>
+                        )}
                       </span>
                     </span>
                   </button>
                 )}
+                </>
+                )}
 
                 {reading ? (
                   <p role="status" className="text-sm text-ink-600">
-                    Opening image…
+                    {openingText ?? "Opening image…"}
                   </p>
                 ) : null}
                 {artworkError ? (
@@ -700,19 +1025,93 @@ export function CustomUploadForm({
             />
           </div>
 
-          <div className="mt-8 flex items-center gap-3">
-            {isSet ? null : (
+          <div className="mt-8">
+            {isSet || multi ? (
+              <p className="mb-2 text-sm font-medium text-ink-900">
+                Copies{" "}
+                <span className="font-normal text-ink-500">
+                  {isSet ? "of every print" : "of each poster"}
+                </span>
+              </p>
+            ) : null}
+            <div className="flex items-center gap-3">
               <QuantityStepper
                 value={quantity}
                 onChange={setQuantity}
                 disabled={busy}
+                max={isSet ? MAX_SET_COPIES : MAX_POSTER_COPIES}
+                label={
+                  isSet ? "Copies of every print" : multi ? "Copies of each poster" : undefined
+                }
               />
-            )}
-            <p className="flex items-center gap-1.5 text-sm text-ink-600">
-              <span className="size-1.5 rounded-full bg-success" />
-              Printed to order
-            </p>
+              <p className="flex items-center gap-1.5 text-sm text-ink-600">
+                <span className="size-1.5 rounded-full bg-success" />
+                Printed to order
+              </p>
+            </div>
           </div>
+
+          {multi && variant ? (
+            <div className="mt-4 rounded-card border border-ink-200 bg-white p-4 text-sm">
+              <p className="font-medium text-ink-950">Your order</p>
+              <ul className="mt-2 space-y-1.5 text-ink-700">
+                <li className="flex justify-between gap-3">
+                  <span>
+                    {pack.length} {config.splitPanels ? "split poster" : "poster"}
+                    {pack.length === 1 ? "" : "s"}
+                    {sizeSelection ? (
+                      <span className="text-ink-500"> · {sizeSelection}</span>
+                    ) : null}
+                  </span>
+                  <span className="shrink-0 tabular-nums">
+                    {pack.length} × {formatMoney(variant.price)}
+                  </span>
+                </li>
+                {quantity > 1 ? (
+                  <li className="flex justify-between gap-3">
+                    <span>Copies of each poster</span>
+                    <span className="shrink-0 tabular-nums">× {quantity}</span>
+                  </li>
+                ) : null}
+              </ul>
+              <p className="mt-3 flex justify-between gap-3 border-t border-ink-100 pt-3 font-semibold text-ink-950">
+                <span>Total</span>
+                <span className="tabular-nums">{formatMoney(orderTotal)}</span>
+              </p>
+            </div>
+          ) : null}
+
+          {isSet && plan && (packPlan.length > 1 || quantity > 1) ? (
+            <div className="mt-4 rounded-card border border-ink-200 bg-white p-4 text-sm">
+              <p className="font-medium text-ink-950">Your order</p>
+              <ul className="mt-2 space-y-1.5 text-ink-700">
+                {packPlan.map((size, index) => (
+                  <li key={index} className="flex justify-between gap-3">
+                    <span>
+                      {packPlan.length > 1 ? `Pack ${index + 1} · ` : ""}
+                      {packLabel(size)}
+                      {photoPrint ? (
+                        <span className="text-ink-500"> · {photoPrint.label}</span>
+                      ) : null}
+                    </span>
+                    <span className="shrink-0 tabular-nums">
+                      {formatMoney(packVariants.get(size)?.price ?? money(0))}
+                    </span>
+                  </li>
+                ))}
+                {quantity > 1 ? (
+                  <li className="flex justify-between gap-3">
+                    <span>Copies of every print</span>
+                    <span className="shrink-0 tabular-nums">× {quantity}</span>
+                  </li>
+                ) : null}
+              </ul>
+              <p className="mt-3 flex justify-between gap-3 border-t border-ink-100 pt-3 font-semibold text-ink-950">
+                <span>Total</span>
+                <span className="tabular-nums">{formatMoney(orderTotal)}</span>
+              </p>
+            </div>
+          ) : null}
 
           {/* Same order and emphasis as the product page: primary "Add to
               cart" on the left, "Buy now" second. These were reversed here,
@@ -737,14 +1136,16 @@ export function CustomUploadForm({
                     : ready
                       ? "Add to cart"
                       : isSet
-                        ? extraPhotos > 0
-                          ? `Remove ${extraPhotos} photo${extraPhotos === 1 ? "" : "s"} to continue`
+                        ? !plan
+                          ? "Sold out"
                           : pack.length === 0
                             ? `Add ${photoCount} photos to continue`
                             : `Add ${missingPhotos} more photo${missingPhotos === 1 ? "" : "s"} to continue`
-                        : picked
-                          ? "Confirm your crop to continue"
-                          : "Upload an image to continue"}
+                        : reading
+                          ? "Opening your image…"
+                          : picked
+                            ? "Confirm your crop to continue"
+                            : "Upload an image to continue"}
             </Button>
             <Button
               size="lg"
@@ -774,9 +1175,9 @@ export function CustomUploadForm({
           <BuyReassurance showSizeGuide={config.kind === "poster"} />
 
           <p className="mt-6 text-xs text-ink-500 text-pretty">
-            We only use your {isSet ? "photos" : "image"} to print your order.
-            {isSet ? " They aren't" : " It isn't"} shared, and we don&apos;t
-            sell prints of {isSet ? "them" : "it"} to anyone else.
+            We only use your {isSet ? "photos" : multi ? "images" : "image"} to print
+            your order.{isSet || multi ? " They aren't" : " It isn't"} shared, and we
+            don&apos;t sell prints of {isSet || multi ? "them" : "it"} to anyone else.
           </p>
         </div>
       </div>
@@ -795,7 +1196,7 @@ export function CustomUploadForm({
           <div className="min-w-0 flex-1">
             <p className="truncate text-xs text-ink-600">{config.label}</p>
             <Price
-              price={displayPrice}
+              price={isSet || multi ? orderTotal : displayPrice}
               showDiscount={false}
               className="mt-0.5"
             />
