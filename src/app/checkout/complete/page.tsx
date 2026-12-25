@@ -60,7 +60,7 @@ export default async function CheckoutCompletePage({
           {isFastrrOrderId(oid) ? (
             <>
               {" "}
-              with reference <span className="font-mono text-sm">{oid}</span>
+              with reference <span className="font-mono text-sm" data-clarity-mask="true">{oid}</span>
             </>
           ) : null}
           .
@@ -113,7 +113,7 @@ export default async function CheckoutCompletePage({
         ) : null}
         <div className="flex items-baseline justify-between gap-4 px-5 py-3.5">
           <dt className="text-ink-600">Reference</dt>
-          <dd className="font-mono text-xs text-ink-700">{purchase.orderId}</dd>
+          <dd className="font-mono text-xs text-ink-700" data-clarity-mask="true">{purchase.orderId}</dd>
         </div>
       </dl>
 

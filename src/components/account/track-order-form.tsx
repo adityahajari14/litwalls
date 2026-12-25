@@ -6,6 +6,7 @@ import { useActionState, useId, useState } from "react";
 import { trackOrder, type TrackState } from "@/app/track/actions";
 import { fieldClass } from "@/components/account/field-class";
 import { OrderBadge, OrderSteps } from "@/components/account/order-progress";
+import { PrivateLinkButton } from "@/components/account/private-link-button";
 import { ArrowRightIcon, GiftIcon, TruckIcon } from "@/components/icons";
 import { buttonClass } from "@/components/ui/button";
 import { formatMoney } from "@/lib/money";
@@ -86,7 +87,8 @@ export function TrackOrderForm() {
 function TrackedOrder({ order }: { order: OrderLookup }) {
   return (
     <section
-      aria-label={`Order ${order.name}`}
+      aria-label="Your order"
+      data-clarity-mask="true"
       className="mt-8 rounded-card border border-ink-200 bg-white p-5 sm:p-7"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -124,14 +126,12 @@ function TrackedOrder({ order }: { order: OrderLookup }) {
                 {[entry.company, entry.number].filter(Boolean).join(" · ") || "Shipment"}
               </span>
               {entry.url ? (
-                <a
-                  href={entry.url}
-                  target="_blank"
-                  rel="noreferrer"
+                <PrivateLinkButton
+                  url={entry.url}
                   className="font-medium text-brand-700 underline underline-offset-4"
                 >
                   Track with courier
-                </a>
+                </PrivateLinkButton>
               ) : null}
             </li>
           ))}

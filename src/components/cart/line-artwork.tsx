@@ -83,7 +83,7 @@ function PreviewArtwork({ art, onClose }: { art: Art; onClose: () => void }) {
         {art.size ? <span className={styles.artSize}>{art.size}</span> : null}
       </p>
 
-      <div className={styles.artPreview} data-wide={wide || undefined}>
+      <div className={styles.artPreview} data-clarity-mask="true" data-wide={wide || undefined}>
         {art.format ? (
           <PhotoPrintPaper format={art.format} className={styles.artPaper}>
             {image}

@@ -266,7 +266,7 @@ export function PhotoSetPicker({
     const src = photo.preview && photo.previewRatio === ratio ? photo.preview : photo.previewUrl;
     // A local data URL or object URL; nothing for next/image to optimise.
     // eslint-disable-next-line @next/next/no-img-element
-    const img = <img src={src} alt="" className="size-full object-cover" />;
+    const img = <img src={src} alt="" data-clarity-mask="true" className="size-full object-cover" />;
 
     return (
       <li key={photo.key} className="relative">

@@ -268,7 +268,7 @@ function LineItem({ line, amount, index, photosOpen = false, setPhotosOpen }: {
         {details.length > 0 ? (
           <details className={styles.personalisation}>
             <summary>Personalisation details <ChevronDownIcon className="size-3" aria-hidden="true" /></summary>
-            <ul>{details.map((attribute) => <li key={attribute.key}><span>{attribute.key}:</span> {attribute.value}</li>)}</ul>
+            <ul data-clarity-mask="true">{details.map((attribute) => <li key={attribute.key}><span>{attribute.key}:</span> {attribute.value}</li>)}</ul>
           </details>
         ) : null}
         <div className={styles.itemBottom}>
@@ -287,7 +287,7 @@ function LineItem({ line, amount, index, photosOpen = false, setPhotosOpen }: {
           <div className={styles.giftLinePhotos}>
             {photos > 0 ? (
               // Tapping any of them reopens the set, ready to change.
-              <button type="button" className={styles.giftLineThumbs} disabled={pending} onClick={() => setPhotosOpen?.(true)} aria-label="Change your photos">
+              <button type="button" className={styles.giftLineThumbs} data-clarity-mask="true" disabled={pending} onClick={() => setPhotosOpen?.(true)} aria-label="Change your photos">
                 {savedPhotos.map((photo) => (
                   // Already resized by Shopify's CDN.
                   // eslint-disable-next-line @next/next/no-img-element
@@ -304,7 +304,7 @@ function LineItem({ line, amount, index, photosOpen = false, setPhotosOpen }: {
         {art && !previewOpen ? (
           <div className={styles.giftLinePhotos}>
             {/* Tapping the artwork opens it large. */}
-            <button type="button" className={styles.giftLineThumbs} onClick={() => setPreviewOpen(true)} aria-label={setPhotos.length > 1 ? "Preview your photos" : `Preview your ${art.noun}`}>
+            <button type="button" className={styles.giftLineThumbs} data-clarity-mask="true" onClick={() => setPreviewOpen(true)} aria-label={setPhotos.length > 1 ? "Preview your photos" : `Preview your ${art.noun}`}>
               {setPhotos.map((photo, photoIndex) => (
                 // Already resized by Shopify's CDN.
                 // eslint-disable-next-line @next/next/no-img-element

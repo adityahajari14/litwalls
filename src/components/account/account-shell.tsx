@@ -36,7 +36,7 @@ export function AccountShell({
   return (
     <Container className="py-12 lg:py-16">
       <header className="flex flex-wrap items-end justify-between gap-4">
-        <div className="min-w-0">
+        <div className="min-w-0" data-clarity-mask="true">
           <p className="text-sm font-medium text-brand-700">Your account</p>
           <h1 className="mt-1 font-display text-5xl text-ink-950 sm:text-6xl">
             {name ? `Hi, ${name}` : "Welcome back"}
@@ -75,7 +75,8 @@ export function AccountShell({
         </ul>
       </nav>
 
-      <div className="mt-8">{children}</div>
+      {/* Orders, addresses and profile: hidden from Clarity recordings. */}
+      <div className="mt-8" data-clarity-mask="true">{children}</div>
 
       <section aria-labelledby="account-help" className="mt-16">
         <h2 id="account-help" className="font-display text-3xl text-ink-950">

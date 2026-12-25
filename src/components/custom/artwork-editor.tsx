@@ -170,7 +170,7 @@ export function ArtworkEditor({
         Drag the crop frame to choose what prints. The dimmed area is trimmed away.
       </p>
 
-      <div className={styles.comparison}>
+      <div className={styles.comparison} data-clarity-mask="true">
         <figure className={styles.card}>
           <figcaption className={styles.caption}>
             <span>Original image</span>

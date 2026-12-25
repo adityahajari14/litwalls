@@ -6,6 +6,7 @@ import { notFound, redirect } from "next/navigation";
 import { AccountShell, contactOf, firstNameOf } from "@/components/account/account-shell";
 import { BuyAgainButton } from "@/components/account/buy-again-button";
 import { OrderBadge, OrderSteps } from "@/components/account/order-progress";
+import { PrivateLinkButton } from "@/components/account/private-link-button";
 import { ArrowRightIcon, GiftIcon, TruckIcon } from "@/components/icons";
 import { artworkThumbnail } from "@/lib/artwork-thumbnail";
 import { getCustomer, getOrder, orderPathId, type OrderDetailLine } from "@/lib/customer-account/customer";
@@ -107,14 +108,12 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
                       {[entry.company, entry.number].filter(Boolean).join(" · ") || "Shipment"}
                     </span>
                     {entry.url ? (
-                      <a
-                        href={entry.url}
-                        target="_blank"
-                        rel="noreferrer"
+                      <PrivateLinkButton
+                        url={entry.url}
                         className="font-medium text-brand-700 underline underline-offset-4"
                       >
                         Track with courier
-                      </a>
+                      </PrivateLinkButton>
                     ) : null}
                   </li>
                 ))}
@@ -169,12 +168,10 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
                           </p>
                           <div className="mt-1 flex flex-wrap gap-1.5">
                             {artwork.map((photo, index) => (
-                              <a
+                              <PrivateLinkButton
                                 key={index}
-                                href={photo.url}
-                                target="_blank"
-                                rel="noreferrer"
-                                aria-label={`Open ${artwork.length > 1 ? `photo ${index + 1}` : "your design"} full size`}
+                                url={photo.url}
+                                label={`Open ${artwork.length > 1 ? `photo ${index + 1}` : "your design"} full size`}
                               >
                                 {/* Resized by Shopify's CDN. */}
                                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -183,7 +180,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
                                   alt=""
                                   className="h-12 w-10 rounded-sm border border-ink-200 object-cover"
                                 />
-                              </a>
+                              </PrivateLinkButton>
                             ))}
                           </div>
                         </div>

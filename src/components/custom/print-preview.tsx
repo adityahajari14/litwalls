@@ -74,6 +74,7 @@ export function PrintPreview({
         />
         <div
           className={styles.mount}
+          data-clarity-mask="true"
           style={photoPrint ? { width: `${(photoPrint.widthMm / TABLETOP_WIDTH_MM) * 100}%` } : undefined}
         >
           {photoPrint ? (

@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { ContactClicks } from "@/components/analytics/contact-clicks";
 import { GoogleAnalytics } from "@/components/analytics/google-analytics";
 import { MetaPixel } from "@/components/analytics/meta-pixel";
+import { MicrosoftClarity } from "@/components/analytics/microsoft-clarity";
 import { ShopifyAnalytics } from "@/components/analytics/shopify-analytics";
 import { CartDrawer } from "@/components/cart/cart-drawer";
 import { CartLoader } from "@/components/cart/cart-loader";
@@ -107,6 +108,7 @@ export default async function RootLayout({
           <ShopifyAnalytics />
           <MetaPixel />
           <GoogleAnalytics />
+          <MicrosoftClarity />
           <ContactClicks />
         </Suspense>
         <CartProvider>

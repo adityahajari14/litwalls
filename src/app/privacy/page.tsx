@@ -22,7 +22,7 @@ export default function PrivacyPage() {
     <ProsePage
       title="Privacy policy"
       intro="How we collect, use, share and protect your personal data."
-      updated="23 December 2026"
+      updated="26 December 2026"
     >
       <p>
         This policy applies to litwalls.in, which is operated by {LEGAL_ENTITY}.
@@ -77,6 +77,15 @@ export default function PrivacyPage() {
             approximate location. We use Shopify analytics, Google Analytics and
             the Meta Pixel to understand how the website is used and to measure
             and target our advertising.
+          </span>
+        </li>
+        <li>
+          <span>
+            <strong>Session recordings:</strong> we use Microsoft Clarity to
+            record how visitors use the website, such as clicks, scrolling and
+            the pages viewed, so we can find and fix problems. What you type
+            into our forms, the photos you upload and the details in your
+            account are hidden in these recordings.
           </span>
         </li>
         <li>
@@ -146,6 +155,12 @@ export default function PrivacyPage() {
             (scrambled) form, so Meta can match it to the ad you came from.
           </span>
         </li>
+        <li>
+          <span>
+            <strong>Microsoft:</strong> receives and stores the session
+            recordings described above through Microsoft Clarity.
+          </span>
+        </li>
       </ul>
       <p>We do not sell your personal data.</p>
 
@@ -154,7 +169,8 @@ export default function PrivacyPage() {
         We use cookies to remember your cart and to keep
         you signed in. Your browser also stores your PIN code and any discount
         code you have claimed. Shopify and Shiprocket set cookies for checkout,
-        and Shopify, Google and Meta set cookies for analytics and advertising.
+        Shopify, Google and Meta set cookies for analytics and advertising, and
+        Microsoft Clarity sets cookies for session recordings.
       </p>
       <p>
         You can block or delete cookies in your browser settings. If you block

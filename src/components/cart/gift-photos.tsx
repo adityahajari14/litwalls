@@ -275,7 +275,7 @@ export function GiftPhotos({
         : (photo.preview ?? photo.previewUrl);
     // A local data URL or an already resized CDN image.
     // eslint-disable-next-line @next/next/no-img-element
-    const img = <img src={src} alt="" className="size-full object-cover" />;
+    const img = <img src={src} alt="" data-clarity-mask="true" className="size-full object-cover" />;
     return format ? <PhotoPrintPaper format={format}>{img}</PhotoPrintPaper> : img;
   };
 

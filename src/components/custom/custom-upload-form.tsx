@@ -898,6 +898,7 @@ export function CustomUploadForm({
                       <p
                         className="w-full truncate text-xs text-ink-600"
                         title={picked.file.name}
+                        data-clarity-mask="true"
                       >
                         {picked.file.name}
                       </p>

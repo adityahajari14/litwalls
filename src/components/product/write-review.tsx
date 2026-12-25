@@ -188,13 +188,13 @@ function MediaPicker({
         {photos.map((photo, index) => (
           <div key={photo.url} className={cn(TILE, "bg-ink-100")}>
             {/* eslint-disable-next-line @next/next/no-img-element -- a local blob: preview */}
-            <img src={photo.url} alt={`Photo ${index + 1}`} className="size-full object-cover" />
+            <img src={photo.url} data-clarity-mask="true" alt={`Photo ${index + 1}`} className="size-full object-cover" />
             <RemoveButton label={`Remove photo ${index + 1}`} onClick={() => onRemovePhoto(photo)} />
           </div>
         ))}
         {video ? (
           <div className={cn(TILE, "bg-ink-900")}>
-            <video src={video.url} muted playsInline className="size-full object-cover" />
+            <video src={video.url} data-clarity-mask="true" muted playsInline className="size-full object-cover" />
             <span className="pointer-events-none absolute bottom-1 left-1 rounded-full bg-ink-950/70 px-2 py-0.5 text-[0.625rem] font-medium text-white">
               Video
             </span>

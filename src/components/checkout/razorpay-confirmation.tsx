@@ -91,7 +91,7 @@ export function RazorpayConfirmation() {
         </div>
         <div className="flex items-baseline justify-between gap-4 px-5 py-3.5">
           <dt className="text-ink-600">Order</dt>
-          <dd className="font-mono text-xs text-ink-700">{order.orderNumber}</dd>
+          <dd className="font-mono text-xs text-ink-700" data-clarity-mask="true">{order.orderNumber}</dd>
         </div>
       </dl>
 
@@ -115,7 +115,7 @@ export function RazorpayPaymentReceived({ reference }: { reference: string }) {
         <a href={`mailto:${SUPPORT_EMAIL}`} className="underline">
           {SUPPORT_EMAIL}
         </a>{" "}
-        with reference <span className="font-mono text-sm">{reference}</span>.
+        with reference <span className="font-mono text-sm" data-clarity-mask="true">{reference}</span>.
       </p>
       <ButtonLink href="/products" size="lg" className="mt-8">
         Back to the posters

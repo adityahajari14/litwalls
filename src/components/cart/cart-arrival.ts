@@ -43,6 +43,8 @@ export async function animateCartArrival(
   thumbnail.alt = "";
   thumbnail.setAttribute("aria-hidden", "true");
   thumbnail.className = styles.thumbnail;
+  // The customer's own photo, not ours: hidden from Clarity recordings.
+  if (imageUrl) thumbnail.setAttribute("data-clarity-mask", "true");
   thumbnail.src = src;
   if (!(await decodeThumbnail(thumbnail)) || signal.aborted || !motion.matches || !target.isConnected) return;
 
