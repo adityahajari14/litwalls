@@ -57,6 +57,7 @@ import {
   takesManyImages,
 } from "@/lib/custom-products";
 import { sizeChoices } from "@/lib/cart-sizes";
+import { joinedNotes, partsOf } from "@/lib/joined-lines";
 import { hasBorderChoice, isBorderless, withBorder } from "@/lib/poster-border";
 import { getOrder } from "@/lib/customer-account/customer";
 import { ShopifyError, storefront } from "@/lib/shopify/client";
@@ -637,6 +638,7 @@ export async function buyAgain(orderPathId: string): Promise<BuyAgainResult> {
       string,
       { variantId: string; noBorder: boolean; title: string; quantity: number }
     >();
+    const joinedSeen = new Set<string>();
     const skipped: { title: string; reason: "custom" | "unavailable" }[] = [];
     for (const line of order.lineItems.nodes) {
       if (line.customAttributes.some((attribute) => attribute.key === GIFT_ATTRIBUTE)) continue;
@@ -644,15 +646,25 @@ export async function buyAgain(orderPathId: string): Promise<BuyAgainResult> {
         skipped.push({ title: line.title, reason: "unavailable" });
         continue;
       }
-      const noBorder = isBorderless(line.customAttributes);
-      const key = `${line.variantId}|${noBorder}`;
-      const seen = wanted.get(key);
-      wanted.set(key, {
-        variantId: line.variantId,
-        noBorder,
-        title: line.title,
-        quantity: (seen?.quantity ?? 0) + line.quantity,
-      });
+      const joined = joinedNotes(line.customAttributes);
+      if (joined) {
+        // Its paid and free copies can be two lines that each list them all.
+        const key = `${line.variantId}|${joined}`;
+        if (joinedSeen.has(key)) continue;
+        joinedSeen.add(key);
+      }
+
+      for (const part of partsOf({ quantity: line.quantity, attributes: line.customAttributes })) {
+        const noBorder = isBorderless(part.attributes);
+        const key = `${line.variantId}|${noBorder}`;
+        const seen = wanted.get(key);
+        wanted.set(key, {
+          variantId: line.variantId,
+          noBorder,
+          title: line.title,
+          quantity: (seen?.quantity ?? 0) + part.quantity,
+        });
+      }
     }
 
     const posters = [...wanted.values()];

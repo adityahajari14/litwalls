@@ -56,7 +56,6 @@ import {
   getProduct,
   getProductHandles,
   getStandardProducts,
-  getVariantQuantities,
 } from "@/lib/shopify/products";
 import { defaultVariant, hasSizeChoice, sizeOptions, type Product } from "@/lib/shopify/types";
 
@@ -275,26 +274,11 @@ export default async function ProductPage({
   const category = productCategory(product);
   const heading = displayTitle(product);
 
-  // Fetched separately from the product so a store without inventory-read
-  // access still renders the page — see getVariantQuantityAvailable. One
-  // request for every variant, since stock differs per size. Fetched alongside
-  // the custom-print shelf shown below, which only a standard product needs.
-  const [rawQuantities, customProducts, reviews] = await Promise.all([
-    getVariantQuantities(product.variants.nodes.map((node) => node.id), product.handle),
+  // Only a standard product shows the custom-print shelf below.
+  const [customProducts, reviews] = await Promise.all([
     isCustom ? Promise.resolve<Product[]>([]) : getCustomProducts(4),
     getProductReviews(product.id),
   ]);
-
-  // Shopify returns 0 for every variant when inventory isn't tracked (which is
-  // the whole live catalogue right now). Treat a non-positive count as
-  // "unknown", not "none" — otherwise the quantity stepper caps at one and
-  // quietly breaks every buy-more-than-one bundle.
-  const quantityBySize: Record<string, number | null> = {};
-  for (const [id, qty] of Object.entries(rawQuantities)) {
-    quantityBySize[id] = qty !== null && qty > 0 ? qty : null;
-  }
-
-  const maxQuantity = variant ? (quantityBySize[variant.id] ?? null) : null;
 
   const details: AccordionItem[] = [
     {
@@ -510,8 +494,6 @@ export default async function ProductPage({
                 product={product}
                 variant={variant}
                 available={available}
-                maxQuantity={maxQuantity}
-                quantityBySize={quantityBySize}
                 sizeGuide={sizeGuide}
                 className={purchasePanel}
               >

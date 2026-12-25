@@ -18,7 +18,7 @@ import { formatMoney } from "@/lib/money";
 import { addItem } from "@/lib/shopify/actions";
 import { useCart } from "@/components/cart/cart-provider";
 import { giftNeedsPhotos } from "@/lib/offers";
-import { hasBorderChoice } from "@/lib/poster-border";
+import { hasBorderChoice, NO_BORDER, WHITE_BORDER } from "@/lib/poster-border";
 import {
   hasSizeChoice,
   SIZE_OPTION,
@@ -40,8 +40,6 @@ export function AddToCart({
   product,
   variant,
   available,
-  maxQuantity,
-  quantityBySize,
   sizeGuide,
   className,
   children,
@@ -50,14 +48,11 @@ export function AddToCart({
   /** The initially selected variant — the cheapest, for multi-size products. */
   variant: ProductVariant | null;
   available: boolean;
-  maxQuantity: number | null;
-  /** Stock per variant id. Stock differs by size, so the stepper follows it. */
-  quantityBySize?: Record<string, number | null>;
   sizeGuide?: React.ReactNode;
   className: string;
   children: React.ReactNode;
 }) {
-  // Selection lives here because everything downstream of it — price, stock,
+  // Selection lives here because everything downstream of it — price,
   // the sticky bar, what actually goes in the basket — has to move together.
   // Splitting the selector out would mean four places reading a value that
   // must never disagree.
@@ -92,9 +87,6 @@ export function AddToCart({
     const match = variantForSize(product, size);
     if (!match) return;
     setSelectedId(match.id);
-    // A quantity valid for one size may exceed another's stock; resetting is
-    // less surprising than an add that silently fails.
-    setQuantity(1);
     setError(null);
   };
 
@@ -187,12 +179,11 @@ export function AddToCart({
 
       if (then === "checkout" && !giftFirst) {
         if (cart?.checkoutUrl) {
-          // Fastrr when the cart can be represented in it, Shopify otherwise —
-          // see startCheckout. Analytics fire inside, for both destinations.
+          // Razorpay, or Shopify if that can't open. Analytics fire inside.
           const outcome = await startCheckout(cart);
 
           // Shopify navigates away, so the button can stay in its loading
-          // state. Fastrr opens an overlay over this page, so it must not.
+          // state. Razorpay opens an overlay over this page, so it must not.
           if (outcome.via !== "shopify") setBuying(false);
           return;
         }
@@ -209,18 +200,11 @@ export function AddToCart({
 
   const busy = pending || buying;
 
-  // Stock for the SELECTED size, falling back to the page's initial value.
-  const rawStock =
-    (selected && quantityBySize?.[selected.id] !== undefined
-      ? quantityBySize[selected.id]
-      : maxQuantity) ?? null;
-
-  // A count is only meaningful when Shopify is actually tracking inventory for
-  // this variant. A null (missing scope) OR a zero (inventory not tracked, the
-  // whole live catalogue right now) both mean "no known limit" — cap nothing
-  // rather than locking the stepper at one and breaking bundles.
-  const tracked = rawStock !== null && rawStock > 0;
-  const stepperMax = tracked ? rawStock : undefined;
+  /** "A5 · White border", for the phone bar. */
+  const chosen = [
+    showSizes && selected ? sizeOf(selected) : null,
+    hasBorderChoice(product) ? (noBorder ? NO_BORDER : WHITE_BORDER) : null,
+  ].filter(Boolean).join(" · ");
 
   const displayCompareAt =
     selected?.compareAtPrice ?? product.compareAtPriceRange.minVariantPrice;
@@ -318,12 +302,10 @@ export function AddToCart({
         ) : null}
 
         <div className="flex flex-wrap items-center gap-3">
-          <QuantityStepper
-            value={quantity}
-            onChange={setQuantity}
-            max={stepperMax}
-            disabled={busy}
-          />
+          {/* No upper limit: posters are printed to order and Shopify doesn't
+              track their stock. Its leftover counts must not be read as one;
+              a 1 on some sizes stopped "+" from working at all. */}
+          <QuantityStepper value={quantity} onChange={setQuantity} disabled={busy} />
           <p className="flex items-center gap-1.5 text-sm text-ink-600">
             <span className="size-1.5 rounded-full bg-success" />
             In stock
@@ -373,10 +355,9 @@ export function AddToCart({
       >
         <div className="flex items-center gap-3 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           <div className="min-w-0 flex-1">
-            <p className="truncate text-xs text-ink-600">
-              {product.title}
-              {showSizes && selected ? ` · ${sizeOf(selected)}` : ""}
-            </p>
+            {/* What will be added, not the poster's name: a long name pushed
+                the size out of sight. */}
+            <p className="truncate text-xs text-ink-600">{chosen || product.title}</p>
             <Price
               price={selected?.price ?? product.priceRange.minVariantPrice}
               compareAt={selected?.compareAtPrice}

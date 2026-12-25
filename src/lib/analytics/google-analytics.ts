@@ -190,8 +190,8 @@ export function trackGaSearch(term: string) {
 }
 
 /**
- * GA4 `purchase`: for an order placed in Magic Checkout or the Fastrr overlay. See
- * trackMetaPurchase for why this cannot double-count with the Shopify custom
+ * GA4 `purchase`: for an order placed in Magic Checkout. See trackMetaPurchase
+ * for why this cannot double-count with the Shopify custom
  * pixel. GA dedupes on `transaction_id` on its own.
  */
 export function trackGaPurchase(order: PurchaseSummary) {

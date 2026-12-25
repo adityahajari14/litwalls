@@ -7,7 +7,7 @@ import { trackMetaPurchase } from "@/lib/analytics/meta-pixel";
 import type { PurchaseSummary } from "@/lib/analytics/purchase";
 
 /**
- * Reports a Fastrr order to Meta and GA4, once.
+ * Reports an order to Meta and GA4, once.
  *
  * The confirmation page can be reloaded, bookmarked and reopened, and each of
  * those would otherwise count the same order again — inflating revenue in the

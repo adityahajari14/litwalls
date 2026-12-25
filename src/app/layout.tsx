@@ -10,7 +10,6 @@ import { ShopifyAnalytics } from "@/components/analytics/shopify-analytics";
 import { CartDrawer } from "@/components/cart/cart-drawer";
 import { CartLoader } from "@/components/cart/cart-loader";
 import { CartProvider } from "@/components/cart/cart-provider";
-import { FastrrScript } from "@/components/checkout/fastrr-script";
 import { RazorpayScript } from "@/components/checkout/razorpay-script";
 import { AnnouncementBar } from "@/components/layout/announcement-bar";
 import { Footer } from "@/components/layout/footer";
@@ -121,7 +120,6 @@ export default async function RootLayout({
           <Footer />
           <CartDrawer />
           <RazorpayScript />
-          <FastrrScript />
           <MotionEnhancements />
         </CartProvider>
       </body>

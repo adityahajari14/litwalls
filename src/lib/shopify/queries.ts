@@ -380,41 +380,6 @@ export const GET_COLLECTION_PRODUCTS = productDoc(/* GraphQL */ `
   }
 `);
 
-/**
- * Kept separate from the Product fragment: `quantityAvailable` needs the
- * `unauthenticated_read_product_inventory` scope, which a store may not have
- * granted. Shopify rejects a GraphQL query in full if any field in it is
- * denied, so isolating this here means a missing scope only degrades the
- * stock-level messaging instead of breaking every page that shows a product.
- */
-export const GET_VARIANT_INVENTORY = /* GraphQL */ `
-  query GetVariantInventory($id: ID!) {
-    node(id: $id) {
-      ... on ProductVariant {
-        quantityAvailable
-      }
-    }
-  }
-`;
-
-/**
- * Stock for several variants at once.
- *
- * A product with four sizes needs four stock numbers, and asking for them one
- * at a time turns a 179-page build into several hundred extra round trips —
- * enough to get connections reset. `nodes` answers in a single request.
- */
-export const GET_VARIANTS_INVENTORY = /* GraphQL */ `
-  query GetVariantsInventory($ids: [ID!]!) {
-    nodes(ids: $ids) {
-      ... on ProductVariant {
-        id
-        quantityAvailable
-      }
-    }
-  }
-`;
-
 export const GET_PRODUCT_HANDLES = /* GraphQL */ `
   query GetProductHandles($first: Int!, $after: String) {
     products(first: $first, after: $after) {

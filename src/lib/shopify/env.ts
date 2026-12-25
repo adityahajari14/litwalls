@@ -50,9 +50,8 @@ export function storefrontConfig() {
 
 /**
  * The Admin API — used to mint staged upload targets for custom poster
- * artwork, and to create the Shopify order for a checkout completed on Fastrr.
- * The Storefront API can do neither: there is no public-scope way to put a
- * file or an order into a store, by design.
+ * artwork, to look up orders for /track and to keep the bundle lists current.
+ * The Storefront API can do none of these, by design.
  *
  * This token is a **secret**. It grants write access to the store, so it must
  * never reach the browser. Everything that reads it lives behind "server-only",
@@ -60,8 +59,8 @@ export function storefrontConfig() {
  * URL that stagedUploadsCreate returns.
  *
  * From Shopify admin: Settings → Apps and sales channels → Develop apps →
- * your app → Admin API access token. Needs `write_files`, plus `write_orders`,
- * `read_products` and `write_customers` for Fastrr orders.
+ * your app → Admin API access token. Needs `write_files`, `read_orders` and
+ * `write_products`.
  */
 export function adminConfig(version: string = ADMIN_API_VERSION) {
   return {

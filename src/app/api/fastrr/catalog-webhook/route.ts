@@ -2,22 +2,15 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 
 import { revalidateTag } from "next/cache";
 
-import { fastrrApiConfigured, pushCatalogUpdate } from "@/lib/checkout/fastrr-api";
-import {
-  fromShopifyWebhookCollection,
-  fromShopifyWebhookProduct,
-  type ShopifyWebhookCollection,
-  type ShopifyWebhookProduct,
-} from "@/lib/checkout/fastrr-catalog";
 import { syncProductBundleList } from "@/lib/shopify/bundle-lists";
 
 /**
  * What happens when a product or collection changes in Shopify: the site's
- * cached pages for it are marked stale (refreshSite below), a product is put
- * on the right bundle list (shopify/bundle-lists.ts), and the change is passed
- * on to keep Fastrr's copy of the catalogue current between its full syncs.
+ * cached pages for it are marked stale (refreshSite below), and a product is
+ * put on the right bundle list (shopify/bundle-lists.ts).
  *
- * Point Shopify at it from
+ * The address still says "fastrr", the checkout this site used before, because
+ * Shopify's webhooks are set to it. Don't move it without changing them:
  * Settings → Notifications → Webhooks, for these events, JSON format:
  *
  *   Product creation · Product update · Product deletion
@@ -25,10 +18,8 @@ import { syncProductBundleList } from "@/lib/shopify/bundle-lists";
  *
  * and copy the signing secret shown on that page into SHOPIFY_WEBHOOK_SECRET.
  *
- * Unlike Fastrr's order webhook, this one IS signed, and the signature is
- * enforced: without it anyone could rewrite the names and images the checkout
- * shows. (Not the prices — those are sent with every checkout; see
- * fastrr-cart.ts.)
+ * The signature is enforced: without it anyone could make the site rebuild its
+ * pages, or move products between bundles.
  */
 
 function verified(body: string, signature: string | null, secret: string) {
@@ -92,38 +83,20 @@ export async function POST(request: Request) {
   try {
     const payload: unknown = JSON.parse(body);
 
-    // Before anything that can fail: a Fastrr outage must not leave the site
+    // Before anything that can fail, so an error below never leaves the site
     // showing the old product until the hour is up.
     refreshSite(topic, (payload ?? {}) as { handle?: string });
 
-    const isProduct = topic === "products/create" || topic === "products/update";
-
-    // First, and whether or not Fastrr is set up: the bundle discounts depend
-    // on it. A failure is reported to Shopify below, which retries.
-    if (isProduct) {
-      await syncProductBundleList((payload as ShopifyWebhookProduct).id);
+    // The bundle discounts depend on this. A failure is reported to Shopify
+    // below, which retries. Any other topic is acknowledged and ignored, so a
+    // webhook pointed here by mistake does not sit in Shopify's retry queue.
+    if (topic === "products/create" || topic === "products/update") {
+      await syncProductBundleList((payload as { id: number }).id);
     }
-
-    if (!fastrrApiConfigured()) return Response.json({ ok: true });
-
-    if (isProduct) {
-      await pushCatalogUpdate(
-        "product",
-        fromShopifyWebhookProduct(payload as ShopifyWebhookProduct),
-      );
-    } else if (topic === "collections/create" || topic === "collections/update") {
-      await pushCatalogUpdate(
-        "collection",
-        fromShopifyWebhookCollection(payload as ShopifyWebhookCollection),
-      );
-    }
-    // Any other topic is acknowledged and ignored, so a webhook pointed here
-    // by mistake does not sit in Shopify's retry queue for two days.
 
     return Response.json({ ok: true });
   } catch (error) {
-    // Non-2xx on purpose: Shopify retries, which is the behaviour wanted when
-    // Fastrr was briefly unreachable.
+    // Non-2xx on purpose, so that Shopify retries.
     console.error(`Catalogue webhook failed (${topic})`, error);
     return Response.json({ ok: false }, { status: 502 });
   }

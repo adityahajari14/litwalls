@@ -10,6 +10,7 @@ import { PrivateLinkButton } from "@/components/account/private-link-button";
 import { ArrowRightIcon, GiftIcon, TruckIcon } from "@/components/icons";
 import { artworkThumbnail } from "@/lib/artwork-thumbnail";
 import { getCustomer, getOrder, orderPathId, type OrderDetailLine } from "@/lib/customer-account/customer";
+import { partsOf } from "@/lib/joined-lines";
 import { formatMoney } from "@/lib/money";
 import { GIFT_ATTRIBUTE, giftPhotos } from "@/lib/offers";
 import { itemTitle, orderDate, orderProgress, paymentLabel } from "@/lib/order-status";
@@ -21,16 +22,27 @@ export const metadata: Metadata = {
 
 /** The customer's own uploads on a line ("Artwork", "Artwork 2" …), in print order. */
 function artworkOf(line: OrderDetailLine) {
-  return giftPhotos({ attributes: line.customAttributes });
+  return linePartsOf(line).flatMap(({ attributes }) => giftPhotos({ attributes }));
+}
+
+/** What was joined into the line for checkout, or just the line (joined-lines.ts). */
+function linePartsOf(line: OrderDetailLine) {
+  return partsOf({ quantity: line.quantity, attributes: line.customAttributes });
 }
 
 /** Anything else the customer wrote on the line, like a note. */
 function notesOf(line: OrderDetailLine) {
-  return line.customAttributes.filter(
-    (attribute) =>
-      attribute.value &&
-      !attribute.key.startsWith("_") &&
-      !/^(Artwork|Crop)( \d+)?$/.test(attribute.key),
+  const parts = linePartsOf(line);
+  return parts.flatMap(({ quantity, attributes }) =>
+    attributes
+      .filter(
+        (attribute) =>
+          attribute.value &&
+          !attribute.key.startsWith("_") &&
+          !/^(Artwork|Crop)( \d+)?$/.test(attribute.key),
+      )
+      // On a joined line, how many of its copies the note is about.
+      .map(({ key, value }) => ({ key, value: parts.length > 1 ? `${value} × ${quantity}` : value })),
   );
 }
 
@@ -185,8 +197,8 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
                           </div>
                         </div>
                       ) : null}
-                      {notes.map((note) => (
-                        <p key={note.key} className="mt-1 text-xs text-ink-600">
+                      {notes.map((note, index) => (
+                        <p key={`${note.key}-${index}`} className="mt-1 text-xs text-ink-600">
                           <span className="font-medium">{note.key}:</span> {note.value}
                         </p>
                       ))}

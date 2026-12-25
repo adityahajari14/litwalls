@@ -16,8 +16,17 @@ import {
   type MagicAnalytics,
   type MagicCartItem,
 } from "@/lib/checkout/razorpay-api";
-import { shopifyVariantId } from "@/lib/checkout/fastrr-cart";
-import { GIFT_DISCOUNT_ALIAS, giftNeedsPhotos, hasExtraBundles } from "@/lib/offers";
+import { joinParts } from "@/lib/joined-lines";
+import {
+  appliedBundles,
+  GIFT_DISCOUNT_ALIAS,
+  giftNeedsPhotos,
+  hasExtraBundles,
+  isGiftLine,
+  SINGLE_BUNDLES,
+  SPLIT_BUNDLES,
+} from "@/lib/offers";
+import { bundleLadderFor } from "@/lib/bundle-ladder.mjs";
 import {
   artlessCustomLines,
   clearCartId,
@@ -36,7 +45,7 @@ export type RazorpayCheckoutResult =
       /** The codes the cart earned, in the form the SDK's `prefill` takes. */
       prefill: { coupon_code: string } | { coupon_codes: string[] } | null;
     }
-  /** `reason` is for logging. The caller moves on to the next checkout. */
+  /** `reason` is for logging. The caller moves on to Shopify's checkout. */
   | { ok: false; reason: string };
 
 export type RazorpayCompletionResult =
@@ -103,8 +112,8 @@ function shopifyCode(razorpayCode: string): string {
  *   posters). The bundle and gift coupons are set to combine with each other
  *   there, and "Let users combine coupons" is on.
  *
- * `undefined` means the codes can't be handed over, and the cart goes to the
- * next checkout instead.
+ * `undefined` means the codes can't be handed over, and the cart goes to
+ * Shopify's checkout instead.
  */
 function couponPrefill(
   codes: string[],
@@ -126,28 +135,87 @@ function cartToken(cart: Cart): string | null {
   return cart.id.split("/Cart/")[1] ?? null;
 }
 
+/**
+ * The cart's lines as Razorpay takes them. Lines that are the same poster with
+ * the same properties become one: Shopify can hold them apart (a buy-X-get-Y
+ * splits a line, and so does making two lines alike in the cart), and Razorpay
+ * miscounts bundles on repeated variants.
+ */
 function magicItems(cart: Cart): MagicCartItem[] | null {
-  const items: MagicCartItem[] = [];
+  const items = new Map<string, MagicCartItem>();
 
   for (const line of cart.lines.nodes) {
     const variantId = numericId(line.merchandise.id);
     const productId = numericId(line.merchandise.product.id);
     if (!variantId || !productId) return null;
 
-    items.push({
+    const properties = line.attributes.map(({ key, value }) => [key, value] as const);
+    const key = JSON.stringify([variantId, [...properties].sort()]);
+    const same = items.get(key);
+    if (same) {
+      same.quantity += line.quantity;
+      continue;
+    }
+
+    items.set(key, {
       id: variantId,
       quantity: line.quantity,
       product_id: productId,
       variant_id: variantId,
       // Custom artwork and the gift marker travel as line properties, which
       // Razorpay copies onto the Shopify order line.
-      properties: Object.fromEntries(
-        line.attributes.map(({ key, value }) => [key, value]),
-      ),
+      properties: Object.fromEntries(properties),
     });
   }
 
-  return items;
+  return [...items.values()];
+}
+
+/**
+ * The variants on several lines that an applied discount covers: the same
+ * poster with and without a border, two custom posters of one size, or the
+ * free gift beside a paid pack of the same prints.
+ *
+ * Razorpay's coupon engine gives the free quantity once per line, so these
+ * carts were charged far too little: seven custom posters under buy 4 get 3
+ * came to ₹0 instead of ₹316 (2026-12-26). A repeat that no discount covers is
+ * priced right and stays as it is.
+ *
+ * Sending a single poster bundle as its Shopify code also prices it right
+ * without joining, but then a coupon typed at checkout (LITFAM15) replaces the
+ * bundle instead of adding to it.
+ */
+function repeatedVariants(cart: Cart, items: MagicCartItem[]): Set<number> {
+  const bundles = appliedBundles(cart);
+  const single = bundles.some((bundle) => SINGLE_BUNDLES.includes(bundle));
+  const split = bundles.some((bundle) => SPLIT_BUNDLES.includes(bundle));
+
+  const repeated = new Set<number>();
+  for (const line of cart.lines.nodes) {
+    const variantId = numericId(line.merchandise.id);
+    if (!variantId || items.filter((item) => item.variant_id === variantId).length < 2) continue;
+    const ladder = bundleLadderFor(line.merchandise.product);
+    if (isGiftLine(line) || (single && ladder === "single") || (split && ladder === "split")) {
+      repeated.add(variantId);
+    }
+  }
+  return repeated;
+}
+
+/** `items` with each repeated variant on one line, its parts noted on it (joined-lines.ts). */
+function joinRepeats(items: MagicCartItem[], repeated: Set<number>): MagicCartItem[] {
+  return items.flatMap((item, index) => {
+    if (!repeated.has(item.variant_id)) return [item];
+    const parts = items.filter((other) => other.variant_id === item.variant_id);
+    if (parts[0] !== items[index]) return []; // Went into the first one.
+    return [
+      {
+        ...item,
+        quantity: parts.reduce((sum, part) => sum + part.quantity, 0),
+        properties: joinParts(parts),
+      },
+    ];
+  });
 }
 
 /**
@@ -158,7 +226,7 @@ function magicItems(cart: Cart): MagicCartItem[] | null {
  * browser, so what Razorpay prices is what Shopify is holding. Razorpay reads
  * the cart from Shopify itself; we only point it there.
  *
- * Never throws. Every failure is a reason to try the next checkout instead.
+ * Never throws. Every failure is a reason to use Shopify's checkout instead.
  */
 export async function createRazorpayCheckout(
   analytics?: MagicAnalytics,
@@ -187,12 +255,13 @@ export async function createRazorpayCheckout(
     const codes = cart.discountCodes
       .filter((discount) => discount.applicable)
       .map((discount) => discount.code);
+    const token = cartToken(cart);
+    const lines = magicItems(cart);
+    if (!token || !lines) return { ok: false, reason: "unparseable-ids" };
+
+    const items = joinRepeats(lines, repeatedVariants(cart, lines));
     const prefill = couponPrefill(codes);
     if (prefill === undefined) return { ok: false, reason: "multiple-codes" };
-
-    const token = cartToken(cart);
-    const items = magicItems(cart);
-    if (!token || !items) return { ok: false, reason: "unparseable-ids" };
 
     const checkoutId = await createMagicCheckoutId({
       token,
@@ -309,7 +378,7 @@ export async function completeRazorpayCheckout(response: {
     shipping,
     coupon,
     items: (cart?.lines.nodes ?? []).map((line) => {
-      const variantId = shopifyVariantId(line.merchandise.id);
+      const variantId = numericId(line.merchandise.id);
       const { product, title } = line.merchandise;
       return {
         variantGid: variantId

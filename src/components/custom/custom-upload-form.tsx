@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useCart } from "@/components/cart/cart-provider";
 import { BorderChoice } from "@/components/product/border-choice";
 import { giftNeedsPhotos } from "@/lib/offers";
-import { hasBorderChoice } from "@/lib/poster-border";
+import { hasBorderChoice, NO_BORDER, WHITE_BORDER } from "@/lib/poster-border";
 import { ArtworkEditor } from "@/components/custom/artwork-editor";
 import {
   framePhoto,
@@ -574,7 +574,6 @@ export function CustomUploadForm({
 
       if (then === "checkout" && !giftFirst) {
         if (cart?.checkoutUrl) {
-          // Fastrr or Shopify — startCheckout owns that decision.
           const outcome = await startCheckout(cart);
           if (outcome.via !== "shopify") {
             // The overlay opens over this page, and the poster is already in
@@ -1213,7 +1212,12 @@ export function CustomUploadForm({
       >
         <div className="flex items-center gap-3 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           <div className="min-w-0 flex-1">
-            <p className="truncate text-xs text-ink-600">{config.label}</p>
+            <p className="truncate text-xs text-ink-600">
+              {[
+                sizeSelection,
+                hasBorderChoice(product) ? (noBorder ? NO_BORDER : WHITE_BORDER) : null,
+              ].filter(Boolean).join(" · ") || config.label}
+            </p>
             <Price
               price={isSet || multi ? orderTotal : displayPrice}
               showDiscount={false}

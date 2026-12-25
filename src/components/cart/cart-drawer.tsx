@@ -175,6 +175,43 @@ function BundleNudge({ cart }: { cart: Cart }) {
   );
 }
 
+/** A small menu on a cart line. The text shown is its own, over it the real select. */
+function LineSelect({
+  label,
+  value,
+  options,
+  disabled,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  options: { value: string; label: string; disabled?: boolean }[];
+  disabled: boolean;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <label className={styles.sizeField}>
+      <span>{label}</span>
+      <span className={styles.sizeSelect}>
+        <span aria-hidden="true">{options.find((option) => option.value === value)?.label}</span>
+        <ChevronDownIcon className="size-3" aria-hidden="true" />
+        <select
+          aria-label={label}
+          value={value}
+          disabled={disabled}
+          onChange={(event) => onChange(event.currentTarget.value)}
+        >
+          {options.map((option) => (
+            <option key={option.value} value={option.value} disabled={option.disabled}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+      </span>
+    </label>
+  );
+}
+
 function LineItem({ line, amount, index, photosOpen = false, setPhotosOpen }: {
   line: CartLine;
   /** What the line costs, the gift's discount moved onto the gift (lineDisplayTotal). */
@@ -251,48 +288,31 @@ function LineItem({ line, amount, index, photosOpen = false, setPhotosOpen }: {
         </div>
         {sizes ? (
           <div className={styles.sizeRow}>
-            <label className={styles.sizeField}>
-              <span>Size</span>
-              <span className={styles.sizeSelect}>
-                <select
-                  value={line.merchandise.id}
-                  disabled={pending}
-                  onChange={(event) => {
-                    const next = event.currentTarget.value;
-                    if (next !== line.merchandise.id) mutate(() => changeLineSize(line.id, next));
-                  }}
-                >
-                  {sizes.map((choice) => (
-                    <option key={choice.variantId} value={choice.variantId} disabled={choice.unavailable !== null}>
-                      {choice.size} · {choice.unavailable ?? formatMoney(choice.price)}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDownIcon className="size-3" aria-hidden="true" />
-              </span>
-            </label>
+            <LineSelect
+              label="Size"
+              value={line.merchandise.id}
+              options={sizes.map((choice) => ({
+                value: choice.variantId,
+                label: `${choice.size} · ${choice.unavailable ?? formatMoney(choice.price)}`,
+                disabled: choice.unavailable !== null,
+              }))}
+              disabled={pending}
+              onChange={(next) => {
+                if (next !== line.merchandise.id) mutate(() => changeLineSize(line.id, next));
+              }}
+            />
             {otherOptionsLabel(line) ? <span className={styles.variant}>{otherOptionsLabel(line)}</span> : null}
           </div>
         ) : variant ? <p className={styles.variant}>{variant}</p> : null}
         {borderChoice ? (
           <div className={styles.sizeRow}>
-            <label className={styles.sizeField}>
-              <span>Border</span>
-              <span className={styles.sizeSelect}>
-                <select
-                  value={isBorderless(line.attributes) ? NO_BORDER : WHITE_BORDER}
-                  disabled={pending}
-                  onChange={(event) => {
-                    const noBorder = event.currentTarget.value === NO_BORDER;
-                    mutate(() => changeLineBorder(line.id, noBorder));
-                  }}
-                >
-                  <option>{WHITE_BORDER}</option>
-                  <option>{NO_BORDER}</option>
-                </select>
-                <ChevronDownIcon className="size-3" aria-hidden="true" />
-              </span>
-            </label>
+            <LineSelect
+              label="Border"
+              value={isBorderless(line.attributes) ? NO_BORDER : WHITE_BORDER}
+              options={[WHITE_BORDER, NO_BORDER].map((choice) => ({ value: choice, label: choice }))}
+              disabled={pending}
+              onChange={(next) => mutate(() => changeLineBorder(line.id, next === NO_BORDER))}
+            />
           </div>
         ) : null}
         {isGift || isBundleFree ? (

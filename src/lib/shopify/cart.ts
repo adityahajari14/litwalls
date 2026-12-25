@@ -184,7 +184,11 @@ export async function getCart(): Promise<Cart | null> {
   const id = await getCartId();
   if (!id) return null;
 
-  return getCartById(id);
+  const data = await storefront<{ cart: Cart | null }>(GET_CART, {
+    variables: { id },
+  });
+
+  return data.cart;
 }
 
 /**
@@ -219,18 +223,6 @@ async function visitorHeaders(): Promise<Record<string, string>> {
   }
 
   return headers;
-}
-
-/**
- * Reads a cart by id rather than from the visitor's cookie — for the Fastrr
- * order webhook, which runs with no visitor and so no cookie.
- */
-export async function getCartById(id: string): Promise<Cart | null> {
-  const data = await storefront<{ cart: Cart | null }>(GET_CART, {
-    variables: { id },
-  });
-
-  return data.cart;
 }
 
 export async function createCart(lines: CartLineInput[] = []): Promise<Cart> {
@@ -332,9 +324,8 @@ export async function updateCartAttributes(
  *
  * 3. **The cart holds only the codes this system owns.** Coupon codes
  *    (order-level codes) are entered at checkout, not in the cart, so any
- *    other code found on the cart is dropped here. One left on would travel
- *    to Fastrr inside the fixed discount, where the shopper could not remove
- *    it, and would block Fastrr's own coupons (see fastrr-cart.ts).
+ *    other code found on the cart is dropped here. One left on would not
+ *    reach Razorpay, and the total there would differ from the cart's.
  */
 export async function syncCartDiscounts(cart: Cart): Promise<Cart> {
   const lists = bundleCandidates(cart);

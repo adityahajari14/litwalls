@@ -11,8 +11,6 @@ import {
   GET_PRODUCT_INDEX,
   GET_PRODUCTS_BY_IDS,
   GET_PRODUCTS,
-  GET_VARIANT_INVENTORY,
-  GET_VARIANTS_INVENTORY,
   PREDICTIVE_SEARCH,
 } from "@/lib/shopify/queries";
 import {
@@ -611,63 +609,4 @@ export async function getAllCollectionProducts(handle: string, options: {
     after = page.hasNextPage ? page.endCursor : null;
   } while (after);
   return collection ? { collection, products } : null;
-}
-
-/**
- * Stock for every variant of a product, in one request.
- *
- * Used by the product page, where each size has its own stock level. Asking
- * per variant would multiply every page's requests by the number of sizes,
- * which during a full build is enough to get connections reset by Shopify.
- *
- * If the Storefront token lacks `unauthenticated_read_product_inventory`,
- * the values are null and the quantity selector has no known stock limit.
- */
-export async function getVariantQuantities(
-  variantIds: string[],
-  handle?: string,
-): Promise<Record<string, number | null>> {
-  const result: Record<string, number | null> = {};
-  for (const id of variantIds) result[id] = null;
-
-  if (variantIds.length === 0) return result;
-
-  try {
-    const data = await storefront<{
-      nodes: ({ id: string; quantityAvailable: number | null } | null)[];
-    }>(GET_VARIANTS_INVENTORY, {
-      variables: { ids: variantIds },
-      // Not a minute: this fetch sets how often the whole product page is
-      // rebuilt. Stock isn't tracked yet, and when it is, the product webhook
-      // refreshes this through the product's tag.
-      revalidate: CATALOGUE_REVALIDATE,
-      tags: handle ? ["inventory", `product:${handle}`] : ["inventory"],
-    });
-
-    for (const node of data.nodes) {
-      if (node?.id) result[node.id] = node.quantityAvailable ?? null;
-    }
-  } catch {
-    // Leave every entry null — unknown stock, not zero stock.
-  }
-
-  return result;
-}
-
-export async function getVariantQuantityAvailable(
-  variantId: string,
-): Promise<number | null> {
-  try {
-    const data = await storefront<{
-      node: { quantityAvailable: number } | null;
-    }>(GET_VARIANT_INVENTORY, {
-      variables: { id: variantId },
-      revalidate: CATALOGUE_REVALIDATE,
-      tags: ["inventory"],
-    });
-
-    return data.node?.quantityAvailable ?? null;
-  } catch {
-    return null;
-  }
 }

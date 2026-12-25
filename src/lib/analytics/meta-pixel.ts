@@ -130,7 +130,7 @@ function metaCartParams(cart: Cart, value = Number(cart.cost.totalAmount.amount)
 
 /**
  * Fired the moment the customer clicks Checkout, whichever checkout opens:
- * Magic Checkout, Fastrr, or Shopify's own. Meta needs it to tie an eventual
+ * Magic Checkout or Shopify's own. Meta needs it to tie an eventual
  * Purchase back to the ad that brought them here.
  */
 export function trackMetaInitiateCheckout(cart: Cart) {
@@ -153,14 +153,14 @@ export function trackMetaLead() {
 }
 
 /**
- * Purchase — for an order placed in Magic Checkout or the Fastrr overlay,
- * fired from the confirmation page on this domain.
+ * Purchase — for an order placed in Magic Checkout, fired from the
+ * confirmation page on this domain.
  *
  * Orders that go through Shopify's hosted checkout are reported by the Shopify
  * custom pixel instead (shopify/custom-pixel.js). The two never overlap: Magic
- * and Fastrr orders are written into Shopify through its API, which does not
- * run a Shopify checkout and so never fires that pixel. `eventID` lets Meta discard a
- * repeat if this page is ever reloaded past the client-side guard.
+ * orders are written into Shopify through its API, which does not run a Shopify
+ * checkout and so never fires that pixel. `eventID` lets Meta discard a repeat
+ * if this page is ever reloaded past the client-side guard.
  */
 export function trackMetaPurchase(order: PurchaseSummary) {
   fbq(

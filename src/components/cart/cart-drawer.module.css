@@ -20,14 +20,17 @@
 .variant { margin-top: 2px; color: var(--color-ink-600); font-size: 12px; line-height: 1.6; }
 .sizeRow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 6px; }
 .sizeRow .variant { margin-top: 0; }
-.sizeField { display: inline-flex; align-items: center; gap: 7px; color: var(--color-ink-600); font-size: 12px; }
-.sizeSelect { position: relative; display: inline-flex; align-items: center; }
-.sizeSelect select { min-height: 32px; padding: 4px 28px 4px 10px; border: 1px solid var(--color-ink-200); border-radius: var(--radius-card); background: white; color: var(--color-ink-900); font-size: 12px; font-weight: 500; appearance: none; cursor: pointer; }
-.sizeSelect select:hover { border-color: var(--color-ink-950); }
-.sizeSelect select:disabled { opacity: 0.6; cursor: wait; }
-.sizeSelect svg { position: absolute; right: 10px; color: var(--color-ink-600); pointer-events: none; }
-/* iOS zooms into a field whose text is under 16px when it is tapped. */
-@media (pointer: coarse) { .sizeSelect select { font-size: 16px; } }
+.sizeField { display: inline-flex; align-items: center; gap: 4px; color: var(--color-ink-600); font-size: 12px; }
+.sizeField > span:first-child { min-width: 42px; }
+.sizeSelect { position: relative; display: inline-flex; min-height: 30px; align-items: center; gap: 8px; padding: 3px 9px 3px 10px; border: 1px solid var(--color-ink-200); border-radius: var(--radius-card); background: white; color: var(--color-ink-900); font-weight: 500; white-space: nowrap; }
+.sizeSelect:hover { border-color: var(--color-ink-950); }
+.sizeSelect:has(select:disabled) { opacity: 0.6; }
+.sizeSelect:has(select:focus-visible) { outline: 2px solid var(--color-brand-500); outline-offset: 2px; }
+.sizeSelect svg { color: var(--color-ink-600); }
+/* The real menu, unseen over the text above. iOS zooms into a field whose text
+   is under 16px when it is tapped, and 16px is too big to show here. */
+.sizeSelect select { position: absolute; inset: -4px 0; width: 100%; height: calc(100% + 8px); opacity: 0; font-size: 16px; appearance: none; cursor: pointer; }
+.sizeSelect select:disabled { cursor: wait; }
 .unitPrice { margin-top: 3px; color: var(--color-ink-500); font-size: 11px; }
 .itemBottom { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; }
 .quantity { display: inline-flex; flex-shrink: 0; align-items: center; border: 1px solid var(--color-ink-200); border-radius: var(--radius-card); background: white; }

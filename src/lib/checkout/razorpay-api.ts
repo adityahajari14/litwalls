@@ -27,7 +27,6 @@ function keyId(): string {
 
 export function razorpayApiConfigured(): boolean {
   return (
-    process.env.NEXT_PUBLIC_CHECKOUT_PROVIDER !== "fastrr" &&
     keyId().length > 0 &&
     Boolean(process.env.RAZORPAY_KEY_SECRET)
   );

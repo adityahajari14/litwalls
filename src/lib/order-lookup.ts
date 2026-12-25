@@ -12,8 +12,8 @@ import type { Money } from "@/lib/shopify/types";
  *
  * On this store's plan the Admin API won't hand out customer contact details,
  * so the phone is checked where the checkout kept it instead: Razorpay's copy
- * of a Magic Checkout order, or the "Phone" attribute our own Fastrr webhook
- * writes. An order with neither (a shop counter sale) can't be looked up.
+ * of a Magic Checkout order, or the "Phone" attribute on orders from before
+ * it (Shiprocket Checkout, used until December 2026). An order with neither (a shop counter sale) can't be looked up.
  *
  * What comes back is deliberately thin: progress, the items by name, the
  * total and the courier's tracking. Never an address, payment details or the
@@ -136,8 +136,8 @@ async function orderPhones(order: AdminOrder): Promise<string[]> {
     order.customAttributes.find((entry) => entry.key === key)?.value ?? null;
 
   const phones: string[] = [];
-  const fastrrPhone = attribute("Phone");
-  if (fastrrPhone) phones.push(fastrrPhone);
+  const notedPhone = attribute("Phone");
+  if (notedPhone) phones.push(notedPhone);
 
   const razorpayOrder = attribute("razorpay_order_id");
   if (razorpayOrder) phones.push(...((await fetchOrderPhones(razorpayOrder)) ?? []));

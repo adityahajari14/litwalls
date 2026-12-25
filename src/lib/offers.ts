@@ -32,15 +32,14 @@ export const FLAT_SHIPPING_FEE = 80;
 /**
  * Added to cash on delivery orders. Must match what actually charges it:
  * Razorpay → Magic Checkout → Cash On Delivery → Advanced COD Workflows (the
- * "COD fee Rs 49" rule) and Fastrr → Settings → Shipping Settings → Default
- * value → COD Charges.
+ * "COD fee Rs 49" rule).
  */
 export const COD_FEE = 49;
 
 /**
  * Taken off orders paid online. Must match Razorpay's prepaid offer (Offers,
- * 5% on Magic Checkout) and Fastrr's Prepaid Discount percentage. Shopify's
- * fallback checkout applies neither the COD fee nor this.
+ * 5% on Magic Checkout). Shopify's fallback checkout applies neither the COD
+ * fee nor this.
  */
 export const PREPAID_DISCOUNT_PERCENT = 5;
 

@@ -4,10 +4,10 @@ import { ShopifyError } from "@/lib/shopify/client";
 import { adminConfig } from "@/lib/shopify/env";
 
 /**
- * Minimal Admin API client. The storefront needs the Admin API for two things
- * the Storefront API cannot do: minting staged upload targets so a customer
- * can put their own artwork into the store (stagedUpload below), and creating
- * the order for a checkout that completed on Fastrr (shopify/orders.ts).
+ * Minimal Admin API client, for what the Storefront API cannot do: minting
+ * staged upload targets so a customer can put their own artwork into the store
+ * (stagedUpload below), looking up an order by its number, and keeping the
+ * bundle lists current.
  *
  * Never cached: nothing read or written here is safe to replay.
  */

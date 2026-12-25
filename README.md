@@ -70,14 +70,9 @@ GOOGLE_SITE_VERIFICATION=your_google_token         # Search Console → HTML tag
 BING_SITE_VERIFICATION=your_bing_token             # Bing Webmaster Tools → HTML meta tag
 NEXT_PUBLIC_GA_MEASUREMENT_ID=G-XXXXXXXXXX          # GA4 Admin → Data streams → web stream
 
-# Shiprocket Checkout (Fastrr) — see "Fastrr checkout" below. Leave
-# NEXT_PUBLIC_FASTRR_SELLER_DOMAIN blank and every button uses Shopify checkout.
-NEXT_PUBLIC_FASTRR_SELLER_DOMAIN=litwalls.in        # the domain Shiprocket onboarded
-FASTRR_API_KEY=your_fastrr_api_key                  # SECRET — server only
-FASTRR_SECRET_KEY=your_fastrr_secret_key            # SECRET — server only
-SHOPIFY_ADMIN_ACCESS_TOKEN=shpat_...                # SECRET — creates the Shopify order
-SHOPIFY_WEBHOOK_SECRET=your_webhook_signing_secret  # optional: live catalogue pushes
-CRON_SECRET=any_long_random_string                  # optional: the reconcile job
+SHOPIFY_ADMIN_ACCESS_TOKEN=shpat_...                # SECRET — artwork uploads, order lookup, bundle lists
+SHOPIFY_WEBHOOK_SECRET=your_webhook_signing_secret  # product and collection webhooks
+CRON_SECRET=any_long_random_string                  # the daily catalogue job
 ```
 
 ### 5. Run it
@@ -145,8 +140,8 @@ via `/account/login` needs the real callback URL above to complete (see step 3).
   phone number can't sign in (SMS sign-in isn't available to this store), so
   `/track` looks orders up by order number + phone instead. The Admin API
   won't return customer phone numbers on the Basic plan, so the phone is
-  checked against the order's own data: the `Phone` attribute on Fastrr
-  orders, and the Razorpay order (`razorpay_order_id` attribute) for Magic
+  checked against the order's own data: the `Phone` attribute on old
+  Shiprocket Checkout orders, and the Razorpay order (`razorpay_order_id` attribute) for Magic
   Checkout orders. POS orders have neither, so they can't be looked up.
   The lookup shows status, items and tracking but never the address or the
   uploaded artwork; it's limited to 8 tries per IP per 10 minutes (in memory,
@@ -178,7 +173,7 @@ three pieces of it:
 | `src/lib/shopify/cart.ts` | Every cart mutation sends the shopper's visitor ids the way Hydrogen's own cart does: `Shopify-Storefront-Id`, `Shopify-Storefront-Y` / `X-Shopify-UniqueToken` (from `_shopify_y`) and `Shopify-Storefront-S` / `X-Shopify-VisitToken` (from `_shopify_s`). Without them Shopify most likely can't join a cart to a session: "Added to cart" in Admin was zero until these were sent. Only cart calls send them: the cached catalogue reads must not vary per visitor. |
 
 **Checkout funnel steps are not Shopify's to see.** Checkout runs on Razorpay
-Magic Checkout (Fastrr as the fallback), not Shopify's checkout, so Shopify
+Magic Checkout, not Shopify's checkout, so Shopify
 Analytics will keep showing "Reached checkout" and "Completed checkout" near
 zero even though orders arrive. Orders and sales still show, since the order
 is created in Shopify. Use GA4 and Meta (`begin_checkout` /
@@ -282,7 +277,7 @@ What fires where — every row hits all three trackers unless noted:
 | Magic: address confirmed | — | — | `add_shipping_info`³ |
 | Magic: taps pay | — | `AddPaymentInfo`³ | `add_payment_info`³ |
 | Magic: payment fails / popup closed | — | — | `checkout_payment_failed` / `checkout_abandoned`³ |
-| Magic or Fastrr order placed | — | `Purchase` | `purchase` (on `/checkout/complete`) |
+| Magic: order placed | — | `Purchase` | `purchase` (on `/checkout/complete`) |
 | Shopify checkout: payment details | native | `AddPaymentInfo`² | `add_payment_info`² |
 | Shopify checkout: order placed | native | `Purchase`² | `purchase`² |
 
@@ -314,7 +309,7 @@ pixel so Meta doesn't count each purchase twice; keep the pixel for GA4.
 
 ### Meta Conversions API (`src/lib/analytics/meta-capi.ts`)
 
-Magic and Fastrr orders also send `Purchase` from the server, so an ad blocker
+Magic orders also send `Purchase` from the server, so an ad blocker
 or a closed tab doesn't lose the sale. Same `event_id` as the browser's
 `eventID` (the Shopify order id), so Meta keeps one. It goes out after the
 response (`after()`), with the buyer's email, phone, city, state and PIN code
@@ -371,12 +366,11 @@ to match `src/lib/pricing.ts` (`A5` ₹79 / `A4` ₹99 / `A3` ₹139 / `13″ ×
 ₹149). The card grid, the "from ₹X" copy, the per-size price, and the
 `AggregateOffer` JSON-LD all switch on from there.
 
-Inventory tracking is optional. When a variant's `quantityAvailable` is `0` or
-unknown (the current state of the whole catalogue), the page treats it as
-"no known limit" — the quantity stepper is uncapped and no scarcity line is
-shown. Turn on tracking only if you want real "Only N left" messaging, and make
-sure the Storefront token has the `unauthenticated_read_product_inventory`
-scope.
+Posters are printed to order, so nothing tracks stock and the quantity picker
+has no upper limit. Shopify still holds leftover counts on some sizes (a 1 on
+one A5 stopped the "+" button, fixed 2026-12-26), so don't read
+`quantityAvailable` as a limit. To stop selling a size, make it unavailable in
+Shopify.
 
 ### White border or none
 
@@ -443,7 +437,7 @@ around:
 | `SPLITBUY3GET4FREE` | Buy X get Y | Buy 3 split sets → get 4 free | ⏳ create in admin before deploying |
 | ~~`SPLITBUY2GET6FREE`~~ | — | Buy 2 split sets → get 6 free, replaced 2026-12-16 | retired, deactivate after deploying |
 | ~~`SPLITBUY2GET1FREE`~~ | — | Buy 2 split sets → get 1 free, ran 2026-11-17 to 11-25 | retired, deactivated |
-| ~~`LIT100`~~ | — | ₹100 off, minimum ₹499; removed from the site 2026-12-19 | retired, deactivate in Shopify admin and in Fastrr → Settings → Discounts |
+| ~~`LIT100`~~ | — | ₹100 off, minimum ₹499; removed from the site 2026-12-19 | retired, deactivate in Shopify admin |
 
 Codes marked ✅ were created via the Admin API on 2026-08-20. Their *scope* is
 what `scripts/sync-discounts.mjs` sets.
@@ -469,8 +463,12 @@ print pack, `free-gift` or `accessory` counts toward neither, and everything
 else is a single poster. The cart and the two Shopify lists both use that rule.
 
 The lists are kept up to date by the product webhook
-(`/api/fastrr/catalog-webhook`) and, in case one is missed, a daily job
-(`/api/catalog/sync`, needs `CRON_SECRET`). So the only things to do for a new
+and, in case one is missed, a daily job (`/api/catalog/sync`, needs
+`CRON_SECRET`). The webhook is Shopify admin → Settings → Notifications →
+Webhooks, the six product and collection events, format JSON, URL
+`https://www.litwalls.in/api/fastrr/catalog-webhook` (the address is from an
+earlier checkout; Shopify is set to it, so it stays), with the signing secret
+from that page in `SHOPIFY_WEBHOOK_SECRET`. So the only things to do for a new
 product are to tag split sets `Split Poster`, tag anything that is not a poster
 `accessory`, and add the usual category tag so shoppers can find it.
 
@@ -522,14 +520,14 @@ to match.
 The cart has no coupon field and the site advertises no coupon code; the
 promotion is the bundle ladders. `syncCartDiscounts` keeps nothing on the cart
 but the codes the site owns, and a cart still holding a code from before is
-cleaned when it is loaded (`fetchCart`) and again before a Fastrr checkout is
-signed. A coupon created in Fastrr's dashboard (Settings → Discounts) would
-still be accepted at the Fastrr checkout; on Shopify's own checkout, codes are
+cleaned when it is loaded (`fetchCart`) and again before a checkout is
+opened. Coupons are typed into Razorpay's coupon screen; on Shopify's own
+checkout, codes are
 typed into Shopify's discount field.
 
 `LIT100` (₹100 off ₹499+) was removed from every page, the cart, `llms.txt`
-and the FAQ on 2026-12-19. The codes themselves still exist in Shopify and
-Fastrr until someone deactivates them.
+and the FAQ on 2026-12-19. The codes themselves still exist in Shopify
+until someone deactivates them.
 
 ### How the cart uses them
 
@@ -615,12 +613,13 @@ regardless: `artlessCustomLines` (`lib/shopify/cart.ts`) removes any custom
 line with no `Artwork`, on every add and every cart read. The free gift has
 its own rule, `enforceGift`.
 
-## Razorpay Magic Checkout (the default checkout)
+## Razorpay Magic Checkout
 
-With `NEXT_PUBLIC_RAZORPAY_KEY_ID` set, `startCheckout` tries Razorpay Magic
-Checkout first; if any Razorpay call fails it carries on to Fastrr, then
-Shopify, in the same click. `NEXT_PUBLIC_CHECKOUT_PROVIDER=fastrr` turns Magic
-off (its script is then not even loaded) and every click goes to Fastrr.
+Every checkout goes to Razorpay Magic Checkout (`startCheckout`). Only if
+Razorpay can't open (script blocked, one of its calls failed) does the same
+click carry on to Shopify's own checkout. `window.__litwallsCheckout` in the
+console says which one a shopper got and why. Shiprocket Checkout (Fastrr) was
+removed on 2026-12-26; Shiprocket still does delivery dates and shipping.
 
 Razorpay reads the **Shopify cart itself** (so Shopify stays the price authority)
 and creates the **Shopify order** when we call its `complete` endpoint. There is
@@ -645,9 +644,9 @@ Flow (code in `src/lib/checkout/razorpay-*`, `components/checkout/razorpay-*`):
    **Shopify order id**. If `complete` fails after payment the shopper lands on
    `/checkout/complete?rzp=pending&ref=pay_…`.
 
-**Fastrr's script replaces `window.Razorpay`.** At its payment step Fastrr
-loads Razorpay's *standard* `checkout.js`, which overwrites the Magic
-constructor. `razorpay-script.tsx` therefore keeps Magic's constructor aside
+**Razorpay's *standard* `checkout.js` would replace `window.Razorpay`**, the
+Magic constructor, if any script on the page loaded it. `razorpay-script.tsx`
+therefore keeps Magic's constructor aside
 (`window.__litwallsMagicRazorpay`) the moment `magic-checkout.js` loads, and
 `razorpay-checkout.ts` only ever opens that one.
 
@@ -661,6 +660,14 @@ are passed in `prefill`:
   for it (below). Sent as its Shopify code, a coupon the shopper types at
   checkout (LITFAM15) replaces the bundle instead of adding to it (seen
   2026-12-25). By name the total can be a few paise over the cart's.
+- **A discounted variant on more than one line** (the same poster with and
+  without a border, two custom posters of one size, the gift beside a paid pack
+  of the same prints): Razorpay's engine gives the free quantity once *per
+  line*. Seven custom posters came to ₹0 instead of ₹316 (seen 2026-12-26). So
+  the repeated lines are **joined into one**, with each line's own notes numbered on
+  it: `Print 1 copies: 2`, `Print 1 Artwork: …`, `Print 2 Border: No border`
+  (`lib/joined-lines.ts`). Studio, Buy again and the account's order page take
+  such an order line apart again.
 - Several codes (a single poster bundle, a split bundle, the free gift; at most
   three, see `BUNDLE_LIMIT`) → `prefill.coupon_codes` with **Razorpay's** coupon names. Razorpay
   names its copy of a Shopify discount after the discount's *title* in
@@ -691,8 +698,7 @@ counted twice.
 we use our own `/checkout/complete` so the Purchase event fires on this domain.
 
 Env: `NEXT_PUBLIC_RAZORPAY_KEY_ID` (public) and `RAZORPAY_KEY_SECRET` (server
-only), set in Vercel for Production; `NEXT_PUBLIC_CHECKOUT_PROVIDER=fastrr`
-only to switch Magic off. `NEXT_PUBLIC_*` values are baked in at build time,
+only), set in Vercel for Production. `NEXT_PUBLIC_*` values are baked in at build time,
 so redeploy after changing them.
 
 If the SDK's handler returns an order id without a payment id (how Magic
@@ -702,143 +708,6 @@ payments (`GET /v1/orders/:id/payments`) and completes with that one.
 Known gaps: a payment made but never `complete`d (tab closed before the
 handler ran) has no server-side safety net yet. Check Razorpay → Magic
 Checkout → Orders against Shopify after the first real orders.
-
-## Fastrr checkout
-
-Shiprocket Checkout ("Fastrr") is an overlay that opens on top of the site in
-place of Shopify's hosted checkout, adding COD, UPI and saved addresses. This
-is their **custom website** integration, signed with an API key and secret.
-
-Shopify remains the order system. Fastrr takes the payment; this app then
-writes the order into Shopify.
-
-```
-"Checkout" tapped
-  └─ server signs the cart ──► Fastrr access-token API ──► token
-       └─ HeadlessCheckout.addToCart(token) opens the overlay
-            └─ shopper pays
-                 ├─► browser: /checkout/return ──► /checkout/complete
-                 └─► Fastrr POSTs /api/fastrr/order-webhook
-                          └─ order fetched over the signed API
-                               └─ order created in Shopify (Admin API)
-```
-
-Anything that goes wrong before the overlay opens — script blocked, API down,
-a cart Fastrr can't represent — falls back to Shopify's checkout, silently.
-`window.__litwallsCheckout` in the console says which one a shopper got and
-why; in development the cart drawer shows it too.
-
-**Kill switch:** unset `NEXT_PUBLIC_FASTRR_SELLER_DOMAIN` and redeploy.
-
-### What Shiprocket needs from you
-
-Their team configures these against your account; none of it can be done from
-this codebase. All four are on the production domain, so deploy first.
-
-| What | URL |
-| --- | --- |
-| Fetch Products | `https://www.litwalls.in/api/fastrr/products` |
-| Fetch Collections | `https://www.litwalls.in/api/fastrr/collections` |
-| Fetch Products by Collection | `https://www.litwalls.in/api/fastrr/collection-products` |
-| Order webhook | `https://www.litwalls.in/api/fastrr/order-webhook` |
-
-They append `?page=1&limit=100` (and `collection_id=`) themselves.
-
-Also set in the Fastrr dashboard, because Fastrr — not Shopify — now decides
-them at checkout:
-
-- **Shipping charges.** The site promises free over ₹349 and a flat ₹80 below
-  (`lib/offers.ts`). Fastrr's shipping rule has to say the same.
-- **COD charges and prepaid discounts**, if you want either. Whatever Fastrr
-  charges is what the Shopify order records.
-- **No coupons.** `LIT100` was retired; switch it off here too. Bundles and
-  the gift are Shopify's; see below.
-
-### Prices and discounts
-
-Fastrr knows nothing about bundles or the free gift. It doesn't need
-to (`lib/checkout/fastrr-cart.ts`):
-
-- Normally the bundle and gift savings are **spread over the item prices**
-  sent to Fastrr, and no fixed discount is sent. That matters: while a fixed
-  `cart_discount` is present, Fastrr's own coupons can't be applied at all
-  (tested 2026-12-03). Prices are spread in proportion, never to ₹0, and the
-  total matches the cart. Whole rupees where possible; when none add up (four
-  identical ₹399 sets paying for two, for instance) the unit price carries
-  paise (₹199.50), and only if even that can't add up is a fixed
-  `cart_discount` sent.
-- Only when the cart holds an order discount (the newsletter code the site
-  applies for a subscriber) is everything sent as one fixed `cart_discount`
-  instead. Fastrr then can't apply its own coupons on top.
-
-The discount names travel as a custom attribute (`litwalls_discounts`) so the
-Shopify order can still say "BUNDLE+FREE-PRINTS". Fastrr can't be told to open
-with a coupon already applied: its script passes a `discount_code` cookie and a
-`fastrrCouponCode` param along, but the checkout applied neither when tried.
-
-Because prices travel with each checkout, a stale catalogue sync on Fastrr's
-side cannot change what anyone pays — it can only show an old name or image.
-
-Custom prints go through Fastrr too. Their artwork link is a line property,
-which Fastrr's cart cannot carry, so it never travels through Fastrr at all:
-the order webhook reads the Shopify cart the checkout was signed from and puts
-each line's properties back, variant by variant. If a custom print ever ends up
-on an order without its artwork, the order is tagged `fastrr-missing-artwork`
-(and `fastrr-review`) and says so in its note.
-
-`NEXT_PUBLIC_FASTRR_ALLOW_CUSTOM=false` sends carts containing a custom print
-to Shopify's checkout instead. Pull it if that tag ever appears.
-
-### The Shopify order
-
-`lib/checkout/fastrr-order.ts` builds it. Worth knowing when reading orders:
-
-- Tagged `Fastrr`, `fastrr-<their id>`, and `COD` or `Prepaid`. The second tag
-  is the duplicate guard — their webhooks repeat.
-- COD orders are **payment pending**; prepaid ones are **paid**.
-- The discount on the order is worked back from the amount Fastrr collected,
-  so the Shopify total always equals what was charged, including any COD fee
-  or prepaid discount Fastrr added.
-- Tagged `fastrr-review` when something needs a person: Shopify rejected the
-  customer's details (order created without them), the cart changed
-  mid-checkout, or the amounts don't add up. Filter orders by that tag.
-- Created through the Admin API, so Shopify's checkout pixel does not fire.
-  The purchase is reported to Meta and GA4 from `/checkout/complete` instead;
-  the two paths never double-count.
-
-If Shiprocket's Shopify channel is also connected, it will import these orders
-a second time. Exclude the `Fastrr` tag there, or disconnect one of the two.
-
-### Optional: the two background jobs
-
-**Reconcile.** Shiprocket recommends a periodic job behind the webhook. Set
-`CRON_SECRET` and call, hourly:
-
-```bash
-curl -H "Authorization: Bearer $CRON_SECRET" \
-  "https://www.litwalls.in/api/fastrr/reconcile?hours=24"
-```
-
-It creates any successful Fastrr order that Shopify is missing and is safe to
-run as often as you like.
-
-**Live catalogue pushes.** The same webhook keeps the bundle lists current (see
-"New products"); it also pushes changes to Fastrr as they happen: Shopify admin → Settings →
-Notifications → Webhooks → add *Product creation*, *Product update*,
-*Collection creation* and *Collection update*, format JSON, URL
-`https://www.litwalls.in/api/fastrr/catalog-webhook`. Copy the signing secret from
-that page into `SHOPIFY_WEBHOOK_SECRET`.
-
-### Testing it
-
-1. `NEXT_PUBLIC_FASTRR_ENV=staging` switches the script and the API to
-   Shiprocket's sandbox — it needs staging credentials from them.
-2. Add seven posters (so a bundle applies), tap Checkout, and confirm the
-   overlay's total equals the drawer's.
-3. Complete one COD order. Check that it appears in Shopify with the right
-   lines, address and total, and that `/checkout/complete` showed it.
-4. Repeat with a custom poster. The Shopify order line must carry its
-   `Artwork` property, and the link must open the image you framed.
 
 ## Scripts
 
@@ -873,8 +742,6 @@ changes are in the commit that adds this section.
   injected on the window `load` event. The small bootstraps still run early and
   queue every call, so nothing is lost; only visitors who leave before the
   page has finished loading go uncounted.
-- **Fastrr stylesheet** is added from `FastrrScript` after mount instead of as
-  a `<link>` in the page: it `@import`s a Google font and blocked first paint.
 - **Animated logo** is kept. Its preload (React adds one for any eager image)
   is `fetchPriority="low"` so it no longer competes with the hero.
 

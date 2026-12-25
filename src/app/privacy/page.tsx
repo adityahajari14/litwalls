@@ -39,8 +39,8 @@ export default function PrivacyPage() {
         </li>
         <li>
           <span>
-            <strong>Payments:</strong> payments are processed through Shiprocket
-            Checkout or Shopify checkout and their payment partners. We receive
+            <strong>Payments:</strong> payments are processed through Razorpay
+            or Shopify checkout and their payment partners. We receive
             your order details, payment method and payment status. We do not
             see or store your card or UPI details.
           </span>
@@ -122,8 +122,8 @@ export default function PrivacyPage() {
         </li>
         <li>
           <span>
-            <strong>Shiprocket:</strong> provides our checkout and arranges
-            delivery, and receives your contact details, address and order.
+            <strong>Shiprocket:</strong> arranges delivery, and receives your
+            contact details, address and order.
           </span>
         </li>
         <li>
@@ -136,8 +136,8 @@ export default function PrivacyPage() {
         </li>
         <li>
           <span>
-            <strong>Payment partners:</strong> including Razorpay, which process
-            online payments.
+            <strong>Razorpay:</strong> runs our checkout and processes payments,
+            and receives your contact details, address and order.
           </span>
         </li>
         <li>
@@ -168,7 +168,7 @@ export default function PrivacyPage() {
       <p>
         We use cookies to remember your cart and to keep
         you signed in. Your browser also stores your PIN code and any discount
-        code you have claimed. Shopify and Shiprocket set cookies for checkout,
+        code you have claimed. Shopify and Razorpay set cookies for checkout,
         Shopify, Google and Meta set cookies for analytics and advertising, and
         Microsoft Clarity sets cookies for session recordings.
       </p>

@@ -11,14 +11,14 @@ import {
 /**
  * Loads Razorpay's Magic Checkout SDK.
  *
- * Renders nothing when the key is unset or `NEXT_PUBLIC_CHECKOUT_PROVIDER=fastrr`, so an
- * unconfigured environment carries none of this weight. `afterInteractive` for
- * the same reason as the Fastrr script: it must be ready by the time someone
- * taps "Buy now", and `lazyOnload` can land after that on an image-heavy page.
+ * Renders nothing when the key is unset, so an unconfigured environment carries
+ * none of this weight. `afterInteractive`, because it must be ready by the time
+ * someone taps "Buy now", and `lazyOnload` can land after that on an
+ * image-heavy page.
  *
  * `onLoad`, not `onReady`: it runs once, when this script has just defined
  * `window.Razorpay`. `onReady` also runs on every remount, by which time
- * Fastrr may have swapped in Razorpay's standard script.
+ * something may have swapped in Razorpay's standard script.
  */
 export function RazorpayScript() {
   if (!isRazorpayConfigured()) return null;

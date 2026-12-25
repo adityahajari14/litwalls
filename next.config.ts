@@ -9,8 +9,7 @@ const nextConfig: NextConfig = {
         headers: [
           // No other site may put these pages in a frame, so none can lay a
           // decoy over the cart or checkout buttons (clickjacking). Razorpay
-          // and Fastrr open their own frames inside our page, which this
-          // does not touch.
+          // opens its own frame inside our page, which this does not touch.
           { key: "X-Frame-Options", value: "SAMEORIGIN" },
           { key: "Content-Security-Policy", value: "frame-ancestors 'self'" },
           { key: "X-Content-Type-Options", value: "nosniff" },
