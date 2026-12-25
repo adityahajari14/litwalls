@@ -644,8 +644,12 @@ constructor. `razorpay-script.tsx` therefore keeps Magic's constructor aside
 codes from the Shopify cart by itself, so the codes Shopify marks applicable
 are passed in `prefill`:
 
-- One code → `prefill.coupon_code` with the Shopify code. Priced by Shopify's
-  rules, exactly what the cart shows.
+- One split bundle → `prefill.coupon_code` with the Shopify code, which is also
+  Razorpay's name for it.
+- One single poster bundle → `prefill.coupon_codes` with **Razorpay's** name
+  for it (below). Sent as its Shopify code, a coupon the shopper types at
+  checkout (LITFAM15) replaces the bundle instead of adding to it (seen
+  2026-12-25). By name the total can be a few paise over the cart's.
 - Two codes (a bundle plus the free gift; Shopify allows one buy-X-get-Y per
   order) → `prefill.coupon_codes` with **Razorpay's** coupon names. Razorpay
   names its copy of a Shopify discount after the discount's *title* in

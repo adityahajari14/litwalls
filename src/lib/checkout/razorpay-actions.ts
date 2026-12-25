@@ -77,12 +77,24 @@ const RAZORPAY_COUPON_NAMES: Record<string, string> = {
   [GIFT_CODE]: GIFT_CODE,
 };
 
+/** Razorpay's name back to our Shopify code; anything else comes back as it is. */
+function shopifyCode(razorpayCode: string): string {
+  const name = razorpayCode.toUpperCase();
+  const entry = Object.entries(RAZORPAY_COUPON_NAMES).find(([, value]) => value === name);
+  return entry ? entry[0] : razorpayCode;
+}
+
 /**
  * How the cart's codes are handed to the SDK. Verified in the live overlay
- * (2026-12-22):
+ * (2026-12-22, single poster bundles on their own 2026-12-25):
  *
- * - One code goes in `coupon_code` as the Shopify code. Razorpay prices it
- *   with Shopify's rules, to the paisa of what the cart shows.
+ * - A code Razorpay has under the same name (the split bundles) goes in
+ *   `coupon_code` when it is the only one.
+ * - A single poster bundle goes in `coupon_codes` under Razorpay's name even
+ *   when it is the only one. Sent as its Shopify code, Razorpay applies it
+ *   outside its own coupon engine, and a coupon the shopper then types
+ *   (LITFAM15) replaces the bundle instead of adding to it. By name the total
+ *   can be a few paise over the cart's, as with two codes below.
  * - Two codes (a bundle and the free gift; Shopify allows one buy-X-get-Y per
  *   order, so never more) go in `coupon_codes` under Razorpay's names. That
  *   list overrides `coupon_code`, and only finds coupons by Razorpay's
@@ -98,9 +110,11 @@ function couponPrefill(
   codes: string[],
 ): { coupon_code: string } | { coupon_codes: string[] } | null | undefined {
   if (codes.length === 0) return null;
-  // The gift always goes by name, even alone: `coupon_code` would hand its
-  // real code to the browser and show it to the customer.
-  if (codes.length === 1 && codes[0] !== GIFT_CODE) return { coupon_code: codes[0] };
+  // Everything in the map goes by name, even alone: the bundles so that a typed
+  // coupon can stack with them, the gift as it always has.
+  if (codes.length === 1 && !(codes[0].toUpperCase() in RAZORPAY_COUPON_NAMES)) {
+    return { coupon_code: codes[0] };
+  }
   if (codes.length > 3) return undefined; // Razorpay's stack limit is 3.
   return {
     coupon_codes: codes.map((code) => RAZORPAY_COUPON_NAMES[code.toUpperCase()] ?? code),
@@ -275,9 +289,12 @@ export async function completeRazorpayCheckout(response: {
     (completion.promotions ?? [])
       .map((promotion) => promotion.code)
       .filter(Boolean)
+      // Razorpay's order lists a coupon under the name it was applied by, so
+      // expect the same here (not yet seen on a completed order).
+      .map((code) => shopifyCode(code!))
       // The gift code is kept out of the browser, and this summary goes there
       // (and on to GA4) — so it is reported by its alias.
-      .map((code) => (code!.toUpperCase() === GIFT_CODE ? GIFT_DISCOUNT_ALIAS : code))
+      .map((code) => (code.toUpperCase() === GIFT_CODE ? GIFT_DISCOUNT_ALIAS : code))
       .join("+") || null;
 
   const purchase: PurchaseSummary = {
