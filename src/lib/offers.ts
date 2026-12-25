@@ -90,6 +90,24 @@ const RETIRED_BUNDLE_CODES = [
   "SPLITBUY2GET6FREE",
 ];
 
+/**
+ * How many bundles one order can have. Change this one line to switch:
+ *
+ * - "per-type": one single poster bundle plus one split set bundle.
+ * - "per-order": one bundle, whichever saves the customer more.
+ *
+ * Never more than one of the same type: Shopify would stack them (26 posters
+ * earned buy 6 get 12 AND buy 4 get 3), but Razorpay applies only one, so
+ * checkout charged more than the cart showed (found 2026-12-25).
+ */
+export const BUNDLE_LIMIT = "per-type" as "per-type" | "per-order";
+
+/** The same rule in words, wherever the offers are explained. */
+export const BUNDLE_LIMIT_NOTE =
+  BUNDLE_LIMIT === "per-type"
+    ? "One single poster bundle and one split set bundle per order."
+    : "One bundle discount per order.";
+
 /** Backward-compatible alias — existing components read BUNDLES for the
  *  single-poster ladder. */
 export const BUNDLES = SINGLE_BUNDLES;
@@ -348,18 +366,34 @@ export function qualifiesForGift(cart: Cart): boolean {
 }
 
 /**
- * The bundle Shopify has actually applied to this cart, if any.
+ * The bundles Shopify has actually applied to this cart: none, one, or one of
+ * each type (see BUNDLE_LIMIT).
  *
  * Read off `discountCodes[].applicable` — Shopify's verdict — not off how many
  * posters are in the basket.
  */
-export function appliedBundle(cart: Cart): Bundle | null {
-  for (const discount of cart.discountCodes) {
-    if (!discount.applicable) continue;
-    const bundle = ALL_BUNDLES.find((entry) => entry.code === discount.code);
-    if (bundle) return bundle;
-  }
-  return null;
+export function appliedBundles(cart: Cart): Bundle[] {
+  return cart.discountCodes.flatMap((discount) => {
+    const bundle = discount.applicable
+      ? ALL_BUNDLES.find((entry) => entry.code === discount.code)
+      : undefined;
+    return bundle ? [bundle] : [];
+  });
+}
+
+/**
+ * Whether the cart holds more bundle codes than BUNDLE_LIMIT allows: one built
+ * while bundles still stacked, or one whose last sync failed.
+ */
+export function hasExtraBundles(cart: Cart): boolean {
+  const held = (bundles: Bundle[]) =>
+    bundles.filter((bundle) =>
+      cart.discountCodes.some((discount) => discount.code === bundle.code),
+    ).length;
+
+  return BUNDLE_LIMIT === "per-type"
+    ? held(SINGLE_BUNDLES) > 1 || held(SPLIT_BUNDLES) > 1
+    : held(ALL_BUNDLES) > 1;
 }
 
 /** The cheapest thing on the site, for "from ₹X" copy. Re-exported so that
@@ -398,18 +432,26 @@ export function bundleQuantities(cart: Cart): {
   singleQuantity: number;
   splitQuantity: number;
 } {
-  let singleQuantity = 0;
-  let splitQuantity = 0;
+  const { single, split } = bundleUnitPrices(cart);
+  return { singleQuantity: single.length, splitQuantity: split.length };
+}
+
+/** The price of every unit on each ladder, cheapest first. */
+function bundleUnitPrices(cart: Cart): { single: number[]; split: number[] } {
+  const prices = { single: [] as number[], split: [] as number[] };
 
   for (const line of cart.lines.nodes) {
     if (isGiftLine(line)) continue;
 
     const ladder = bundleLadderFor(line.merchandise.product);
-    if (ladder === "split") splitQuantity += line.quantity;
-    if (ladder === "single") singleQuantity += line.quantity;
+    if (ladder !== "single" && ladder !== "split") continue;
+    const price = Number(line.merchandise.price.amount);
+    for (let unit = 0; unit < line.quantity; unit++) prices[ladder].push(price);
   }
 
-  return { singleQuantity, splitQuantity };
+  prices.single.sort((a, b) => a - b);
+  prices.split.sort((a, b) => a - b);
+  return prices;
 }
 
 /**
@@ -441,28 +483,34 @@ export function bundleForQuantity(
 }
 
 /**
- * Every discount code a cart currently earns.
+ * The bundles a cart could have, one list per bundle BUNDLE_LIMIT allows, each
+ * with the one that saves the customer most first.
  *
- * Deliberately returns codes rather than amounts: Shopify decides what a code
- * is worth and whether it applies at all. This only nominates candidates — see
- * syncCartDiscounts, which applies them and then trusts Shopify's verdict.
+ * The cart takes the first of each list; the rest are what syncCartDiscounts
+ * falls back to when Shopify refuses it, so a cart of ten where two posters
+ * fall outside the discount's collections still lands on buy-4 instead of
+ * being offered buy-5 alone and getting nothing.
  *
- * All claimable rungs are nominated, not just the top one. Shopify applies a
- * single buy-X-get-Y per order and picks the best that fits, so a cart of ten
- * where two posters fall outside the discount's collections still lands on
- * buy-4 instead of being offered buy-5 alone and getting nothing.
+ * What a bundle saves is worked out the way Shopify does it: the cheapest
+ * units are the free ones. It only decides the order here. The amount the
+ * customer sees is always Shopify's.
  */
-export function earnedDiscountCodes({
-  singleQuantity,
-  splitQuantity,
-}: {
-  singleQuantity: number;
-  splitQuantity: number;
-}): string[] {
-  return [
-    ...claimableBundles(SINGLE_BUNDLES, singleQuantity),
-    ...claimableBundles(SPLIT_BUNDLES, splitQuantity),
-  ].map((bundle) => bundle.code);
+export function bundleCandidates(cart: Cart): Bundle[][] {
+  const prices = bundleUnitPrices(cart);
+  const claimable = (bundles: Bundle[], units: number[]) =>
+    claimableBundles(bundles, units.length).map((bundle) => ({
+      bundle,
+      saves: units
+        .slice(0, bundleFreeCount(bundle))
+        .reduce((sum, price) => sum + price, 0),
+    }));
+
+  const single = claimable(SINGLE_BUNDLES, prices.single);
+  const split = claimable(SPLIT_BUNDLES, prices.split);
+
+  return (BUNDLE_LIMIT === "per-type" ? [single, split] : [[...single, ...split]]).map(
+    (list) => list.sort((a, b) => b.saves - a.saves).map(({ bundle }) => bundle),
+  );
 }
 
 /**

@@ -36,7 +36,8 @@ import { otherOptionsLabel, sizeChoices } from "@/lib/cart-sizes";
 import { CUSTOM_ART_ATTRIBUTE, CUSTOM_CROP_ATTRIBUTE } from "@/lib/custom-poster";
 import { formatMoney } from "@/lib/money";
 import {
-  appliedBundle,
+  appliedBundles,
+  BUNDLE_LIMIT,
   bundleForQuantity,
   bundleFreeCount,
   bundleQuantities,
@@ -104,8 +105,10 @@ function discountName(name: string) {
  * Whatever went wrong there, promising the next rung on top of it would only
  * compound it.
  *
- * Counted by `bundleQuantities`, the same function the server uses to choose
- * the codes, so what is promised here is what gets applied.
+ * Counted by `bundleQuantities`, the same count the server uses to choose the
+ * codes, so what is promised here is what gets applied. When an order can have
+ * only one bundle (BUNDLE_LIMIT), it stays with the type that has it: reaching
+ * a bundle of the other type would swap it, not add to it.
  *
  * Whichever ladder is closer to its next rung is the one worth naming; showing
  * both at once turns a single clear action into a decision.
@@ -113,7 +116,7 @@ function discountName(name: string) {
 function BundleNudge({ cart }: { cart: Cart }) {
   const { singleQuantity, splitQuantity } = bundleQuantities(cart);
 
-  const applied = appliedBundle(cart);
+  const applied = appliedBundles(cart);
 
   const candidates = [
     { ladder: SINGLE_BUNDLES, have: singleQuantity, unit: "poster" },
@@ -124,12 +127,15 @@ function BundleNudge({ cart }: { cart: Cart }) {
       bundle: nextBundle(entry.ladder, entry.have),
       // The rung this quantity should already be on, by our own count.
       reached: bundleForQuantity(entry.ladder, entry.have),
+      // The rung Shopify has it on.
+      applied: applied.find((bundle) => entry.ladder.includes(bundle)) ?? null,
     }))
     // Only ladders the cart has actually started: telling someone with four
     // posters that one split set earns two free is an upsell, not a nudge.
     .filter((entry) => entry.bundle !== null && entry.have > 0)
     // And only where Shopify agrees with that count so far.
-    .filter((entry) => entry.reached === null || applied !== null)
+    .filter((entry) => entry.reached === null || entry.applied !== null)
+    .filter((entry) => BUNDLE_LIMIT === "per-type" || applied.length === 0 || entry.applied !== null)
     .map((entry) => ({ ...entry, needed: entry.bundle!.total - entry.have }))
     .sort((a, b) => a.needed - b.needed);
 
@@ -142,7 +148,7 @@ function BundleNudge({ cart }: { cart: Cart }) {
   // What is being paid for now, against what the next rung charges for. If
   // the next rung charges for no more, everything still to add is free.
   const paidNow =
-    target.have - (target.reached ? bundleFreeCount(target.reached) : 0);
+    target.have - (target.applied ? bundleFreeCount(target.applied) : 0);
   const restAreFree = bundle.pay <= paidNow;
 
   return (
@@ -365,7 +371,7 @@ function CartContents() {
       setCheckoutError("We couldn't open checkout. Please try again.");
     }
   }
-  const bundle = cart ? appliedBundle(cart) : null;
+  const bundles = cart ? appliedBundles(cart) : [];
   const freeShipping = cart?.cost.subtotalAmount.currencyCode === "INR" && amountToFreeShipping(Number(cart.cost.subtotalAmount.amount)) === 0;
   const money = (amount: number) => formatMoney({ amount: String(amount), currencyCode: currency });
 
@@ -383,7 +389,7 @@ function CartContents() {
       <div className={styles.body}>
         {cart?.cost.subtotalAmount.currencyCode === "INR" ? <div className={styles.shipping}><FreeShippingBar subtotal={cart.cost.subtotalAmount} /></div> : null}
         {cart ? <div className={styles.rewardTargets}>
-          {bundle ? <p className={styles.appliedBundle}><CheckIcon className="size-4" aria-hidden="true" />{bundleLabel(bundle)} applied automatically.</p> : null}
+          {bundles.map((bundle) => <p key={bundle.code} className={styles.appliedBundle}><CheckIcon className="size-4" aria-hidden="true" />{bundleLabel(bundle)}{bundles.length > 1 ? (SPLIT_BUNDLES.includes(bundle) ? " on split sets," : " on posters,") : ""} applied automatically.</p>)}
           <BundleNudge cart={cart} />
           <GiftCard cart={cart} optionIds={giftOptionIds} />
         </div> : null}

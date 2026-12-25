@@ -14,6 +14,7 @@ import {
 import { orderCollectionCards } from "@/lib/collection-covers";
 import { formatMoney } from "@/lib/money";
 import {
+  BUNDLE_LIMIT_NOTE,
   bundleFreeCount,
   COD_FEE,
   FLAT_SHIPPING_FEE,
@@ -60,7 +61,7 @@ function offerLines(): string[] {
   return [
     `- Single posters, mix and match any design: ${single}.`,
     ...(split ? [`- Split-in-3 poster sets: ${split}.`] : []),
-    "- Bundle savings apply automatically in the cart; no code needed.",
+    `- Bundle savings apply automatically in the cart; no code needed. ${BUNDLE_LIMIT_NOTE}`,
   ];
 }
 

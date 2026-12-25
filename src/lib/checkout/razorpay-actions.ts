@@ -17,7 +17,7 @@ import {
   type MagicCartItem,
 } from "@/lib/checkout/razorpay-api";
 import { shopifyVariantId } from "@/lib/checkout/fastrr-cart";
-import { GIFT_DISCOUNT_ALIAS, giftNeedsPhotos } from "@/lib/offers";
+import { GIFT_DISCOUNT_ALIAS, giftNeedsPhotos, hasExtraBundles } from "@/lib/offers";
 import {
   artlessCustomLines,
   clearCartId,
@@ -94,9 +94,9 @@ function shopifyCode(razorpayCode: string): string {
  *   when it is the only one. Sent as its Shopify code, Razorpay applies it
  *   outside its own coupon engine, and a coupon the shopper then types
  *   (LITFAM15) replaces the bundle instead of adding to it. By name the total
- *   can be a few paise over the cart's, as with two codes below.
- * - Two codes (a bundle and the free gift; Shopify allows one buy-X-get-Y per
- *   order, so never more) go in `coupon_codes` under Razorpay's names. That
+ *   can be a few paise over the cart's, as with several codes below.
+ * - Several codes (a single poster bundle, a split set bundle and the free
+ *   gift; see BUNDLE_LIMIT in offers.ts, so never more than three) go in `coupon_codes` under Razorpay's names. That
  *   list overrides `coupon_code`, and only finds coupons by Razorpay's
  *   names. Razorpay's own engine prices it, and its buy-X-get-Y comes out a
  *   few paise under Shopify's (₹446.94 instead of ₹447 for 3 free ₹149
@@ -179,6 +179,10 @@ export async function createRazorpayCheckout(
     if (cart.lines.nodes.length === 0) return { ok: false, reason: "empty-cart" };
     if (Number(cart.cost.totalAmount.amount) <= 0) return { ok: false, reason: "zero-total" };
     if (artlessCustomLines(cart).length > 0) return { ok: false, reason: "custom-no-artwork" };
+
+    // Only when the sync above failed. Razorpay would drop the extra bundle and
+    // charge more than the cart shows.
+    if (hasExtraBundles(cart)) return { ok: false, reason: "extra-bundles" };
 
     const codes = cart.discountCodes
       .filter((discount) => discount.applicable)

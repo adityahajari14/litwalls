@@ -41,6 +41,7 @@ import {
   giftPhotos,
   GIFT_OPTIONS,
   giftLineAttributes,
+  hasExtraBundles,
   isGiftLine,
   qualifiesForGift,
   type GiftOption,
@@ -233,7 +234,8 @@ export async function removeItem(lineId: string): Promise<CartActionResult> {
  * gift it is no longer entitled to — one built before these guards existed,
  * or by any route around them. Such a cart is put right before the customer ever
  * sees it, rather than on whatever change they happen to make next. So is one
- * still holding a code typed in the cart before codes moved to checkout.
+ * still holding a code typed in the cart before codes moved to checkout, or
+ * more bundles than one order can have.
  */
 export async function fetchCart() {
   try {
@@ -247,7 +249,12 @@ export async function fetchCart() {
     const typedCode = cart.discountCodes.some(
       (discount) => !managed.has(discount.code),
     );
-    if (artlessCustomLines(cart).length === 0 && !giftWrong && !typedCode) {
+    if (
+      artlessCustomLines(cart).length === 0 &&
+      !giftWrong &&
+      !typedCode &&
+      !hasExtraBundles(cart)
+    ) {
       return cartForBrowser(cart);
     }
 

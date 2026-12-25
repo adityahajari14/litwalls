@@ -390,11 +390,12 @@ adding products or collections needs no script, see "New products" below.
 
 ### The one rule that shapes everything
 
-**Shopify applies only one buy-X-get-Y discount per order.** Verified against
-the live store: two BXGY discounts never both apply — not as two codes, not as
-a code plus an automatic discount, and regardless of `combinesWith`. Every
-bundle is a BXGY, so the free gift is deliberately *not* a discount: it is a ₹0
-product (see "The free gift"), which is why it stacks with a bundle.
+**One single poster bundle plus one split set bundle per order.** The site keeps
+to this itself (`BUNDLE_LIMIT` in `offers.ts`; `"per-order"` makes it one
+bundle in total): `syncCartDiscounts` puts only the bundle that saves the most
+on the cart. Shopify would stack every bundle code it is given (26 posters got
+buy 6 get 12 *and* buy 4 get 3), but Razorpay applies only one per poster type,
+so checkout charged more than the cart showed (found 2026-12-25).
 
 An order-level discount is a different class and *does* stack — but the site
 never applies one itself. There are none live: `LIT100` was retired on
@@ -416,8 +417,8 @@ around:
   not its `pay` count — `claimableBundles` in `offers.ts` — and the cart
   nudge counts down to the full set.
 - **It is all or nothing.** Six posters with `BUY5GET5FREE` is not "one
-  free"; it is inapplicable until there are ten. Every claimable rung is
-  put on the cart and Shopify applies the best one that fits.
+  free"; it is inapplicable until there are ten. The best claimable rung is
+  put on the cart, and the next best if Shopify refuses it.
 
 ### What to create
 
@@ -650,8 +651,8 @@ are passed in `prefill`:
   for it (below). Sent as its Shopify code, a coupon the shopper types at
   checkout (LITFAM15) replaces the bundle instead of adding to it (seen
   2026-12-25). By name the total can be a few paise over the cart's.
-- Two codes (a bundle plus the free gift; Shopify allows one buy-X-get-Y per
-  order) → `prefill.coupon_codes` with **Razorpay's** coupon names. Razorpay
+- Several codes (a single poster bundle, a split bundle, the free gift; at most
+  three, see `BUNDLE_LIMIT`) → `prefill.coupon_codes` with **Razorpay's** coupon names. Razorpay
   names its copy of a Shopify discount after the discount's *title* in
   capitals, so `BUY4GET3FREE` is `BUY 4 GET 3 FREE (SINGLE POSTERS)`
   (`RAZORPAY_COUPON_NAMES` in `razorpay-actions.ts`; update it if a title
@@ -661,7 +662,9 @@ are passed in `prefill`:
 - For that to work, in Razorpay → Magic → Coupons: "Enable coupons" and "Let
   users combine coupons" are on (stack limit 3, auto-apply off, all coupons
   hidden from the list); every buy-X-get-Y coupon combines with product and
-  shipping coupons, and the gift coupon with everything. Shopify-synced coupons
+  shipping coupons, and the gift coupon with everything. All six bundle coupons
+  also need "Buy X Get Y" combining on, or a single poster bundle and a split
+  bundle will not both apply. Shopify-synced coupons
   throw a null error on save in Razorpay's editor: tick and untick a
   "Restricted Payment Methods" entry first (and for the gift, re-pick its two
   products under Discount Details).

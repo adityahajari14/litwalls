@@ -13,9 +13,8 @@ import {
   UPDATE_CART_LINES,
 } from "@/lib/shopify/queries";
 import {
-  bundleQuantities,
+  bundleCandidates,
   DEFAULT_GIFT_OPTION,
-  earnedDiscountCodes,
   GIFT_CHOICE_COOKIE,
   GIFT_DECLINED_COOKIE,
   GIFT_OPTIONS,
@@ -320,45 +319,68 @@ export async function updateCartAttributes(
  * moment the seventh poster goes in, and steps back down if the customer
  * removes one. The customer never types a code.
  *
- * Two rules this must not break:
+ * Three rules this must not break:
  *
  * 1. **Shopify decides.** This nominates codes; whether one is worth anything
  *    is Shopify's call, reported back on `discountCodes[].applicable`. A code
  *    that doesn't exist, or whose collections don't cover what is in the cart,
- *    comes back inapplicable and the cart is unchanged. The UI reads that flag
- *    rather than assuming the discount landed.
+ *    comes back inapplicable, and the next best bundle is tried instead. The
+ *    UI reads that flag rather than assuming the discount landed.
  *
- * 2. **The cart holds only the codes this system owns.** Coupon codes
+ * 2. **Never more bundles than BUNDLE_LIMIT.** Shopify would stack every code
+ *    it is given, and Razorpay would not, so only the best one goes on.
+ *
+ * 3. **The cart holds only the codes this system owns.** Coupon codes
  *    (order-level codes) are entered at checkout, not in the cart, so any
  *    other code found on the cart is dropped here. One left on would travel
  *    to Fastrr inside the fixed discount, where the shopper could not remove
  *    it, and would block Fastrr's own coupons (see fastrr-cart.ts).
  */
 export async function syncCartDiscounts(cart: Cart): Promise<Cart> {
-  const earned = earnedDiscountCodes(bundleQuantities(cart));
+  const lists = bundleCandidates(cart);
+  const picks = lists.map(() => 0);
 
   // The gift's code rides along with the gift line. enforceGift decides
   // whether that line may be there at all.
-  if (cart.lines.nodes.some(isGiftLine)) earned.push(GIFT_CODE);
-
-  const next = earned;
-  const current = cart.discountCodes.map((discount) => discount.code);
-
-  // Shopify replaces the whole list on every call, so skip the round trip when
-  // nothing would change. Order matters for the comparison, not to Shopify.
-  const unchanged =
-    next.length === current.length &&
-    next.every((code, index) => code === current[index]);
-  if (unchanged) return cart;
+  const gift = cart.lines.nodes.some(isGiftLine) ? [GIFT_CODE] : [];
 
   try {
-    return await updateCartDiscounts(cart.id, next);
+    // Nearly always one pass. Each further one moves past a refused bundle, so
+    // it ends when the lists do.
+    for (;;) {
+      const chosen = lists.map((list, i) => list[picks[i]]?.code);
+      cart = await setDiscountCodes(cart, [
+        ...chosen.filter((code) => code !== undefined),
+        ...gift,
+      ]);
+
+      const applicable = new Set(
+        cart.discountCodes.filter((d) => d.applicable).map((d) => d.code),
+      );
+      const refused = chosen.map((code) => code !== undefined && !applicable.has(code));
+      if (!refused.includes(true)) return cart;
+      refused.forEach((isRefused, i) => {
+        if (isRefused) picks[i]++;
+      });
+    }
   } catch {
     // A discount failure must never cost someone their cart. Return the cart
     // as it stands and let them check out at full price rather than showing
     // an error on an action they didn't take.
     return cart;
   }
+}
+
+/**
+ * Shopify replaces the whole list on every call, so skip the round trip when
+ * nothing would change. Order matters for the comparison, not to Shopify.
+ */
+async function setDiscountCodes(cart: Cart, codes: string[]): Promise<Cart> {
+  const current = cart.discountCodes.map((discount) => discount.code);
+  const unchanged =
+    codes.length === current.length &&
+    codes.every((code, index) => code === current[index]);
+  return unchanged ? cart : updateCartDiscounts(cart.id, codes);
 }
 
 

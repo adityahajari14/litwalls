@@ -74,6 +74,8 @@ const REASONS: Record<string, string> = {
     "has not yet linked this Shopify store to the Razorpay account for headless checkout.",
   "multiple-codes":
     "The cart holds more Shopify codes than Razorpay can stack (3), so Fastrr takes it.",
+  "extra-bundles":
+    "The cart still holds more bundle codes than one order can have, which Razorpay would not all apply, so Fastrr takes it.",
   "sdk-not-loaded": "Razorpay's Magic Checkout script has not loaded, so Fastrr takes it.",
   "empty-cart": "Cart is empty.",
   "zero-total": "Cart total is ₹0 — there is no payment for Fastrr to take.",
