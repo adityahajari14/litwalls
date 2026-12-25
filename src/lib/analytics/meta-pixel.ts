@@ -2,6 +2,7 @@
 
 import { isMetaPixelConfigured } from "@/lib/analytics/meta-config";
 import type { PurchaseSummary } from "@/lib/analytics/purchase";
+import { createReadyQueue } from "@/lib/analytics/when-ready";
 import type {
   Cart,
   CartLine,
@@ -14,17 +15,19 @@ declare global {
   interface Window {
     /**
      * Installed by the base pixel script (components/analytics/meta-pixel.tsx).
-     * The base code itself defines a queueing stub before fbevents.js has
-     * loaded, so calling this immediately after mount is always safe — calls
-     * queue and replay once the real script arrives.
+     * The base code defines a queueing stub before fbevents.js has loaded, but
+     * the stub itself can arrive after a component's mount effect. Call it
+     * through fbq() below, which waits for it.
      */
     fbq?: (...args: unknown[]) => void;
   }
 }
 
+const whenPixelReady = createReadyQueue(() => typeof window.fbq === "function");
+
 function fbq(...args: unknown[]) {
   if (!isMetaPixelConfigured()) return;
-  window.fbq?.(...args);
+  whenPixelReady(() => window.fbq?.(...args));
 }
 
 /**

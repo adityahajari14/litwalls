@@ -2,6 +2,7 @@
 
 import { isGoogleAnalyticsConfigured } from "@/lib/analytics/google-config";
 import type { PurchaseSummary } from "@/lib/analytics/purchase";
+import { createReadyQueue } from "@/lib/analytics/when-ready";
 import type { Cart, CartLine, Product, ProductVariant } from "@/lib/shopify/types";
 
 declare global {
@@ -9,18 +10,20 @@ declare global {
     dataLayer?: unknown[];
     /**
      * Installed by the base gtag.js snippet
-     * (components/analytics/google-analytics.tsx). That snippet defines a
-     * synchronous stub which pushes onto dataLayer before gtag/js.js has
-     * loaded, so calling this immediately after mount is always safe — calls
-     * queue and replay once the real script arrives.
+     * (components/analytics/google-analytics.tsx). That snippet defines a stub
+     * which pushes onto dataLayer before gtag/js has loaded, but the stub
+     * itself can arrive after a component's mount effect. Call it through
+     * whenGtagReady, which waits for it.
      */
     gtag?: (...args: unknown[]) => void;
   }
 }
 
+export const whenGtagReady = createReadyQueue(() => typeof window.gtag === "function");
+
 function gtag(...args: unknown[]) {
   if (!isGoogleAnalyticsConfigured()) return;
-  window.gtag?.(...args);
+  whenGtagReady(() => window.gtag?.(...args));
 }
 
 /**

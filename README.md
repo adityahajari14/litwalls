@@ -175,7 +175,7 @@ three pieces of it:
 | `src/lib/analytics/config.ts` | Reads the four `NEXT_PUBLIC_` vars. `isConfigured()` gates every event, so a missing var degrades to silence rather than a crash. |
 | `src/components/analytics/shopify-analytics.tsx` | Mounted once in the root layout. `useShopifyCookies` keeps the `_shopify_y`/`_shopify_s` cookies alive; a `usePathname` effect fires `PAGE_VIEW_2` per navigation. (Not `PAGE_VIEW`: that one also emits a product/collection "rendered" event from the page type, which double-counted every product and collection page alongside the explicit views below.) |
 | `src/lib/analytics/shopify.ts` | `PRODUCT_VIEW` (PDP), `COLLECTION_VIEW`, `SEARCH_VIEW`, and `ADD_TO_CART`, after the mutation succeeds and carrying Shopify's real cart id. Sent from `<AddToCart>`, `<ProductCard>`, the custom upload form, the cart drawer's "+" and Buy again (`trackCartLinesAdd`). The automatic free gift is not a customer add and is not counted. |
-| `src/lib/shopify/cart.ts` | Every cart mutation sends the shopper's visitor ids the way Hydrogen's own cart does: `Shopify-Storefront-Id`, `Shopify-Storefront-Y` / `X-Shopify-UniqueToken` (from `_shopify_y`) and `Shopify-Storefront-S` / `X-Shopify-VisitToken` (from `_shopify_s`). Without them Shopify can't join a cart to a session, and "Added to cart" in Admin stays at zero. Only cart calls send them: the cached catalogue reads must not vary per visitor. |
+| `src/lib/shopify/cart.ts` | Every cart mutation sends the shopper's visitor ids the way Hydrogen's own cart does: `Shopify-Storefront-Id`, `Shopify-Storefront-Y` / `X-Shopify-UniqueToken` (from `_shopify_y`) and `Shopify-Storefront-S` / `X-Shopify-VisitToken` (from `_shopify_s`). Without them Shopify most likely can't join a cart to a session: "Added to cart" in Admin was zero until these were sent. Only cart calls send them: the cached catalogue reads must not vary per visitor. |
 
 **Checkout funnel steps are not Shopify's to see.** Checkout runs on Razorpay
 Magic Checkout (Fastrr as the fallback), not Shopify's checkout, so Shopify
@@ -240,6 +240,13 @@ real reviews, and product cards show no star rating. Wire it to a reviews app
 ratings.
 
 ## Meta Pixel & Google Analytics
+
+> **Always send events through `fbq()` / `gtag()` in `meta-pixel.ts` and
+> `google-analytics.ts`, never `window.fbq?.()` directly.** On a full page load
+> a component can mount before the base script has defined those globals, and
+> the optional call then does nothing. That lost the browser's Purchase (Meta
+> and GA4) on every Magic Checkout order until 2026-12-25. The helpers hold
+> calls until the script is there (`when-ready.ts`).
 
 Same problem as Shopify analytics, same shape of fix: a headless storefront
 loads no marketing tags for free, so the Meta Pixel and GA4 are installed by

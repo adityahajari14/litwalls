@@ -4,6 +4,7 @@ import {
   GA_MEASUREMENT_ID,
   isGoogleAnalyticsConfigured,
 } from "@/lib/analytics/google-config";
+import { whenGtagReady } from "@/lib/analytics/google-analytics";
 
 /**
  * Cross-domain stitching for GA4.
@@ -33,13 +34,15 @@ let sessionId: string | null = null;
 export function primeGaLinker() {
   if (!isGoogleAnalyticsConfigured() || typeof window === "undefined") return;
 
-  window.gtag?.("get", GA_MEASUREMENT_ID, "client_id", (value: unknown) => {
-    if (typeof value === "string") clientId = value;
-  });
-  window.gtag?.("get", GA_MEASUREMENT_ID, "session_id", (value: unknown) => {
-    if (typeof value === "string" || typeof value === "number") {
-      sessionId = String(value);
-    }
+  whenGtagReady(() => {
+    window.gtag?.("get", GA_MEASUREMENT_ID, "client_id", (value: unknown) => {
+      if (typeof value === "string") clientId = value;
+    });
+    window.gtag?.("get", GA_MEASUREMENT_ID, "session_id", (value: unknown) => {
+      if (typeof value === "string" || typeof value === "number") {
+        sessionId = String(value);
+      }
+    });
   });
 }
 
