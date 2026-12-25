@@ -169,6 +169,8 @@ const CART = /* GraphQL */ `
               id
               handle
               title
+              # The brand Shopify's add-to-cart analytics event asks for.
+              vendor
               # The other sizes, so the cart can offer a size change.
               variants(first: 50) {
                 nodes {

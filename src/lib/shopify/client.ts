@@ -26,6 +26,12 @@ type RequestOptions = {
    */
   revalidate?: number;
   tags?: string[];
+  /**
+   * Extra request headers. Only cart calls pass any (the shopper's Shopify
+   * visitor ids, see cart.ts); cached catalogue reads must not, or each
+   * visitor would get a cache entry of their own.
+   */
+  headers?: Record<string, string>;
 };
 
 /** Catalogue prose written in Shopify, as opposed to ids, titles or user input. */
@@ -44,7 +50,7 @@ function withoutLongDashes(key: string, value: unknown) {
 
 export async function storefront<T>(
   query: string,
-  { variables, revalidate, tags }: RequestOptions = {},
+  { variables, revalidate, tags, headers }: RequestOptions = {},
 ): Promise<T> {
   const { endpoint, accessToken } = storefrontConfig();
 
@@ -53,6 +59,7 @@ export async function storefront<T>(
     headers: {
       "Content-Type": "application/json",
       "X-Shopify-Storefront-Access-Token": accessToken,
+      ...headers,
     },
     body: JSON.stringify({ query, variables }),
     ...(revalidate === undefined

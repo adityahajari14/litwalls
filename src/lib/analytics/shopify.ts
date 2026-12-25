@@ -21,7 +21,13 @@ import {
   isConfigured,
   logAnalyticsError,
 } from "@/lib/analytics/config";
-import type { Cart, Collection, Product, ProductVariant } from "@/lib/shopify/types";
+import type {
+  Cart,
+  CartLine,
+  Collection,
+  Product,
+  ProductVariant,
+} from "@/lib/shopify/types";
 
 type CurrencyCode = ShopifyPageViewPayload["currency"];
 
@@ -153,6 +159,46 @@ export function trackAddToCart(
     cartId: cart.id,
     totalValue: Number(price.amount) * quantity,
     products: [toAnalyticsProduct(product, variant, quantity)],
+  };
+
+  sendShopifyAnalytics(
+    { eventName: AnalyticsEventName.ADD_TO_CART, payload },
+    SHOP_DOMAIN,
+  ).catch(logAnalyticsError);
+}
+
+/**
+ * Add to cart from a line already in the cart: the drawer's "+" and Buy
+ * again, where there is no product page object to hand, only cart lines.
+ */
+export function trackCartLinesAdd(
+  cart: Cart,
+  added: { line: CartLine; quantity: number }[],
+) {
+  if (!isConfigured()) return;
+
+  const entries = added.filter((entry) => entry.quantity > 0);
+  if (entries.length === 0) return;
+
+  const currency = entries[0].line.merchandise.price.currencyCode;
+  const products: ShopifyAnalyticsProduct[] = entries.map(({ line, quantity }) => ({
+    productGid: line.merchandise.product.id,
+    variantGid: line.merchandise.id,
+    name: line.merchandise.product.title,
+    brand: line.merchandise.product.vendor,
+    variantName: line.merchandise.title,
+    price: line.merchandise.price.amount,
+    quantity,
+  }));
+
+  const payload: ShopifyAddToCartPayload = {
+    ...basePayload(currency),
+    cartId: cart.id,
+    totalValue: entries.reduce(
+      (sum, { line, quantity }) => sum + Number(line.merchandise.price.amount) * quantity,
+      0,
+    ),
+    products,
   };
 
   sendShopifyAnalytics(

@@ -590,6 +590,8 @@ export type BuyAgainResult =
       ok: true;
       /** Posters put back in the cart, counting copies. */
       added: number;
+      /** Each variant put back and how many, for add-to-cart analytics. */
+      lines: { merchandiseId: string; quantity: number }[];
       /** What couldn't come back, by title, and why. */
       skipped: { title: string; reason: "custom" | "unavailable" }[];
     }
@@ -662,6 +664,10 @@ export async function buyAgain(orderPathId: string): Promise<BuyAgainResult> {
     return {
       ok: true,
       added: lines.reduce((sum, line) => sum + (line.quantity ?? 1), 0),
+      lines: lines.map((line) => ({
+        merchandiseId: line.merchandiseId,
+        quantity: line.quantity ?? 1,
+      })),
       skipped,
     };
   } catch (error) {

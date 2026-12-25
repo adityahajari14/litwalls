@@ -3,7 +3,11 @@
 import { useState, useTransition } from "react";
 
 import { useCart } from "@/components/cart/cart-provider";
+import { trackGaCartLineChange } from "@/lib/analytics/google-analytics";
+import { trackMetaCartLineAdd } from "@/lib/analytics/meta-pixel";
+import { trackCartLinesAdd } from "@/lib/analytics/shopify";
 import { cn } from "@/lib/cn";
+import { isGiftLine } from "@/lib/offers";
 import { buyAgain } from "@/lib/shopify/actions";
 
 /**
@@ -43,7 +47,21 @@ export function BuyAgainButton({
         setMessage({ text: result.message, error: true });
         return;
       }
-      await refresh();
+      const cart = await refresh();
+      if (cart) {
+        // Lines already in the cart only gain the copies added here.
+        const added = result.lines.flatMap(({ merchandiseId, quantity }) => {
+          const line = cart.lines.nodes.find(
+            (node) => node.merchandise.id === merchandiseId && !isGiftLine(node),
+          );
+          return line ? [{ line, quantity }] : [];
+        });
+        trackCartLinesAdd(cart, added);
+        for (const { line, quantity } of added) {
+          trackMetaCartLineAdd(line, quantity);
+          trackGaCartLineChange(line, quantity);
+        }
+      }
       open();
       setMessage(
         notes.length > 0

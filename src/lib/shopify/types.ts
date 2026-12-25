@@ -122,6 +122,7 @@ export type CartLine = {
       id: string;
       handle: string;
       title: string;
+      vendor: string;
       /** Every variant, for changing a line's size in the cart (cart-sizes.ts). */
       variants: { nodes: CartVariant[] };
       /** Carried so the cart can tell split-in-3 sets from single posters. */

@@ -27,6 +27,7 @@ import { Overlay } from "@/components/ui/overlay";
 import { startCheckout } from "@/lib/checkout/start-checkout";
 import { trackGaCartLineChange, trackGaViewCart } from "@/lib/analytics/google-analytics";
 import { trackMetaCartLineAdd } from "@/lib/analytics/meta-pixel";
+import { trackCartLinesAdd } from "@/lib/analytics/shopify";
 import { cn } from "@/lib/cn";
 import { REPLACEMENT_WINDOW_DAYS } from "@/lib/company";
 import { PincodeCheck } from "@/components/product/pincode-check";
@@ -180,12 +181,15 @@ function LineItem({ line, amount, index, photosOpen = false, setPhotosOpen }: {
     startTransition(async () => {
       try {
         const result = await run();
+        const counted = result.ok && change !== 0 && !isGiftLine(line);
         if (!result.ok) setError(result.message);
-        else if (change !== 0 && !isGiftLine(line)) {
+        else if (counted) {
           trackGaCartLineChange(line, change);
           if (change > 0) trackMetaCartLineAdd(line, change);
         }
-        await refresh();
+        const cart = await refresh();
+        // After the refresh, so Shopify's event carries the real cart id.
+        if (counted && change > 0 && cart) trackCartLinesAdd(cart, [{ line, quantity: change }]);
       } catch {
         setError("We couldn't update this item. Please try again.");
       }

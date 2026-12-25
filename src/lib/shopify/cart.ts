@@ -189,6 +189,40 @@ export async function getCart(): Promise<Cart | null> {
 }
 
 /**
+ * The shopper's Shopify visitor ids, sent with every cart change the way
+ * Hydrogen's own cart does. Shopify's analytics joins a cart to a session
+ * through these: without them every cart looks like it came from nobody, so
+ * "Added to cart" in Shopify's reports stays at zero however many carts
+ * there are. The ids live in the _shopify_y / _shopify_s cookies that
+ * ShopifyAnalytics keeps alive on litwalls.in.
+ *
+ * A request with no visitor (a webhook) simply sends none.
+ */
+async function visitorHeaders(): Promise<Record<string, string>> {
+  const headers: Record<string, string> = {};
+  const storefrontId = process.env.NEXT_PUBLIC_SHOPIFY_STOREFRONT_ID;
+  if (storefrontId) headers["Shopify-Storefront-Id"] = storefrontId;
+
+  try {
+    const store = await cookies();
+    const uniqueToken = store.get("_shopify_y")?.value;
+    const visitToken = store.get("_shopify_s")?.value;
+    if (uniqueToken) {
+      headers["Shopify-Storefront-Y"] = uniqueToken;
+      headers["X-Shopify-UniqueToken"] = uniqueToken;
+    }
+    if (visitToken) {
+      headers["Shopify-Storefront-S"] = visitToken;
+      headers["X-Shopify-VisitToken"] = visitToken;
+    }
+  } catch {
+    // Outside a request there are no cookies to read; the cart works without.
+  }
+
+  return headers;
+}
+
+/**
  * Reads a cart by id rather than from the visitor's cookie — for the Fastrr
  * order webhook, which runs with no visitor and so no cookie.
  */
@@ -203,7 +237,7 @@ export async function getCartById(id: string): Promise<Cart | null> {
 export async function createCart(lines: CartLineInput[] = []): Promise<Cart> {
   const data = await storefront<{ cartCreate: CartMutationPayload }>(
     CREATE_CART,
-    { variables: { lines } },
+    { variables: { lines }, headers: await visitorHeaders() },
   );
 
   return unwrap(data.cartCreate);
@@ -215,7 +249,7 @@ export async function addCartLines(
 ): Promise<Cart> {
   const data = await storefront<{ cartLinesAdd: CartMutationPayload }>(
     ADD_CART_LINES,
-    { variables: { cartId, lines } },
+    { variables: { cartId, lines }, headers: await visitorHeaders() },
   );
 
   return unwrap(data.cartLinesAdd);
@@ -232,7 +266,7 @@ export async function updateCartLines(
 ): Promise<Cart> {
   const data = await storefront<{ cartLinesUpdate: CartMutationPayload }>(
     UPDATE_CART_LINES,
-    { variables: { cartId, lines } },
+    { variables: { cartId, lines }, headers: await visitorHeaders() },
   );
 
   return unwrap(data.cartLinesUpdate);
@@ -244,7 +278,7 @@ export async function removeCartLines(
 ): Promise<Cart> {
   const data = await storefront<{ cartLinesRemove: CartMutationPayload }>(
     REMOVE_CART_LINES,
-    { variables: { cartId, lineIds } },
+    { variables: { cartId, lineIds }, headers: await visitorHeaders() },
   );
 
   return unwrap(data.cartLinesRemove);
@@ -257,7 +291,10 @@ export async function updateCartDiscounts(
 ): Promise<Cart> {
   const data = await storefront<{
     cartDiscountCodesUpdate: CartMutationPayload;
-  }>(UPDATE_CART_DISCOUNTS, { variables: { cartId, discountCodes } });
+  }>(UPDATE_CART_DISCOUNTS, {
+    variables: { cartId, discountCodes },
+    headers: await visitorHeaders(),
+  });
 
   return unwrap(data.cartDiscountCodesUpdate);
 }
@@ -268,7 +305,10 @@ export async function updateCartAttributes(
 ): Promise<Cart> {
   const data = await storefront<{
     cartAttributesUpdate: CartMutationPayload;
-  }>(UPDATE_CART_ATTRIBUTES, { variables: { cartId, attributes } });
+  }>(UPDATE_CART_ATTRIBUTES, {
+    variables: { cartId, attributes },
+    headers: await visitorHeaders(),
+  });
 
   return unwrap(data.cartAttributesUpdate);
 }

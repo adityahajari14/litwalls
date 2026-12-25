@@ -42,8 +42,10 @@ function pageTypeFor(pathname: string): string {
  * _shopify_y / _shopify_s cookies alive so the session survives the hop to
  * checkout. Renders nothing.
  *
- * The product page also fires a PRODUCT_VIEW; both are expected on a PDP and
- * populate different Shopify reports.
+ * PAGE_VIEW_2, not PAGE_VIEW: the older event also sends a product or
+ * collection "rendered" event from the page type, and product-view.tsx /
+ * collection-view.tsx already send those with the real product data, so
+ * every product and collection page was being counted twice.
  */
 export function ShopifyAnalytics() {
   const pathname = usePathname();
@@ -82,7 +84,7 @@ export function ShopifyAnalytics() {
     };
 
     sendShopifyAnalytics(
-      { eventName: AnalyticsEventName.PAGE_VIEW, payload },
+      { eventName: AnalyticsEventName.PAGE_VIEW_2, payload },
       SHOP_DOMAIN,
     ).catch(logAnalyticsError);
   }, [pathname, search]);
