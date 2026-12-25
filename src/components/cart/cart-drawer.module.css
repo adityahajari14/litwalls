@@ -110,6 +110,7 @@
 .offerApply:disabled { opacity: 0.5; }
 .error { margin-top: 6px; color: var(--color-brand-700); font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
 .summary { flex-shrink: 0; padding: 20px 24px max(20px, env(safe-area-inset-bottom)); border-top: 1px solid var(--color-ink-200); background: white; box-shadow: 0 -8px 24px -20px rgb(17 16 16 / 18%); }
+.saved, .phoneDetails { display: none; }
 .breakdown { display: grid; gap: 7px; padding-bottom: 14px; margin-bottom: 14px; border-bottom: 1px solid var(--color-ink-100); font-size: 12px; color: var(--color-ink-600); }
 .breakdown > div { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; }
 .savings { color: var(--color-success); }
@@ -132,16 +133,41 @@
 .panel summary::-webkit-details-marker { display: none; }
 
 @media (max-width: 639px) {
-  .header { padding: 16px 20px; }
-  .heading h2 { font-size: 30px; }
-  .shipping { padding: 16px 20px; }
-  .rewardTargets { padding-inline: 20px; }
+  .header { padding: 6px 12px 6px 20px; }
+  .heading h2 { font-size: 27px; }
+  .shipping { padding: 10px 20px 0; border-bottom: 0; }
+  .rewardTargets { gap: 8px; padding: 8px 20px 12px; }
+  .appliedBundle { gap: 8px; line-height: 1.5; }
+  /* An offer is one line and its bar: the sentence already says what the title
+     and the count do. */
+  .rewardCard { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 8px; padding: 9px 12px 10px; }
+  .rewardHeading h3 > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .rewardCount { display: none; }
+  .rewardDescription { margin-top: 0; font-size: 12px; line-height: 1.5; }
+  .rewardTrack { grid-column: 1 / -1; height: 3px; margin-top: 8px; }
+  .giftChoices { grid-column: 1 / -1; margin-top: 10px; }
+  /* Until the gift is earned the choice changes nothing yet. */
+  .giftChoices[data-locked] { display: none; }
+  .rewardCard > .error { grid-column: 1 / -1; }
   .items { padding-inline: 20px; }
-  .line { gap: 12px; padding-block: 20px; }
+  .line { gap: 12px; padding-block: 16px; }
+  .lineOptions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+  .lineOptions .sizeRow { margin-top: 0; }
+  .sizeField > span:first-child { display: none; }
+  .sizeSelect { gap: 5px; padding-inline: 8px 7px; }
   .thumbnail { width: 72px; height: 96px; }
   .itemTitle { font-size: 13px; }
   .extras { padding: 4px 20px 20px; }
-  .summary { padding: 16px 20px max(16px, env(safe-area-inset-bottom)); }
+  /* One row, so the posters stay in view. The rest is in .phoneDetails. */
+  .summary { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 18px; padding: 10px 20px max(10px, env(safe-area-inset-bottom)); }
+  .summary > .breakdown, .summary > .totalNote, .summary > .reassurance { display: none; }
+  .giftPrompt, .summary > .error { grid-column: 1 / -1; order: -1; margin: 0 0 10px; }
+  .total { flex-direction: column; gap: 0; font-size: 12px; line-height: 1.4; }
+  .total strong { font-size: 22px; line-height: 1.2; }
+  .saved { display: inline; margin-left: 6px; color: var(--color-success); font-size: 11px; font-style: normal; }
+  .checkout { min-height: 48px; margin-top: 0; padding: 12px 16px; }
+  .phoneDetails { display: block; padding: 16px 20px 20px; border-top: 1px solid var(--color-ink-100); }
+  .phoneDetails .breakdown { padding-bottom: 12px; margin-bottom: 10px; }
   .quantity button { width: 34px; height: 36px; }
 }
 @media (max-width: 359px) {
@@ -149,12 +175,11 @@
   .items { padding-inline: 16px; }
   .thumbnail { width: 60px; height: 84px; }
   .line { gap: 10px; }
-  .extras, .summary, .rewardTargets { padding-inline: 16px; }
-  .rewardHeading { gap: 6px; }
-  .rewardHeading h3 { font-size: 11px; gap: 5px; }
-  .rewardCount { font-size: 10px; }
+  .extras, .summary, .rewardTargets, .phoneDetails { padding-inline: 16px; }
+  .summary { column-gap: 12px; }
 }
-@media (max-height: 600px) {
+/* Short and wide: the full bar would leave no room. On a phone it is one row. */
+@media (max-height: 600px) and (min-width: 640px) {
   .panel { overflow-y: auto; overscroll-behavior: contain; }
   .header { position: sticky; top: 0; z-index: 1; padding-block: 10px; }
   .body { overflow: visible; flex: none; }

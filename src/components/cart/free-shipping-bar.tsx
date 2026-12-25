@@ -58,7 +58,8 @@ export function FreeShippingBar({ subtotal }: { subtotal: Money }) {
         aria-valuenow={Math.min(amount, FREE_SHIPPING_THRESHOLD)}
         aria-label="Progress toward free shipping"
         aria-valuetext={unlocked ? "Free delivery unlocked" : `${remainingMoney} away from free delivery`}
-        className="mt-2.5 h-1 w-full overflow-hidden rounded-full bg-ink-100"
+        // A full bar says nothing the line above doesn't, and a phone needs the room.
+        className={`mt-2.5 h-1 w-full overflow-hidden rounded-full bg-ink-100 ${unlocked ? "max-sm:hidden" : ""}`}
       >
         <div
           className={`h-full rounded-full transition-[width] duration-500 ease-out-soft ${

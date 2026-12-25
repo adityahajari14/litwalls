@@ -677,7 +677,8 @@ are passed in `prefill`:
   can land a few paise off Shopify's (₹894.06 instead of ₹894 for 9 × ₹149 +
   gift). Split bundles + gift came out exact.
 - For that to work, in Razorpay → Magic → Coupons: "Enable coupons" and "Let
-  users combine coupons" are on (stack limit 3, auto-apply off, all coupons
+  users combine coupons" are on (stack limit 4, so LITFAM15 fits on top of a
+  single bundle, a split bundle and the gift, auto-apply off, all coupons
   hidden from the list); every buy-X-get-Y coupon combines with product and
   shipping coupons, and the gift coupon with everything. All six bundle coupons
   also need "Buy X Get Y" combining on, or a single poster bundle and a split

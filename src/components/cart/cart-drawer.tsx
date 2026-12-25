@@ -162,7 +162,7 @@ function BundleNudge({ cart }: { cart: Cart }) {
   return (
     <section className={styles.rewardCard} aria-label="Bundle offer target">
       <div className={styles.rewardHeading}>
-        <h3><TagIcon className="size-4" aria-hidden="true" />{bundleLabel(bundle)}</h3>
+        <h3><TagIcon className="size-4" aria-hidden="true" /><span>{bundleLabel(bundle)}</span></h3>
         <span className={styles.rewardCount}>{target.have} / {bundle.total} {target.unit === "split set" ? "sets" : "posters"}</span>
       </div>
       <p className={styles.rewardDescription}>
@@ -286,35 +286,37 @@ function LineItem({ line, amount, index, photosOpen = false, setPhotosOpen }: {
           <Link href={`/products/${product.handle}`} className={styles.itemTitle}>{title}</Link>
           <button type="button" onClick={() => mutate(() => removeItem(line.id), -line.quantity)} disabled={pending} aria-label={`Remove ${product.title}`} className={styles.remove}><CloseIcon className="size-4" aria-hidden="true" /></button>
         </div>
-        {sizes ? (
-          <div className={styles.sizeRow}>
-            <LineSelect
-              label="Size"
-              value={line.merchandise.id}
-              options={sizes.map((choice) => ({
-                value: choice.variantId,
-                label: `${choice.size} · ${choice.unavailable ?? formatMoney(choice.price)}`,
-                disabled: choice.unavailable !== null,
-              }))}
-              disabled={pending}
-              onChange={(next) => {
-                if (next !== line.merchandise.id) mutate(() => changeLineSize(line.id, next));
-              }}
-            />
-            {otherOptionsLabel(line) ? <span className={styles.variant}>{otherOptionsLabel(line)}</span> : null}
-          </div>
-        ) : variant ? <p className={styles.variant}>{variant}</p> : null}
-        {borderChoice ? (
-          <div className={styles.sizeRow}>
-            <LineSelect
-              label="Border"
-              value={isBorderless(line.attributes) ? NO_BORDER : WHITE_BORDER}
-              options={[WHITE_BORDER, NO_BORDER].map((choice) => ({ value: choice, label: choice }))}
-              disabled={pending}
-              onChange={(next) => mutate(() => changeLineBorder(line.id, next === NO_BORDER))}
-            />
-          </div>
-        ) : null}
+        <div className={styles.lineOptions}>
+          {sizes ? (
+            <div className={styles.sizeRow}>
+              <LineSelect
+                label="Size"
+                value={line.merchandise.id}
+                options={sizes.map((choice) => ({
+                  value: choice.variantId,
+                  label: `${choice.size} · ${choice.unavailable ?? formatMoney(choice.price)}`,
+                  disabled: choice.unavailable !== null,
+                }))}
+                disabled={pending}
+                onChange={(next) => {
+                  if (next !== line.merchandise.id) mutate(() => changeLineSize(line.id, next));
+                }}
+              />
+              {otherOptionsLabel(line) ? <span className={styles.variant}>{otherOptionsLabel(line)}</span> : null}
+            </div>
+          ) : variant ? <p className={styles.variant}>{variant}</p> : null}
+          {borderChoice ? (
+            <div className={styles.sizeRow}>
+              <LineSelect
+                label="Border"
+                value={isBorderless(line.attributes) ? NO_BORDER : WHITE_BORDER}
+                options={[WHITE_BORDER, NO_BORDER].map((choice) => ({ value: choice, label: choice }))}
+                disabled={pending}
+                onChange={(next) => mutate(() => changeLineBorder(line.id, next === NO_BORDER))}
+              />
+            </div>
+          ) : null}
+        </div>
         {isGift || isBundleFree ? (
           <p className={styles.freeLabel}>{isGift ? <GiftIcon className="size-3.5" aria-hidden="true" /> : <TagIcon className="size-3.5" aria-hidden="true" />}{isGift ? "Your free gift" : "Free with your bundle"}</p>
         ) : line.quantity > 1 ? <p className={styles.unitPrice}>{formatMoney(line.merchandise.price)} each</p> : null}
@@ -380,6 +382,24 @@ function LineItem({ line, amount, index, photosOpen = false, setPhotosOpen }: {
   );
 }
 
+/**
+ * How the total is made up. On a phone it scrolls with the items, because in
+ * the bar at the bottom it covered them; elsewhere it stands above the total.
+ */
+function PriceDetails({ cart }: { cart: Cart }) {
+  const currencyCode = cart.cost.totalAmount.currencyCode;
+  const money = (amount: number) => formatMoney({ amount: String(amount), currencyCode });
+  if (cartDiscountTotal(cart) <= 0) return null;
+  return (
+    <dl className={styles.breakdown}>
+      <div><dt>Items subtotal</dt><dd>{money(cartUndiscountedTotal(cart))}</dd></div>
+      {cartDiscountBreakdown(cart).map((part) => (
+        <div key={part.name} className={styles.savings}><dt>{discountName(part.name)}</dt><dd>−{money(part.amount)}</dd></div>
+      ))}
+    </dl>
+  );
+}
+
 export function CartDrawer() {
   const { cart, isOpen, close } = useCart();
 
@@ -407,7 +427,6 @@ function CartContents() {
   // All amounts are Shopify's confirmed figures, including order discounts.
   const discount = cart ? cartDiscountTotal(cart) : 0;
   const currency = cart?.cost.totalAmount.currencyCode ?? "INR";
-  const undiscounted = cart ? cartUndiscountedTotal(cart) : 0;
   const isEmpty = lines.length === 0;
   // In the cart but not yet printable: worth one question before checkout.
   const unprintedGift = giftNeedsPhotos(cart);
@@ -426,7 +445,8 @@ function CartContents() {
   }
   const bundles = cart ? appliedBundles(cart) : [];
   const freeShipping = cart?.cost.subtotalAmount.currencyCode === "INR" && amountToFreeShipping(Number(cart.cost.subtotalAmount.amount)) === 0;
-  const money = (amount: number) => formatMoney({ amount: String(amount), currencyCode: currency });
+  const totalNote = <p className={styles.totalNote}>{freeShipping ? "Free shipping." : "Shipping calculated at checkout."} Extra {PREPAID_DISCOUNT_PERCENT}% off when you pay online; ₹{COD_FEE} fee on cash on delivery.</p>;
+  const reassurance = <p className={styles.reassurance}>Secure checkout <span aria-hidden="true">·</span> {REPLACEMENT_WINDOW_DAYS}-day replacement</p>;
 
   return <>
     <header className={styles.header}>
@@ -450,16 +470,16 @@ function CartContents() {
         {cart ? <div className={styles.extras}>
           <PincodeCheck showEstimate className="mt-3.5 p-3" />
         </div> : null}
+        {cart ? <div className={styles.phoneDetails}>
+          <PriceDetails cart={cart} />
+          {totalNote}
+          {reassurance}
+        </div> : null}
       </div>
       <footer className={styles.summary}>
-        {discount > 0 ? <dl className={styles.breakdown}>
-          <div><dt>Items subtotal</dt><dd>{money(undiscounted)}</dd></div>
-          {cart ? cartDiscountBreakdown(cart).map((part) => (
-            <div key={part.name} className={styles.savings}><dt>{discountName(part.name)}</dt><dd>−{money(part.amount)}</dd></div>
-          )) : null}
-        </dl> : null}
-        <div className={styles.total} aria-live="polite" aria-atomic="true"><span>Total</span><strong>{cart ? formatMoney(cart.cost.totalAmount) : "…"}</strong></div>
-        <p className={styles.totalNote}>{freeShipping ? "Free shipping." : "Shipping calculated at checkout."} Extra {PREPAID_DISCOUNT_PERCENT}% off when you pay online; ₹{COD_FEE} fee on cash on delivery.</p>
+        {cart ? <PriceDetails cart={cart} /> : null}
+        <div className={styles.total} aria-live="polite" aria-atomic="true"><span>Total{discount > 0 ? <em className={styles.saved}>{formatMoney({ amount: String(discount), currencyCode: currency })} saved</em> : null}</span><strong>{cart ? formatMoney(cart.cost.totalAmount) : "…"}</strong></div>
+        {totalNote}
         {askGift && unprintedGift ? <div className={styles.giftPrompt} role="alert">
           <p>Your free prints need {GIFT_PHOTOS} photos, one for each print.</p>
           <div>
@@ -481,7 +501,7 @@ function CartContents() {
           if (unprintedGift) { setAskGift(true); return; }
           await checkout(cart);
         }}><LockIcon className="size-4" aria-hidden="true" />{checkingOut ? "Opening checkout…" : "Checkout"}<ArrowRightIcon className="size-4" aria-hidden="true" /></a>
-        <p className={styles.reassurance}>Secure checkout <span aria-hidden="true">·</span> {REPLACEMENT_WINDOW_DAYS}-day replacement</p>
+        {reassurance}
       </footer>
     </>}
   </>;

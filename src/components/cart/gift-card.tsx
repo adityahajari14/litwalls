@@ -84,7 +84,7 @@ export function GiftCard({
       <div className={styles.rewardHeading}>
         <h3>
           <GiftIcon className="size-4" aria-hidden="true" />
-          {GIFT_PHOTOS} free photo prints
+          <span>{GIFT_PHOTOS} free photo prints</span>
         </h3>
         <span className={styles.rewardCount}>
           {money(total)} / {money(GIFT_THRESHOLD)}
@@ -122,7 +122,7 @@ export function GiftCard({
         <span style={{ width: `${milestoneProgress(total, GIFT_THRESHOLD) * 100}%` }} />
       </div>
 
-      <div className={styles.giftChoices} role="group" aria-label="Choose your free prints">
+      <div className={styles.giftChoices} data-locked={remaining > 0 || undefined} role="group" aria-label="Choose your free prints">
         {options.map((entry) => (
           <button
             key={entry.id}

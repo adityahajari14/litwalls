@@ -124,7 +124,8 @@ function couponPrefill(
   if (codes.length === 1 && !(codes[0].toUpperCase() in RAZORPAY_COUPON_NAMES)) {
     return { coupon_code: codes[0] };
   }
-  if (codes.length > 3) return undefined; // Razorpay's stack limit is 3.
+  // Razorpay's stack limit is 4, which leaves room for a coupon typed there.
+  if (codes.length > 3) return undefined;
   return {
     coupon_codes: codes.map((code) => RAZORPAY_COUPON_NAMES[code.toUpperCase()] ?? code),
   };
