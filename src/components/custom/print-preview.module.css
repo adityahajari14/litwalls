@@ -46,6 +46,10 @@
   --paper-border: 0.65cqw;
 }
 
+.noBorder {
+  --paper-border: 0;
+}
+
 .split {
   --print-width: 66%;
 }

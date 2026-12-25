@@ -141,6 +141,15 @@ export function CheckIcon(props: IconProps) {
   );
 }
 
+export function InfoIcon(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 11v5M12 8v.01" />
+    </svg>
+  );
+}
+
 export function RulerIcon(props: IconProps) {
   return (
     <svg {...base} {...props}>

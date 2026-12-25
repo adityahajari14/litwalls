@@ -7,6 +7,7 @@ import { StockAlertForm } from "@/components/product/stock-alert-form";
 import { OffersBlock } from "@/components/product/offers-block";
 import { Button } from "@/components/ui/button";
 import { Price } from "@/components/ui/price";
+import { BorderChoice } from "@/components/product/border-choice";
 import { QuantityStepper } from "@/components/product/quantity-stepper";
 import { trackGaAddToCart } from "@/lib/analytics/google-analytics";
 import { trackAddToCart } from "@/lib/analytics/shopify";
@@ -17,6 +18,7 @@ import { formatMoney } from "@/lib/money";
 import { addItem } from "@/lib/shopify/actions";
 import { useCart } from "@/components/cart/cart-provider";
 import { giftNeedsPhotos } from "@/lib/offers";
+import { hasBorderChoice } from "@/lib/poster-border";
 import {
   hasSizeChoice,
   SIZE_OPTION,
@@ -79,6 +81,7 @@ export function AddToCart({
 
   const merchandiseId = selected?.id ?? null;
   const [quantity, setQuantity] = useState(1);
+  const [noBorder, setNoBorder] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const [buying, setBuying] = useState(false);
@@ -152,7 +155,7 @@ export function AddToCart({
     if (then === "checkout") setBuying(true);
 
     startTransition(async () => {
-      const result = await addItem(merchandiseId, quantity);
+      const result = await addItem(merchandiseId, quantity, noBorder);
 
       if (!result.ok) {
         setBuying(false);
@@ -300,6 +303,19 @@ export function AddToCart({
             </div>
           </fieldset>
         ) : sizeGuide}
+
+        {hasBorderChoice(product) ? (
+          <BorderChoice
+            noBorder={noBorder}
+            onChange={setNoBorder}
+            disabled={busy}
+            optionClassName={(selected) =>
+              selected
+                ? "border-ink-900 bg-ink-900 text-paper"
+                : "border-ink-200 text-ink-800 hover:border-ink-400"
+            }
+          />
+        ) : null}
 
         <div className="flex flex-wrap items-center gap-3">
           <QuantityStepper

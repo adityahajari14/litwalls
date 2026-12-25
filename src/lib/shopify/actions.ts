@@ -57,6 +57,7 @@ import {
   takesManyImages,
 } from "@/lib/custom-products";
 import { sizeChoices } from "@/lib/cart-sizes";
+import { hasBorderChoice, isBorderless, withBorder } from "@/lib/poster-border";
 import { getOrder } from "@/lib/customer-account/customer";
 import { ShopifyError, storefront } from "@/lib/shopify/client";
 import { cartForBrowser, MANAGED_DISCOUNT_CODES } from "@/lib/gift-code";
@@ -167,15 +168,19 @@ async function addLines(lines: CartLineInput[]): Promise<CartActionResult> {
 }
 
 /**
- * Adds a catalogue product. Takes no attributes on purpose — see addLines. A
- * custom-print variant passed here is refused, since it would arrive with no
- * artwork; those go through addCustomUpload.
+ * Adds a catalogue product. Takes no attributes on purpose — see addLines —
+ * only whether the customer wants it without a border. A custom-print variant
+ * passed here is refused, since it would arrive with no artwork; those go
+ * through addCustomUpload.
  */
 export async function addItem(
   merchandiseId: string,
   quantity = 1,
+  noBorder = false,
 ): Promise<CartActionResult> {
-  return addLines([{ merchandiseId, quantity }]);
+  return addLines([
+    { merchandiseId, quantity, attributes: withBorder([], noBorder === true) },
+  ]);
 }
 
 export async function updateItemQuantity(
@@ -475,11 +480,14 @@ export async function addCustomUpload({
   packs,
   note,
   quantity = 1,
+  noBorder = false,
 }: {
   handle: string;
   packs: CustomUploadPack[];
   note?: string;
   quantity?: number;
+  /** A single poster without its white border; ignored on anything else. */
+  noBorder?: boolean;
 }): Promise<CustomUploadResult> {
   // Every pack holds at least one photo, so the photo cap bounds the packs too.
   if (!Array.isArray(packs) || packs.length === 0 || packs.length > MAX_SET_PHOTOS) {
@@ -567,7 +575,11 @@ export async function addCustomUpload({
         attributes.push({ key: CUSTOM_NOTE_ATTRIBUTE, value: trimmedNote });
       }
 
-      return { merchandiseId: pack.variantId, quantity: copies, attributes };
+      return {
+        merchandiseId: pack.variantId,
+        quantity: copies,
+        attributes: withBorder(attributes, noBorder === true && hasBorderChoice(product)),
+      };
     });
 
     return await addLines(lines);
@@ -620,7 +632,11 @@ export async function buyAgain(orderPathId: string): Promise<BuyAgainResult> {
       return { ok: false, message: "We couldn't open that order. Sign in again and retry." };
     }
 
-    const wanted = new Map<string, { title: string; quantity: number }>();
+    // Keyed by the variant and its border, which are what tell posters apart.
+    const wanted = new Map<
+      string,
+      { variantId: string; noBorder: boolean; title: string; quantity: number }
+    >();
     const skipped: { title: string; reason: "custom" | "unavailable" }[] = [];
     for (const line of order.lineItems.nodes) {
       if (line.customAttributes.some((attribute) => attribute.key === GIFT_ATTRIBUTE)) continue;
@@ -628,14 +644,19 @@ export async function buyAgain(orderPathId: string): Promise<BuyAgainResult> {
         skipped.push({ title: line.title, reason: "unavailable" });
         continue;
       }
-      const seen = wanted.get(line.variantId);
-      wanted.set(line.variantId, {
+      const noBorder = isBorderless(line.customAttributes);
+      const key = `${line.variantId}|${noBorder}`;
+      const seen = wanted.get(key);
+      wanted.set(key, {
+        variantId: line.variantId,
+        noBorder,
         title: line.title,
         quantity: (seen?.quantity ?? 0) + line.quantity,
       });
     }
 
-    const ids = [...wanted.keys()];
+    const posters = [...wanted.values()];
+    const ids = [...new Set(posters.map((poster) => poster.variantId))];
     const data =
       ids.length > 0
         ? await storefront<{
@@ -644,15 +665,19 @@ export async function buyAgain(orderPathId: string): Promise<BuyAgainResult> {
         : { nodes: [] };
 
     const lines: CartLineInput[] = [];
-    ids.forEach((id, index) => {
-      const { title, quantity } = wanted.get(id)!;
-      const variant = data.nodes[index];
+    const variants = new Map(ids.map((id, index) => [id, data.nodes[index]]));
+    posters.forEach(({ variantId, title, quantity, noBorder }) => {
+      const variant = variants.get(variantId);
       if (variant && customProductConfig(variant.product.handle)) {
         skipped.push({ title, reason: "custom" });
       } else if (!variant?.id || !variant.availableForSale) {
         skipped.push({ title, reason: "unavailable" });
       } else {
-        lines.push({ merchandiseId: variant.id, quantity: Math.min(quantity, MAX_POSTER_COPIES) });
+        lines.push({
+          merchandiseId: variant.id,
+          quantity: Math.min(quantity, MAX_POSTER_COPIES),
+          attributes: withBorder([], noBorder),
+        });
       }
     });
 
@@ -714,6 +739,41 @@ async function lineAndTwins(lineId: string) {
 }
 
 const LINE_GONE = "That item isn't in your cart any more.";
+
+/** Switches a poster line between a white border and none, and nothing else. */
+export async function changeLineBorder(
+  lineId: string,
+  noBorder: boolean,
+): Promise<CartActionResult> {
+  if (typeof lineId !== "string" || typeof noBorder !== "boolean") {
+    return { ok: false, message: "That border isn't available." };
+  }
+
+  try {
+    const found = await lineAndTwins(lineId);
+    if (!found) return { ok: false, message: LINE_GONE };
+    if (isGiftLine(found.line) || !hasBorderChoice(found.line.merchandise.product)) {
+      return { ok: false, message: "That border isn't available for this item." };
+    }
+
+    const cart = await updateCartLines(
+      found.cart.id,
+      found.lines.map((line) => ({
+        id: line.id,
+        merchandiseId: line.merchandise.id,
+        quantity: line.quantity,
+        attributes: withBorder(
+          line.attributes.map(({ key, value }) => ({ key, value })),
+          noBorder,
+        ),
+      })),
+    );
+    await reconcileCart(cart);
+    return { ok: true };
+  } catch (error) {
+    return toResult(error);
+  }
+}
 
 /**
  * Switches a line to another size of the same product, keeping its quantity

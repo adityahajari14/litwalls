@@ -43,19 +43,21 @@ export function PrintPreview({
   ratio,
   panels = 1,
   photoPrint,
+  noBorder = false,
 }: {
   preview: Preview;
   kind: CustomProductKind;
   ratio: number;
   panels?: number;
   photoPrint?: PhotoPrintFormat;
+  noBorder?: boolean;
 }) {
   const scene = photoPrint ? "table-preview" : "wall-preview";
 
   return (
     <figure>
       <div
-        className={cn(styles.scene, photoPrint ? styles.tabletop : styles[kind])}
+        className={cn(styles.scene, photoPrint ? styles.tabletop : styles[kind], noBorder && styles.noBorder)}
         role="img"
         aria-label={
           photoPrint

@@ -174,6 +174,12 @@ export default function PosterSizesPage() {
             </tbody>
           </table>
         </div>
+        <p className="mt-4 text-sm text-ink-600 text-pretty">
+          Posters come with a thin white border, or without one if you prefer.
+          On A5, A4 and A3 the border adds 3 to 6 mm on each side of the size
+          above. A 13&quot; × 19&quot; without a border measures 12.5&quot; ×
+          18.5&quot;.
+        </p>
       </section>
 
       {SPLIT_ROWS.length > 0 ? (

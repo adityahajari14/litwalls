@@ -378,6 +378,15 @@ shown. Turn on tracking only if you want real "Only N left" messaging, and make
 sure the Storefront token has the `unauthenticated_read_product_inventory`
 scope.
 
+### White border or none
+
+Single posters and the Custom Poster offer **White border** (the standard) or **No
+border**. It is a line attribute, not a variant (`src/lib/poster-border.ts`), so
+prices, stock and bundles are untouched. Only `Border: No border` is ever written; an
+order line without it has a border. Studio reads it to place the cut marks, and its
+`npm run check:drift` compares the wording. The two example pictures are in
+`public/brand/poster-border/`.
+
 ## Discounts
 
 The codes and thresholds live in `src/lib/offers.ts`; what exists in admin

@@ -36,6 +36,13 @@ import { otherOptionsLabel, sizeChoices } from "@/lib/cart-sizes";
 import { CUSTOM_ART_ATTRIBUTE, CUSTOM_CROP_ATTRIBUTE } from "@/lib/custom-poster";
 import { formatMoney } from "@/lib/money";
 import {
+  BORDER_ATTRIBUTE,
+  hasBorderChoice,
+  isBorderless,
+  NO_BORDER,
+  WHITE_BORDER,
+} from "@/lib/poster-border";
+import {
   appliedBundles,
   BUNDLE_LIMIT,
   bundleForQuantity,
@@ -56,6 +63,7 @@ import {
   type Bundle,
 } from "@/lib/offers";
 import {
+  changeLineBorder,
   changeLineSize,
   removeItem,
   updateItemQuantity,
@@ -218,10 +226,14 @@ function LineItem({ line, amount, index, photosOpen = false, setPhotosOpen }: {
   // Sizes it can switch to in place, or null to show the variant as text.
   const sizes = sizeChoices(line);
   // "Artwork", "Artwork 2" … are file links, not something to read.
+  const borderChoice = !isGift && hasBorderChoice(product);
   const isFileKey = (key: string) =>
     [CUSTOM_ART_ATTRIBUTE, CUSTOM_CROP_ATTRIBUTE].includes(key.replace(/ \d+$/, ""));
   const details = line.attributes.filter((attribute) =>
-    !isFileKey(attribute.key) && !attribute.key.startsWith("_"),
+    !isFileKey(attribute.key) &&
+    !attribute.key.startsWith("_") &&
+    // Shown as its own menu, beside the size.
+    !(borderChoice && attribute.key === BORDER_ATTRIBUTE),
   );
   const variant = line.merchandise.title !== "Default Title" ? line.merchandise.title : null;
 
@@ -262,6 +274,27 @@ function LineItem({ line, amount, index, photosOpen = false, setPhotosOpen }: {
             {otherOptionsLabel(line) ? <span className={styles.variant}>{otherOptionsLabel(line)}</span> : null}
           </div>
         ) : variant ? <p className={styles.variant}>{variant}</p> : null}
+        {borderChoice ? (
+          <div className={styles.sizeRow}>
+            <label className={styles.sizeField}>
+              <span>Border</span>
+              <span className={styles.sizeSelect}>
+                <select
+                  value={isBorderless(line.attributes) ? NO_BORDER : WHITE_BORDER}
+                  disabled={pending}
+                  onChange={(event) => {
+                    const noBorder = event.currentTarget.value === NO_BORDER;
+                    mutate(() => changeLineBorder(line.id, noBorder));
+                  }}
+                >
+                  <option>{WHITE_BORDER}</option>
+                  <option>{NO_BORDER}</option>
+                </select>
+                <ChevronDownIcon className="size-3" aria-hidden="true" />
+              </span>
+            </label>
+          </div>
+        ) : null}
         {isGift || isBundleFree ? (
           <p className={styles.freeLabel}>{isGift ? <GiftIcon className="size-3.5" aria-hidden="true" /> : <TagIcon className="size-3.5" aria-hidden="true" />}{isGift ? "Your free gift" : "Free with your bundle"}</p>
         ) : line.quantity > 1 ? <p className={styles.unitPrice}>{formatMoney(line.merchandise.price)} each</p> : null}

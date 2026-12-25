@@ -4,7 +4,9 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { useCart } from "@/components/cart/cart-provider";
+import { BorderChoice } from "@/components/product/border-choice";
 import { giftNeedsPhotos } from "@/lib/offers";
+import { hasBorderChoice } from "@/lib/poster-border";
 import { ArtworkEditor } from "@/components/custom/artwork-editor";
 import {
   framePhoto,
@@ -127,6 +129,7 @@ export function CustomUploadForm({
     ),
   );
   const [note, setNote] = useState("");
+  const [noBorder, setNoBorder] = useState(false);
   const [quantity, setQuantity] = useState(1);
   /** Why a pack-size button the customer pressed didn't change the packs. */
   // Kept with the photo count it was about, so it goes once the photos change.
@@ -536,7 +539,7 @@ export function CustomUploadForm({
       setProgress(null);
 
       const result = await untilProcessed(() =>
-        addCustomUpload({ handle: product.handle, packs, note, quantity }),
+        addCustomUpload({ handle: product.handle, packs, note, quantity, noBorder }),
       );
 
       if (!result.ok) return fail(result.message);
@@ -766,6 +769,20 @@ export function CustomUploadForm({
             );
           })}
 
+          {hasBorderChoice(product) ? (
+            <BorderChoice
+              noBorder={noBorder}
+              onChange={setNoBorder}
+              disabled={busy}
+              className="mt-8"
+              optionClassName={(selected) =>
+                selected
+                  ? "border-brand-500 bg-brand-50 text-ink-950"
+                  : "border-ink-200 bg-white text-ink-950 hover:border-ink-300"
+              }
+            />
+          ) : null}
+
           <section
             aria-labelledby="artwork-title"
             className="mt-8 space-y-4 rounded-card border border-ink-200 bg-paper p-3 sm:p-5"
@@ -873,6 +890,7 @@ export function CustomUploadForm({
                         ratio={printRatio}
                         panels={config.splitPanels}
                         photoPrint={photoPrint}
+                        noBorder={noBorder}
                       />
                     ) : (
                       <ArtworkEditor
