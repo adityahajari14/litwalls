@@ -72,14 +72,11 @@ export async function setCartId(id: string) {
   });
 }
 
-/** The pack the customer picked, or the default. */
-export async function getGiftChoice(): Promise<GiftOption> {
+/** The pack the customer picked, if they have. */
+export async function getGiftChoice(): Promise<GiftOption | undefined> {
   const store = await cookies();
   const value = store.get(GIFT_CHOICE_COOKIE)?.value;
-  return (
-    GIFT_OPTIONS.find((option) => option.id === value) ??
-    GIFT_OPTIONS.find((option) => option.id === DEFAULT_GIFT_OPTION)!
-  );
+  return GIFT_OPTIONS.find((option) => option.id === value);
 }
 
 /** Only callable from a Server Action or Route Handler. */
@@ -442,12 +439,14 @@ export async function enforceGift(cart: Cart): Promise<Cart> {
   }
 
   if (!keep && qualifies && !(await giftDeclined()) && (await giftOfferLive())) {
-    // Photos saved when the gift last left the cart come back with it, on the
-    // pack they were for (the two print in different shapes).
+    // The pack the customer picked always wins. Photos saved when the gift last
+    // left the cart come back with it only on the pack they were for (the two
+    // print in different shapes); they decide the pack only if none was picked.
     const saved = savedGiftPhotos(cart);
     const option =
+      (await getGiftChoice()) ??
       GIFT_OPTIONS.find((entry) => entry.handle === saved?.handle) ??
-      (await getGiftChoice());
+      GIFT_OPTIONS.find((entry) => entry.id === DEFAULT_GIFT_OPTION)!;
     const variant = await giftVariant(option);
     if (variant) {
       const photos = saved?.handle === option.handle ? saved.photos : [];
