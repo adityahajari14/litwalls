@@ -17,7 +17,7 @@ import { DISPATCH_DAYS } from "@/lib/company";
  * thresholds — so this one only forwards.
  */
 export { FREE_SHIPPING_THRESHOLD } from "@/lib/offers";
-import { FREE_SHIPPING_THRESHOLD } from "@/lib/offers";
+import { FLAT_SHIPPING_FEE, FREE_SHIPPING_THRESHOLD } from "@/lib/offers";
 
 /**
  * Business days from dispatch to delivery. Shown as a date range on the
@@ -30,6 +30,11 @@ export const DELIVERY_MAX_DAYS = 7;
 
 export function amountToFreeShipping(subtotal: number) {
   return amountToMilestone(subtotal, FREE_SHIPPING_THRESHOLD);
+}
+
+/** What delivery adds at checkout, from the subtotal after discounts. 0 once it is free. */
+export function deliveryFee(subtotal: number) {
+  return amountToFreeShipping(subtotal) === 0 ? 0 : FLAT_SHIPPING_FEE;
 }
 
 export function freeShippingProgress(subtotal: number) {

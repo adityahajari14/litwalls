@@ -31,7 +31,7 @@ import { trackCartLinesAdd } from "@/lib/analytics/shopify";
 import { cn } from "@/lib/cn";
 import { REPLACEMENT_WINDOW_DAYS } from "@/lib/company";
 import { PincodeCheck } from "@/components/product/pincode-check";
-import { amountToFreeShipping } from "@/lib/marketing";
+import { deliveryFee } from "@/lib/marketing";
 import { otherOptionsLabel, sizeChoices } from "@/lib/cart-sizes";
 import { CUSTOM_ART_ATTRIBUTE, CUSTOM_CROP_ATTRIBUTE } from "@/lib/custom-poster";
 import { formatMoney } from "@/lib/money";
@@ -49,6 +49,7 @@ import {
   bundleFreeCount,
   bundleQuantities,
   COD_FEE,
+  FLAT_SHIPPING_FEE,
   PREPAID_DISCOUNT_PERCENT,
   GIFT_PHOTOS,
   giftNeedsPhotos,
@@ -87,7 +88,7 @@ function bundleLabel(bundle: Bundle) {
 function discountName(name: string) {
   if (name === GIFT_DISCOUNT_ALIAS) return "Free gift";
   const bundle = [...SINGLE_BUNDLES, ...SPLIT_BUNDLES].find((entry) => entry.code === name);
-  if (bundle) return `Bundle: ${bundleLabel(bundle).toLowerCase()}`;
+  if (bundle) return `Bundle savings (${bundleLabel(bundle).toLowerCase()})`;
   return name || "Other discounts";
 }
 
@@ -383,19 +384,30 @@ function LineItem({ line, amount, index, photosOpen = false, setPhotosOpen }: {
 }
 
 /**
+ * Delivery on this cart, or null when it is not in rupees: the rate and the
+ * free delivery threshold are rupee amounts. Shopify's cart total leaves it out.
+ */
+function cartDeliveryFee(cart: Cart) {
+  const { amount, currencyCode } = cart.cost.subtotalAmount;
+  return currencyCode === "INR" ? deliveryFee(Number(amount)) : null;
+}
+
+/**
  * How the total is made up. On a phone it scrolls with the items, because in
  * the bar at the bottom it covered them; elsewhere it stands above the total.
  */
 function PriceDetails({ cart }: { cart: Cart }) {
   const currencyCode = cart.cost.totalAmount.currencyCode;
   const money = (amount: number) => formatMoney({ amount: String(amount), currencyCode });
-  if (cartDiscountTotal(cart) <= 0) return null;
+  const delivery = cartDeliveryFee(cart);
+  if (delivery === null && cartDiscountTotal(cart) <= 0) return null;
   return (
     <dl className={styles.breakdown}>
-      <div><dt>Items subtotal</dt><dd>{money(cartUndiscountedTotal(cart))}</dd></div>
+      <div><dt>Subtotal</dt><dd>{money(cartUndiscountedTotal(cart))}</dd></div>
       {cartDiscountBreakdown(cart).map((part) => (
         <div key={part.name} className={styles.savings}><dt>{discountName(part.name)}</dt><dd>−{money(part.amount)}</dd></div>
       ))}
+      {delivery !== null ? <div><dt>Standard delivery</dt><dd>{delivery === 0 ? <><s className={styles.originalPrice}>{money(FLAT_SHIPPING_FEE)}</s> <span className={styles.free}>Free</span></> : money(delivery)}</dd></div> : null}
     </dl>
   );
 }
@@ -424,7 +436,7 @@ function CartContents() {
   const [giftPhotosOpen, setGiftPhotosOpen] = useState(false);
   const giftOptionIds = useGiftOptionIds();
   const lines = cart?.lines.nodes ?? [];
-  // All amounts are Shopify's confirmed figures, including order discounts.
+  // Shopify's confirmed figures, including order discounts, plus delivery.
   const discount = cart ? cartDiscountTotal(cart) : 0;
   const currency = cart?.cost.totalAmount.currencyCode ?? "INR";
   const isEmpty = lines.length === 0;
@@ -444,8 +456,11 @@ function CartContents() {
     }
   }
   const bundles = cart ? appliedBundles(cart) : [];
-  const freeShipping = cart?.cost.subtotalAmount.currencyCode === "INR" && amountToFreeShipping(Number(cart.cost.subtotalAmount.amount)) === 0;
-  const totalNote = <p className={styles.totalNote}>{freeShipping ? "Free shipping." : "Shipping calculated at checkout."} Extra {PREPAID_DISCOUNT_PERCENT}% off when you pay online; ₹{COD_FEE} fee on cash on delivery.</p>;
+  const delivery = cart ? cartDeliveryFee(cart) : null;
+  const money = (amount: number) => formatMoney({ amount: String(amount), currencyCode: currency });
+  const totalNote = <p className={styles.totalNote}>{delivery === null ? "Delivery calculated at checkout. " : null}Save {PREPAID_DISCOUNT_PERCENT}% when you pay online. Cash on delivery adds ₹{COD_FEE}.</p>;
+  // Under the total on a phone, where the price details are further up the page.
+  const totalCaption = delivery ? `Includes ${money(delivery)} delivery` : discount > 0 ? `You save ${money(discount)}` : delivery === 0 ? "Includes free delivery" : null;
   const reassurance = <p className={styles.reassurance}>Secure checkout <span aria-hidden="true">·</span> {REPLACEMENT_WINDOW_DAYS}-day replacement</p>;
 
   return <>
@@ -460,12 +475,12 @@ function CartContents() {
       <ButtonLink href="/products" onClick={close} className={styles.emptyButton}>Explore posters <ArrowRightIcon className="size-4" aria-hidden="true" /></ButtonLink>
     </div> : <>
       <div className={styles.body}>
-        {cart?.cost.subtotalAmount.currencyCode === "INR" ? <div className={styles.shipping}><FreeShippingBar subtotal={cart.cost.subtotalAmount} /></div> : null}
-        {cart ? <div className={styles.rewardTargets}>
+        {cart ? <div className={styles.rewardTargets}><div className={styles.rewardGroup}>
+          <FreeShippingBar subtotal={cart.cost.subtotalAmount} />
           {bundles.map((bundle) => <p key={bundle.code} className={styles.appliedBundle}><CheckIcon className="size-4" aria-hidden="true" />{bundleLabel(bundle)}{bundles.length > 1 ? (SPLIT_BUNDLES.includes(bundle) ? " on split sets," : " on posters,") : ""} applied automatically.</p>)}
           <BundleNudge cart={cart} />
           <GiftCard cart={cart} optionIds={giftOptionIds} />
-        </div> : null}
+        </div></div> : null}
         <ul className={`${styles.items} stagger-in`} aria-label="Cart items">{lines.map((line, index) => <LineItem key={line.id} line={line} amount={cart ? lineDisplayTotal(cart, line) : Number(line.cost.totalAmount.amount)} index={index} {...(isGiftLine(line) ? { photosOpen: giftPhotosOpen, setPhotosOpen: setGiftPhotosOpen } : {})} />)}</ul>
         {cart ? <div className={styles.extras}>
           <PincodeCheck showEstimate className="mt-3.5 p-3" />
@@ -478,7 +493,7 @@ function CartContents() {
       </div>
       <footer className={styles.summary}>
         {cart ? <PriceDetails cart={cart} /> : null}
-        <div className={styles.total} aria-live="polite" aria-atomic="true"><span>Total{discount > 0 ? <em className={styles.saved}>{formatMoney({ amount: String(discount), currencyCode: currency })} saved</em> : null}</span><strong>{cart ? formatMoney(cart.cost.totalAmount) : "…"}</strong></div>
+        <div className={styles.total} aria-live="polite" aria-atomic="true"><span>Total</span><strong>{cart ? money(Number(cart.cost.totalAmount.amount) + (delivery ?? 0)) : "…"}</strong>{totalCaption ? <small className={cn(styles.totalCaption, !delivery && styles.free)}>{totalCaption}</small> : null}</div>
         {totalNote}
         {askGift && unprintedGift ? <div className={styles.giftPrompt} role="alert">
           <p>Your free prints need {GIFT_PHOTOS} photos, one for each print.</p>
