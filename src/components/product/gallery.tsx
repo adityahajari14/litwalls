@@ -196,7 +196,7 @@ export function Gallery({
         <ul
           className={cn(
             "flex overflow-x-auto no-scrollbar",
-            squareFrame ? "mt-3 gap-2.5 p-0.5" : "mt-4 gap-3",
+            squareFrame ? "mt-2 gap-2 p-0.5 sm:mt-3 sm:gap-2.5" : "mt-4 gap-3",
             compactThumbnails && "p-0.5",
           )}
         >
@@ -215,7 +215,7 @@ export function Gallery({
                   compactThumbnails
                     ? "block aspect-square w-full"
                     : squareFrame
-                      ? "block size-14 sm:size-16 xl:size-18"
+                      ? "block size-11 sm:size-16 xl:size-18"
                       : "size-20 sm:size-24",
                   index === active
                     ? "ring-ink-950"

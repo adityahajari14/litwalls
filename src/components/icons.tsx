@@ -195,6 +195,16 @@ export function InstagramIcon(props: IconProps) {
   );
 }
 
+export function CashIcon(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <rect x="2" y="6" width="20" height="12" rx="2" />
+      <circle cx="12" cy="12" r="2.5" />
+      <path d="M6 12h.01M18 12h.01" />
+    </svg>
+  );
+}
+
 export function GiftIcon(props: IconProps) {
   return (
     <svg {...base} {...props}>

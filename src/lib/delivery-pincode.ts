@@ -58,6 +58,9 @@ type PincodeDelivery = { pincode: string; range: string };
  */
 let latest: PincodeDelivery | null = null;
 
+/** Whether the last PIN code checked is one we can't deliver to. */
+let undeliverable = false;
+
 export async function fetchDelivery(
   pincode: string,
   signal?: AbortSignal,
@@ -69,12 +72,18 @@ export async function fetchDelivery(
   const data: DeliveryAnswer = await response.json();
 
   if (data.ok) {
+    undeliverable = !data.serviceable;
     latest =
       data.estimated && data.range ? { pincode, range: data.range } : null;
     window.dispatchEvent(new Event(CHANGE_EVENT));
   }
 
   return data;
+}
+
+/** True after a PIN code came back as one we can't deliver to: promise no date then. */
+export function useUndeliverable() {
+  return useSyncExternalStore(subscribe, () => undeliverable, () => false);
 }
 
 /**

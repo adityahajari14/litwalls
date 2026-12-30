@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 
 import { StockAlertForm } from "@/components/product/stock-alert-form";
+import { DeliveryCost } from "@/components/product/delivery-cost";
 import { OffersBlock } from "@/components/product/offers-block";
 import { Button } from "@/components/ui/button";
 import { Price } from "@/components/ui/price";
@@ -17,7 +18,7 @@ import { printSizeForOption } from "@/lib/custom-poster";
 import { formatMoney } from "@/lib/money";
 import { addItem } from "@/lib/shopify/actions";
 import { useCart } from "@/components/cart/cart-provider";
-import { giftNeedsPhotos } from "@/lib/offers";
+import { giftNeedsPhotos, subtotalAfterBundle } from "@/lib/offers";
 import { hasBorderChoice, NO_BORDER, WHITE_BORDER } from "@/lib/poster-border";
 import {
   hasSizeChoice,
@@ -212,16 +213,23 @@ export function AddToCart({
   return (
     <>
       <section className={className}>
-        {children}
-        <div>
-          <Price
-            price={displayPrice}
-            compareAt={displayCompareAt}
-            size="xl"
+        {/* Side by side on a phone, so the price is on the first screen even
+            inside Instagram's browser, whose own bars take a good part of it. */}
+        <div className="space-y-2.5 sm:space-y-2">
+          <div className="flex items-baseline justify-between gap-4 sm:block sm:space-y-4">
+            {children}
+            <Price
+              price={displayPrice}
+              compareAt={displayCompareAt}
+              size="xl"
+              stackOnPhone
+              className="shrink-0"
+            />
+          </div>
+          <DeliveryCost
+            subtotal={subtotalAfterBundle(product, Number(displayPrice.amount), quantity)}
+            currencyCode={displayPrice.currencyCode}
           />
-          <p className="mt-1 text-sm text-ink-500">
-            Shipping calculated at checkout.
-          </p>
         </div>
 
         {showSizes ? (

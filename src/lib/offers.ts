@@ -482,6 +482,24 @@ export function bundleForQuantity(
 }
 
 /**
+ * What `quantity` of one product comes to once its own bundle is applied. The
+ * product page has no cart to ask, and free delivery is judged on this figure:
+ * seven A5 posters are ₹553, but ₹316 after buy 4 get 3.
+ */
+export function subtotalAfterBundle(
+  product: { handle: string; tags?: string[] },
+  unitPrice: number,
+  quantity: number,
+): number {
+  const ladder = bundleLadderFor(product);
+  const bundle =
+    ladder === "single" || ladder === "split"
+      ? bundleForQuantity(ladder === "split" ? SPLIT_BUNDLES : SINGLE_BUNDLES, quantity)
+      : null;
+  return unitPrice * (quantity - (bundle ? bundleFreeCount(bundle) : 0));
+}
+
+/**
  * The bundles a cart could have, one list per bundle BUNDLE_LIMIT allows, each
  * with the one that saves the customer most first.
  *

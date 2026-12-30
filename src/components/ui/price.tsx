@@ -15,18 +15,21 @@ export function Price({
   compareAt,
   showDiscount = true,
   size,
+  stackOnPhone = false,
   className,
 }: {
   price: Money;
   compareAt?: Money | null;
   showDiscount?: boolean;
   size?: keyof typeof SIZES;
+  /** On a phone, the old price on a line of its own under the new one, right aligned. */
+  stackOnPhone?: boolean;
   className?: string;
 }) {
   const percent = discountPercent(price, compareAt ?? null);
 
   return (
-    <div className={cn("flex flex-wrap items-baseline gap-x-2 gap-y-1", className)}>
+    <div className={cn("flex flex-wrap items-baseline gap-x-2 gap-y-1", stackOnPhone && "max-sm:flex-col max-sm:items-end max-sm:gap-y-0", className)}>
       <span
         className={cn(
           "font-semibold text-ink-950",
@@ -36,7 +39,7 @@ export function Price({
         {formatMoney(price)}
       </span>
       {percent > 0 && compareAt ? (
-        <>
+        <span className={stackOnPhone ? "flex items-baseline gap-x-2 whitespace-nowrap" : "contents"}>
           <span className="text-sm text-ink-400 line-through">
             {formatMoney(compareAt)}
           </span>
@@ -45,7 +48,7 @@ export function Price({
               {percent}% off
             </span>
           ) : null}
-        </>
+        </span>
       ) : null}
     </div>
   );

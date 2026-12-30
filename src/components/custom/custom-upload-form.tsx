@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { useCart } from "@/components/cart/cart-provider";
 import { BorderChoice } from "@/components/product/border-choice";
-import { giftNeedsPhotos } from "@/lib/offers";
+import { giftNeedsPhotos, subtotalAfterBundle } from "@/lib/offers";
 import { hasBorderChoice, NO_BORDER, WHITE_BORDER } from "@/lib/poster-border";
 import { ArtworkEditor } from "@/components/custom/artwork-editor";
 import {
@@ -22,6 +22,7 @@ import {
 } from "@/components/custom/print-preview";
 import { CloseIcon, CropIcon, UploadIcon } from "@/components/icons";
 import { BuyReassurance } from "@/components/product/buy-reassurance";
+import { DeliveryCost } from "@/components/product/delivery-cost";
 import { Gallery } from "@/components/product/gallery";
 import { QuantityStepper } from "@/components/product/quantity-stepper";
 import { Button } from "@/components/ui/button";
@@ -660,9 +661,11 @@ export function CustomUploadForm({
               <span className="text-sm text-ink-500">each</span>
             ) : null}
           </div>
-          <p className="mt-1 text-sm text-ink-500">
-            Shipping calculated at checkout.
-          </p>
+          <DeliveryCost
+            className="mt-2"
+            subtotal={subtotalAfterBundle(product, Number(displayPrice.amount), Math.max(1, posterCount) * quantity)}
+            currencyCode={displayPrice.currencyCode}
+          />
 
           {config.axes.map((axis) => {
             // A photo set's pack size is shown as "Pack of 10" with its price,

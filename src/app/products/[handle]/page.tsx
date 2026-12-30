@@ -73,13 +73,29 @@ function Breadcrumb({
       {/* On mobile the whole trail was hidden, so a shopper arriving from
           search or Instagram had no route into the range this poster belongs
           to — the one link most likely to produce a second product view. */}
-      <Link
-        href="/products"
-        className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-ink-600 transition-colors hover:text-ink-900 lg:hidden"
-      >
-        <ArrowRightIcon className="size-4 shrink-0 rotate-180" />
-        All posters
-      </Link>
+      <div className="mb-2.5 flex items-center gap-2 text-sm text-ink-600 sm:mb-4 lg:hidden">
+        <Link
+          href="/products"
+          className="inline-flex shrink-0 items-center gap-1.5 font-medium transition-colors hover:text-ink-900"
+        >
+          <ArrowRightIcon className="size-4 shrink-0 rotate-180" />
+          All posters
+        </Link>
+        {/* On a phone this stands in for the label over the title, which took
+            a line the price needs. */}
+        {category ? (
+          <span className="flex min-w-0 items-center gap-2 sm:hidden">
+            <span aria-hidden="true" className="text-ink-300">/</span>
+            {categoryHref ? (
+              <Link href={categoryHref} className="truncate transition-colors hover:text-ink-900">
+                {category}
+              </Link>
+            ) : (
+              <span className="truncate">{category}</span>
+            )}
+          </span>
+        ) : null}
+      </div>
 
       <nav aria-label="Breadcrumb" className="mb-6 hidden lg:block">
       <ol className="flex flex-wrap items-center gap-1.5 text-sm text-ink-500">
@@ -404,14 +420,14 @@ export default async function ProductPage({
 
   const purchasePanel = "min-w-0 self-start space-y-4 rounded-card border border-ink-200 bg-white p-3.5 sm:p-5 md:p-4 lg:p-5 xl:p-6";
   const productIntro = (
-    <header>
+    <header className="min-w-0">
       {category ? (
-        <p className="text-xs font-semibold tracking-[0.18em] text-brand-600 uppercase">
+        <p className="text-xs font-semibold tracking-[0.18em] text-brand-600 uppercase max-sm:hidden">
           {category}
         </p>
       ) : null}
 
-      <h1 className="mt-2 font-display text-[clamp(1.875rem,3.4vw,2.75rem)] leading-none text-balance text-ink-950">
+      <h1 className="font-display text-[clamp(1.875rem,3.4vw,2.75rem)] leading-none text-balance text-ink-950 sm:mt-2">
         {heading}
       </h1>
 
@@ -438,7 +454,7 @@ export default async function ProductPage({
       <JsonLd data={productSchema} />
       <JsonLd data={breadcrumbSchema} />
 
-      <Container className="max-w-2xl pt-6 pb-10 md:max-w-[82.5rem] lg:pt-8 lg:pb-12 2xl:px-8 3xl:max-w-[82.5rem] 3xl:px-8">
+      <Container className="max-w-2xl pt-3 pb-10 sm:pt-6 md:max-w-[82.5rem] lg:pt-8 lg:pb-12 2xl:px-8 3xl:max-w-[82.5rem] 3xl:px-8">
         <Breadcrumb category={category} categoryHref={categoryHref} title={heading} />
 
         {/* `grid-cols-1` is not redundant. Without it the single mobile
@@ -446,7 +462,7 @@ export default async function ProductPage({
             gallery's thumbnail strip at full width — so the whole page was
             ~80px wider than a phone screen and scrolled sideways. An explicit
             column is `minmax(0, 1fr)` and lets the strip scroll instead. */}
-        <div className="grid grid-cols-1 gap-5 sm:gap-6 md:grid-cols-2 lg:grid-cols-[minmax(0,11fr)_minmax(0,10fr)] lg:gap-8 xl:grid-cols-[minmax(0,11fr)_minmax(0,9fr)] xl:gap-12">
+        <div className="grid grid-cols-1 gap-3 sm:gap-6 md:grid-cols-2 lg:grid-cols-[minmax(0,11fr)_minmax(0,10fr)] lg:gap-8 xl:grid-cols-[minmax(0,11fr)_minmax(0,9fr)] xl:gap-12">
           <div className="-mx-2 min-w-0 sm:mx-0">
             <Gallery
               images={product.images.nodes}

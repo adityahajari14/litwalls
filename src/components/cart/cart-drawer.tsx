@@ -5,8 +5,9 @@ import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
 
 import {
-  BagIcon,
   ArrowRightIcon,
+  BagIcon,
+  CashIcon,
   CheckIcon,
   ChevronDownIcon,
   CloseIcon,
@@ -14,6 +15,7 @@ import {
   ImageIcon,
   LockIcon,
   TagIcon,
+  TruckIcon,
 } from "@/components/icons";
 import { useCart } from "@/components/cart/cart-provider";
 import { FreeShippingBar } from "@/components/cart/free-shipping-bar";
@@ -31,7 +33,8 @@ import { trackCartLinesAdd } from "@/lib/analytics/shopify";
 import { cn } from "@/lib/cn";
 import { REPLACEMENT_WINDOW_DAYS } from "@/lib/company";
 import { PincodeCheck } from "@/components/product/pincode-check";
-import { deliveryFee } from "@/lib/marketing";
+import { usePincodeDelivery, useUndeliverable } from "@/lib/delivery-pincode";
+import { deliveryEstimate, deliveryFee } from "@/lib/marketing";
 import { otherOptionsLabel, sizeChoices } from "@/lib/cart-sizes";
 import { CUSTOM_ART_ATTRIBUTE, CUSTOM_CROP_ATTRIBUTE } from "@/lib/custom-poster";
 import { formatMoney } from "@/lib/money";
@@ -412,6 +415,22 @@ function PriceDetails({ cart }: { cart: Cart }) {
   );
 }
 
+/**
+ * The two questions shoppers leave a full cart over, answered beside the
+ * button: when it comes, and whether they can pay on delivery. The date is the
+ * one the PIN code box above quotes.
+ */
+function CheckoutPromises() {
+  const exact = usePincodeDelivery();
+  const undeliverable = useUndeliverable();
+  return (
+    <ul className={styles.promises}>
+      {undeliverable ? null : <li><TruckIcon className="size-4" aria-hidden="true" /><span>Arrives <strong>{exact?.range ?? deliveryEstimate().range}</strong></span></li>}
+      <li><CashIcon className="size-4" aria-hidden="true" /><span>Cash on delivery available</span></li>
+    </ul>
+  );
+}
+
 export function CartDrawer() {
   const { cart, isOpen, close } = useCart();
 
@@ -510,6 +529,7 @@ function CartContents() {
           </div>
         </div> : null}
         {checkoutError ? <p role="alert" className={styles.error}>{checkoutError}</p> : null}
+        <CheckoutPromises />
         <a href={cart?.checkoutUrl ?? "#"} aria-disabled={!cart?.checkoutUrl || checkingOut} aria-busy={checkingOut} className={styles.checkout} onClick={async (event) => {
           if (!cart?.checkoutUrl || checkingOut) { event.preventDefault(); return; }
           event.preventDefault();
