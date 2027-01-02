@@ -26,6 +26,8 @@ import { artworkThumbnail } from "@/lib/artwork-thumbnail";
 import { useGiftOptionIds } from "@/components/cart/use-gift-options";
 import { ButtonLink } from "@/components/ui/button";
 import { Overlay } from "@/components/ui/overlay";
+import { setCheckoutOpening } from "@/lib/checkout/opening";
+import { prepareCheckout } from "@/lib/checkout/prepare-checkout";
 import { startCheckout } from "@/lib/checkout/start-checkout";
 import { trackGaCartLineChange, trackGaViewCart } from "@/lib/analytics/google-analytics";
 import { trackMetaCartLineAdd } from "@/lib/analytics/meta-pixel";
@@ -71,8 +73,8 @@ import {
   changeLineSize,
   removeItem,
   updateItemQuantity,
-  type CartActionResult,
-} from "@/lib/shopify/actions";
+} from "@/lib/cart-changes";
+import type { CartActionResult } from "@/lib/shopify/actions";
 import {
   cartDiscountBreakdown,
   cartDiscountTotal,
@@ -450,6 +452,8 @@ export function CartDrawer() {
 function CartContents() {
   const { cart, close } = useCart();
   const [checkingOut, setCheckingOut] = useState(false);
+  /** Razorpay's window is open over the cart. */
+  const [paying, setPaying] = useState(false);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const [askGift, setAskGift] = useState(false);
   const [giftPhotosOpen, setGiftPhotosOpen] = useState(false);
@@ -463,13 +467,35 @@ function CartContents() {
   const unprintedGift = giftNeedsPhotos(cart);
   const { refresh } = useCart();
 
-  async function checkout(target: Cart) {
+  // Someone who stays on a cart is likely to check out, so Razorpay is told
+  // about it while they read. Any change to the cart starts the wait again.
+  const canPrepare = !unprintedGift && !checkingOut && !paying;
+  useEffect(() => {
+    if (!cart || !canPrepare) return;
+    const timer = setTimeout(() => prepareCheckout(cart), 1000);
+    return () => clearTimeout(timer);
+  }, [cart, canPrepare]);
+
+  /** `without`: the free gift, when the shopper goes on without its photos. */
+  async function checkout(without?: CartLine) {
+    if (!cart?.checkoutUrl || checkingOut) return;
     setCheckingOut(true);
     setCheckoutError(null);
     try {
-      const outcome = await startCheckout(target);
+      let target = cart;
+      if (without) {
+        setCheckoutOpening(true);
+        const removed = await removeItem(without.id);
+        const next = removed.ok ? await refresh() : null;
+        if (!next?.checkoutUrl) throw new Error("The gift could not be taken out");
+        target = next;
+      }
+      setPaying(true);
+      const outcome = await startCheckout(target, { onClose: () => setPaying(false) });
       if (outcome.via !== "shopify") setCheckingOut(false);
     } catch {
+      setCheckoutOpening(false);
+      setPaying(false);
       setCheckingOut(false);
       setCheckoutError("We couldn't open checkout. Please try again.");
     }
@@ -514,28 +540,17 @@ function CartContents() {
         {cart ? <PriceDetails cart={cart} /> : null}
         <div className={styles.total} aria-live="polite" aria-atomic="true"><span>Total</span><strong>{cart ? money(Number(cart.cost.totalAmount.amount) + (delivery ?? 0)) : "…"}</strong>{totalCaption ? <small className={cn(styles.totalCaption, !delivery && styles.free)}>{totalCaption}</small> : null}</div>
         {totalNote}
-        {askGift && unprintedGift ? <div className={styles.giftPrompt} role="alert">
-          <p>Your free prints need {GIFT_PHOTOS} photos, one for each print.</p>
-          <div>
-            <button type="button" className={styles.giftSubmit} onClick={() => { setAskGift(false); setGiftPhotosOpen(true); }}>Add photos</button>
-            <button type="button" className={styles.offerApply} disabled={checkingOut} onClick={async () => {
-              setAskGift(false);
-              setCheckingOut(true);
-              await removeItem(unprintedGift.id);
-              const next = await refresh();
-              if (next?.checkoutUrl) await checkout(next);
-              else setCheckingOut(false);
-            }}>Continue without them</button>
-          </div>
-        </div> : null}
         {checkoutError ? <p role="alert" className={styles.error}>{checkoutError}</p> : null}
         <CheckoutPromises />
-        <a href={cart?.checkoutUrl ?? "#"} aria-disabled={!cart?.checkoutUrl || checkingOut} aria-busy={checkingOut} className={styles.checkout} onClick={async (event) => {
-          if (!cart?.checkoutUrl || checkingOut) { event.preventDefault(); return; }
+        {askGift && unprintedGift ? <div className={styles.giftPrompt}>
+          <p role="alert">Your free prints need {GIFT_PHOTOS} photos. Add them now, or check out without the free prints.</p>
+          <button type="button" className={styles.checkout} disabled={checkingOut} onClick={() => checkout(unprintedGift)}>{checkingOut ? "Opening checkout…" : "Checkout without free prints"}</button>
+          <button type="button" className={styles.giftPromptAdd} disabled={checkingOut} onClick={() => { setAskGift(false); setGiftPhotosOpen(true); }}><ImageIcon className="size-4" aria-hidden="true" />Add {GIFT_PHOTOS} photos</button>
+        </div> : <a href={cart?.checkoutUrl ?? "#"} aria-disabled={!cart?.checkoutUrl || checkingOut} aria-busy={checkingOut} className={styles.checkout} onClick={async (event) => {
           event.preventDefault();
-          if (unprintedGift) { setAskGift(true); return; }
-          await checkout(cart);
-        }}><LockIcon className="size-4" aria-hidden="true" />{checkingOut ? "Opening checkout…" : "Checkout"}<ArrowRightIcon className="size-4" aria-hidden="true" /></a>
+          if (unprintedGift) setAskGift(true);
+          else await checkout();
+        }}><LockIcon className="size-4" aria-hidden="true" />{checkingOut ? "Opening checkout…" : "Checkout"}<ArrowRightIcon className="size-4" aria-hidden="true" /></a>}
         {reassurance}
       </footer>
     </>}

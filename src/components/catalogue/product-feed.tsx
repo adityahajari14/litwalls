@@ -101,7 +101,9 @@ export function ProductFeed({
       <ul className="reveal-stagger grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-3 lg:grid-cols-4 lg:gap-x-6">
         {products.map((product, index) => (
           <li key={product.id} className="h-full">
-            <ProductCard product={product} eager={index < 4} />
+            {/* The two a phone opens on. Loading a whole desktop row this way
+                made them wait for posters nobody could see yet. */}
+            <ProductCard product={product} eager={index < 2} priority={index < 2} />
           </li>
         ))}
       </ul>

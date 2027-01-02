@@ -35,6 +35,7 @@ import {
   untilProcessed,
   type Picked,
 } from "@/lib/artwork-upload";
+import { addCustomUpload } from "@/lib/cart-changes";
 import { startCheckout } from "@/lib/checkout/start-checkout";
 import {
   ACCEPTED_MIME_TYPES,
@@ -65,11 +66,7 @@ import {
   type CustomProductConfig,
 } from "@/lib/custom-products";
 import { formatMoney } from "@/lib/money";
-import {
-  addCustomUpload,
-  type CustomUploadPack,
-  type CustomUploadPhoto,
-} from "@/lib/shopify/actions";
+import type { CustomUploadPack, CustomUploadPhoto } from "@/lib/shopify/actions";
 import { trackGaAddToCart } from "@/lib/analytics/google-analytics";
 import { trackMetaAddToCart } from "@/lib/analytics/meta-pixel";
 import { trackAddToCart } from "@/lib/analytics/shopify";

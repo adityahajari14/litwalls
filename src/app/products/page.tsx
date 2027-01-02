@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Suspense } from "react";
 
 import { CatalogueToolbar } from "@/components/catalogue/catalogue-toolbar";
 import { ProductFeed } from "@/components/catalogue/product-feed";
@@ -107,70 +106,68 @@ export default async function ProductsPage({
     : [];
 
   return (
-    <Container className="py-12 lg:py-16">
+    <Container className="pt-5 pb-12 sm:py-12 lg:py-16">
       {splitSchemas.map((schema) => (
         <JsonLd key={schema["@type"]} data={schema} />
       ))}
 
       <header className="max-w-2xl">
-        <h1 className="font-display text-5xl text-ink-950 sm:text-6xl">
+        <h1 className="font-display text-4xl text-ink-950 sm:text-6xl">
           {splitView ? SPLIT_SEO.heading : "All posters"}
         </h1>
-        <p className="mt-3 text-ink-600 text-pretty">
+        <p className="mt-1 text-sm text-ink-600 text-pretty sm:mt-3 sm:text-base">
           {splitView
             ? SPLIT_SEO.lead
-            : "Every print we make, on 300gsm matte paper. Mix and match any designs. The bundle discount applies across the whole catalogue."}
+            : "300gsm matte prints. Mix any designs in a bundle."}
         </p>
       </header>
 
-      {/* useSearchParams inside the toolbar and feed opts them out of
-          prerendering; the boundary keeps that from reaching the header above. */}
-      <Suspense fallback={<div className="mt-10 h-32" />}>
-        <div className="mt-10">
-          <CatalogueToolbar
-            total={listing.total}
-            showing={listing.products.length}
-            formats={listing.formats}
-            formatTotal={listing.formatTotal}
-            collections={listing.collections}
-            activeFormat={listing.format}
-            activeCollection={listing.collection}
-          />
-        </div>
+      {/* No Suspense boundary here: React streams a large one in separately, and
+          until it lands the footer sits mid-screen and then jumps. */}
+      <div className="mt-2 sm:mt-10">
+        <CatalogueToolbar
+          total={listing.total}
+          showing={listing.products.length}
+          formats={listing.formats}
+          formatTotal={listing.formatTotal}
+          collections={listing.collections}
+          activeFormat={listing.format}
+          activeCollection={listing.collection}
+        />
+      </div>
 
-        <div className="mt-10">
-          {listing.products.length === 0 ? (
-            <div className="py-8">
-              <p className="text-ink-900">
-                {filtered
-                  ? "No posters match those filters."
-                  : "No products yet."}
-              </p>
-              <p className="mt-1 text-ink-600 text-pretty">
-                {filtered
-                  ? "Try another print type or collection."
-                  : "Add some in your Shopify admin and they'll appear here."}
-              </p>
-              {filtered ? (
-                <div className="mt-6 flex flex-wrap gap-3">
-                  <ButtonLink href="/products" variant="ghost">
-                    Clear filters
-                  </ButtonLink>
-                  <ButtonLink href="/custom">Make a custom poster</ButtonLink>
-                </div>
-              ) : null}
-            </div>
-          ) : (
-            <ProductFeed
-              key={`${sort ?? ""}|${listing.format ?? ""}|${listing.collection ?? ""}`}
-              initialProducts={listing.products}
-              initialCursor={listing.endCursor}
-              initialHasNextPage={listing.hasNextPage}
-              pageSize={PAGE_SIZE}
-            />
-          )}
-        </div>
-      </Suspense>
+      <div className="mt-3 sm:mt-10">
+        {listing.products.length === 0 ? (
+          <div className="py-8">
+            <p className="text-ink-900">
+              {filtered
+                ? "No posters match those filters."
+                : "No products yet."}
+            </p>
+            <p className="mt-1 text-ink-600 text-pretty">
+              {filtered
+                ? "Try another print type or collection."
+                : "Add some in your Shopify admin and they'll appear here."}
+            </p>
+            {filtered ? (
+              <div className="mt-6 flex flex-wrap gap-3">
+                <ButtonLink href="/products" variant="ghost">
+                  Clear filters
+                </ButtonLink>
+                <ButtonLink href="/custom">Make a custom poster</ButtonLink>
+              </div>
+            ) : null}
+          </div>
+        ) : (
+          <ProductFeed
+            key={`${sort ?? ""}|${listing.format ?? ""}|${listing.collection ?? ""}`}
+            initialProducts={listing.products}
+            initialCursor={listing.endCursor}
+            initialHasNextPage={listing.hasNextPage}
+            pageSize={PAGE_SIZE}
+          />
+        )}
+      </div>
 
       {/* Visible copy for "split posters" searches, under the grid so the
           products stay first. */}

@@ -4,6 +4,7 @@ import { useState, useSyncExternalStore, useTransition } from "react";
 
 import { useCart } from "@/components/cart/cart-provider";
 import { GiftIcon } from "@/components/icons";
+import { setGiftPreference } from "@/lib/cart-changes";
 import { amountToMilestone, milestoneProgress } from "@/lib/marketing";
 import { formatMoney } from "@/lib/money";
 import {
@@ -18,7 +19,6 @@ import {
   isGiftLine,
   type GiftOption,
 } from "@/lib/offers";
-import { setGiftPreference } from "@/lib/shopify/actions";
 import type { Cart } from "@/lib/shopify/types";
 import styles from "./cart-drawer.module.css";
 

@@ -16,6 +16,7 @@ import {
   untilProcessed,
   type Picked,
 } from "@/lib/artwork-upload";
+import { setGiftPhotos } from "@/lib/cart-changes";
 import { ACCEPTED_MIME_TYPES, checkFile } from "@/lib/custom-poster";
 import { HEIC_PICKER_TYPES, withoutHeic } from "@/lib/heic";
 import {
@@ -24,7 +25,7 @@ import {
   printAspectFor,
 } from "@/lib/custom-products";
 import { GIFT_PHOTOS, type GiftOption, type SavedGiftPhoto } from "@/lib/offers";
-import { setGiftPhotos, type GiftPhoto } from "@/lib/shopify/actions";
+import type { GiftPhoto } from "@/lib/shopify/actions";
 import styles from "./cart-drawer.module.css";
 
 /** A photo picked in this panel, not uploaded yet. */
@@ -75,6 +76,7 @@ export function GiftPhotos({
 }) {
   const { refresh } = useCart();
   const inputRef = useRef<HTMLInputElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   const [photos, setPhotos] = useState<Photo[]>(() =>
     saved.map((photo, index) => ({ ...photo, kind: "kept", key: photo.url, index })),
   );
@@ -95,6 +97,14 @@ export function GiftPhotos({
   const unchanged =
     photos.length === saved.length &&
     photos.every((photo, index) => photo.kind === "kept" && photo.index === index);
+
+  // Opened from the checkout bar, the gift's line can be far down the cart, and
+  // the panel would open out of sight.
+  useEffect(() => {
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    panelRef.current?.focus({ preventScroll: true });
+    panelRef.current?.closest("li")?.scrollIntoView({ block: "start", behavior: calm ? "auto" : "smooth" });
+  }, []);
 
   // Object URLs stay allocated until revoked.
   const latest = useRef(photos);
@@ -280,7 +290,7 @@ export function GiftPhotos({
   };
 
   return (
-    <div className={styles.giftPanel}>
+    <div ref={panelRef} tabIndex={-1} role="group" aria-label="Photos for your free prints" className={styles.giftPanel}>
       <p className={styles.rewardDescription}>
         Your pack has {GIFT_PHOTOS} prints, so add {GIFT_PHOTOS} photos, one for
         each. You can adjust how each one is cropped.

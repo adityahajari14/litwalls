@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Bebas_Neue, Inter } from "next/font/google";
 import { Suspense } from "react";
+import { preconnect } from "react-dom";
 
 import { ContactClicks } from "@/components/analytics/contact-clicks";
 import { GoogleAnalytics } from "@/components/analytics/google-analytics";
@@ -10,6 +11,7 @@ import { ShopifyAnalytics } from "@/components/analytics/shopify-analytics";
 import { CartDrawer } from "@/components/cart/cart-drawer";
 import { CartLoader } from "@/components/cart/cart-loader";
 import { CartProvider } from "@/components/cart/cart-provider";
+import { CheckoutOpening } from "@/components/checkout/checkout-opening";
 import { RazorpayScript } from "@/components/checkout/razorpay-script";
 import { AnnouncementBar } from "@/components/layout/announcement-bar";
 import { Footer } from "@/components/layout/footer";
@@ -76,6 +78,9 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  // Nearly every picture on the site comes from here.
+  preconnect("https://cdn.shopify.com");
+
   // Match the homepage's complete collection list, including customer uploads.
   const [collections, splitCounts] = await Promise.all([
     getAllCollections(),
@@ -90,6 +95,10 @@ export default async function RootLayout({
     <html
       lang="en"
       className={`${inter.variable} ${bebas.variable} h-full antialiased`}
+      // globals.css scrolls smoothly. Without this, Next.js animates the scroll
+      // on every page change too: a product opened from far down a list showed
+      // the footer first, then slid to a spot below the header.
+      data-scroll-behavior="smooth"
     >
       <body className="flex min-h-full flex-col font-sans">
         {/* Thirteen tab stops — announcement bar, logo, four nav items, the
@@ -120,6 +129,7 @@ export default async function RootLayout({
           <Footer />
           <CartDrawer />
           <RazorpayScript />
+          <CheckoutOpening />
           <MotionEnhancements />
         </CartProvider>
       </body>

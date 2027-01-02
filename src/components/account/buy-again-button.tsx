@@ -6,9 +6,9 @@ import { useCart } from "@/components/cart/cart-provider";
 import { trackGaCartLineChange } from "@/lib/analytics/google-analytics";
 import { trackMetaCartLineAdd } from "@/lib/analytics/meta-pixel";
 import { trackCartLinesAdd } from "@/lib/analytics/shopify";
+import { buyAgain } from "@/lib/cart-changes";
 import { cn } from "@/lib/cn";
 import { isGiftLine } from "@/lib/offers";
-import { buyAgain } from "@/lib/shopify/actions";
 
 /**
  * Puts an order's posters back in the cart and opens it. Says plainly what

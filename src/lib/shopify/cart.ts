@@ -360,6 +360,21 @@ export async function syncCartDiscounts(cart: Cart): Promise<Cart> {
 }
 
 /**
+ * Whether syncCartDiscounts would leave this cart alone: it holds the best
+ * codes it has earned and Shopify accepts every one. Lets checkout be prepared
+ * ahead without touching the cart.
+ */
+export function discountsSettled(cart: Cart): boolean {
+  const wanted = bundleCandidates(cart).flatMap((list) => list[0]?.code ?? []);
+  if (cart.lines.nodes.some(isGiftLine)) wanted.push(GIFT_CODE);
+
+  return (
+    wanted.length === cart.discountCodes.length &&
+    cart.discountCodes.every(({ code, applicable }, index) => applicable && code === wanted[index])
+  );
+}
+
+/**
  * Shopify replaces the whole list on every call, so skip the round trip when
  * nothing would change. Order matters for the comparison, not to Shopify.
  */

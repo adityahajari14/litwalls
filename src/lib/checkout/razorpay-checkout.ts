@@ -1,6 +1,5 @@
 "use client";
 
-import { GA_MEASUREMENT_ID } from "@/lib/analytics/google-config";
 import {
   trackGaAddPaymentInfo,
   trackGaAddShippingInfo,
@@ -8,6 +7,9 @@ import {
 } from "@/lib/analytics/google-analytics";
 import { trackMetaAddPaymentInfo } from "@/lib/analytics/meta-pixel";
 import type { PurchaseSummary } from "@/lib/analytics/purchase";
+import { analyticsContext } from "@/lib/checkout/analytics-context";
+import { setCheckoutOpening } from "@/lib/checkout/opening";
+import { takePreparedCart } from "@/lib/checkout/prepare-checkout";
 import {
   completeRazorpayCheckout,
   createRazorpayCheckout,
@@ -19,7 +21,6 @@ import {
   type MagicAnalyticsEvent,
   type RazorpaySuccess,
 } from "@/lib/checkout/razorpay-config";
-import type { MagicAnalytics } from "@/lib/checkout/razorpay-api";
 import type { Cart } from "@/lib/shopify/types";
 
 /** Where the confirmation page finds the order this tab just placed. */
@@ -30,54 +31,6 @@ export type StoredRazorpayOrder = {
   isCod: boolean;
   purchase: PurchaseSummary;
 };
-
-function cookie(name: string): string | undefined {
-  const match = document.cookie
-    .split("; ")
-    .find((entry) => entry.startsWith(`${name}=`));
-  return match ? decodeURIComponent(match.slice(name.length + 1)) : undefined;
-}
-
-/**
- * Attribution context for Razorpay's order call, in the formats its guide
- * shows: the raw `_ga` cookie, the raw `_ga_<id>` session cookie keyed by its
- * own name, Meta's `_fbp` / `_fbc`, and the UTM tags on this page's URL.
- * Absent is fine. (Razorpay's own Meta/GA reporting is off for this store; the
- * site reports Purchase itself.)
- */
-function analyticsContext(): MagicAnalytics {
-  try {
-    const measurementKey = GA_MEASUREMENT_ID?.replace(/^G-/, "");
-    const sessionCookie = measurementKey ? `_ga_${measurementKey}` : undefined;
-    const session = sessionCookie ? cookie(sessionCookie) : undefined;
-
-    const params = new URLSearchParams(window.location.search);
-    const utm: MagicAnalytics["utm"] = {};
-    for (const key of [
-      "utm_source",
-      "utm_medium",
-      "utm_campaign",
-      "utm_content",
-      "utm_term",
-    ] as const) {
-      const value = params.get(key);
-      if (value) utm[key] = value;
-    }
-
-    return {
-      gaId: cookie("_ga"),
-      gaSessionIds: sessionCookie && session ? { [sessionCookie]: session } : undefined,
-      fbp: cookie("_fbp"),
-      fbc: cookie("_fbc"),
-      sourceUrl: window.location.href,
-      landingPageUrl: window.location.href,
-      userAgent: navigator.userAgent,
-      utm,
-    };
-  } catch {
-    return {};
-  }
-}
 
 /**
  * Turns Magic Checkout's own step events into GA4 and Meta funnel events.
@@ -178,7 +131,10 @@ export async function openRazorpayCheckout({
   const Magic = magicConstructor();
   if (!Magic) return { ok: false, reason: "sdk-not-loaded" };
 
-  const checkout = await createRazorpayCheckout(analyticsContext()).catch(
+  // The cart drawer has usually registered the cart by now, which leaves only
+  // the order to make.
+  const registered = await takePreparedCart(cart);
+  const checkout = await createRazorpayCheckout(analyticsContext(), registered).catch(
     () => ({ ok: false, reason: "magic-request-failed" }) as const,
   );
   if (!checkout.ok) return checkout;
@@ -196,14 +152,26 @@ export async function openRazorpayCheckout({
       handler: (response: RazorpaySuccess) => {
         void finish(response);
       },
-      modal: { ondismiss: () => onClose?.() },
+      modal: {
+        ondismiss: () => {
+          setCheckoutOpening(false);
+          onClose?.();
+        },
+      },
     });
     // Registered before open(), as Razorpay requires. A failure here costs the
     // funnel events, never the checkout.
     try {
-      razorpay.on?.("mx-analytics", magicFunnelListener(cart));
+      const report = magicFunnelListener(cart);
+      razorpay.on?.("mx-analytics", (data) => {
+        setCheckoutOpening(false);
+        report(data);
+      });
     } catch {}
     razorpay.open();
+    // Our "opening" screen stays under Razorpay's window until that reports in,
+    // so the cart never flashes back. This is for when it reports nothing.
+    setTimeout(() => setCheckoutOpening(false), 4000);
   } catch {
     return { ok: false, reason: "open-threw" };
   }

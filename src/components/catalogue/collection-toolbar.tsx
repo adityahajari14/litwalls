@@ -5,7 +5,9 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState, useTransition } from "react";
 
 import { ChevronDownIcon, CloseIcon } from "@/components/icons";
-import { DEFAULT_SORT, SORT_OPTIONS, sortOption } from "@/lib/catalogue";
+import { SortSelect } from "@/components/catalogue/sort-select";
+import { SwipeRow } from "@/components/catalogue/swipe-row";
+import { DEFAULT_SORT, sortOption } from "@/lib/catalogue";
 import type { CollectionFacet } from "@/lib/collection-filters";
 import { cn } from "@/lib/cn";
 import styles from "./collection-toolbar.module.css";
@@ -40,18 +42,18 @@ export function CollectionToolbar({ count, subjects, formats, subjectLabel, subj
   }
 
   function chip(facet: CollectionFacet, key: "subject" | "format", active?: string) {
-    return <button key={facet.value} type="button" aria-pressed={active === facet.value} disabled={pending || (facet.count === 0 && active !== facet.value)} onClick={() => apply(key, facet.value)} className={styles.chip}>
+    return <button key={facet.value} type="button" aria-pressed={active === facet.value} data-chosen={active === facet.value || undefined} disabled={pending || (facet.count === 0 && active !== facet.value)} onClick={() => apply(key, facet.value)} className={styles.chip}>
       {facet.label}<span>{facet.count}</span>
     </button>;
   }
 
-  return <section className={cn(styles.toolbar, pending && styles.pending)} aria-label="Filter collection" aria-busy={pending}>
+  return <SwipeRow role="group" className={cn(styles.toolbar, styles.row, pending && styles.pending)} aria-label="Filter collection" aria-busy={pending}>
     <div className={styles.header}>
       <div className={styles.resultCount}>
         <p aria-live="polite"><strong>{count}</strong> print{count === 1 ? "" : "s"}{activeSubject || activeFormat ? count === 1 ? " matches your filters" : " match your filters" : " in this collection"}</p>
         {activeSubject || activeFormat ? <Link href={clearHref} scroll={false} className={styles.clear}><CloseIcon className="size-3.5" aria-hidden="true" />Clear filters</Link> : null}
       </div>
-      <label className={styles.sort}>Sort<select aria-label="Sort" value={activeSort} disabled={pending} onChange={(event) => apply("sort", event.target.value)}>{SORT_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
+      <SortSelect value={activeSort} disabled={pending} onChange={(value) => apply("sort", value)} />
     </div>
     <div className={styles.groups}>
       {subjects.length > 1 ? <fieldset className={styles.group}>
@@ -70,5 +72,5 @@ export function CollectionToolbar({ count, subjects, formats, subjectLabel, subj
         </div>
       </fieldset> : null}
     </div>
-  </section>;
+  </SwipeRow>;
 }

@@ -97,24 +97,25 @@
 }
 
 @media (max-width: 639px) {
-  .banner { display: block; min-height: 230px; }
-  .copy { padding: 26px 24px; }
-  .eyebrow { font-size: 9px; gap: 8px; }
-  .eyebrow > span { width: 18px; }
-  .title { margin-top: 12px; font-size: clamp(38px, 10.5vw, 58px); }
-  .introduction { max-width: 24ch; margin-top: 10px; font-size: 12px; }
-  .facts { min-width: 210px; gap: 18px 24px; margin-top: 20px; padding-top: 14px; }
-  .facts > div + div { padding-left: 24px; }
-  .facts dt { font-size: 9px; }
-  .facts dd { font-size: 18px; }
-  .facts dd > span { font-size: 10px; }
+  /* Short, so the posters start on the first screen. */
+  .banner { display: block; min-height: 0; }
+  .copy { padding: 16px 18px; }
+  .eyebrow { display: none; }
+  .title { margin-top: 0; font-size: clamp(32px, 9vw, 52px); }
+  .introduction { max-width: 30ch; margin-top: 5px; font-size: 12px; line-height: 1.5; }
+  .facts { min-width: 0; gap: 4px 10px; margin-top: 8px; padding-top: 0; border-top: 0; }
+  .facts > div { display: flex; align-items: baseline; gap: 4px; }
+  .facts > div + div { padding-left: 10px; }
+  .facts > div:first-child dt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .facts dt { color: #c9c2ba; font-size: 11px; }
+  .facts dd { gap: 4px; margin-top: 0; font-size: 13px; }
+  .facts dd > span { font-size: 11px; }
   .visual { position: absolute; inset: 0 0 0 20%; z-index: 0; opacity: 0.68; }
   .artwork { left: 16%; width: 116%; transform: translateY(-50%); mask-image: none; }
   .visual::after { background: linear-gradient(90deg, #171411 0%, rgb(23 20 17 / 80%) 22%, rgb(23 20 17 / 40%) 65%, rgb(23 20 17 / 12%)); }
 }
 
 @media (max-width: 359px) {
-  .copy { padding-inline: 20px; }
-  .title { font-size: 38px; }
-  .introduction { max-width: 21ch; }
+  .copy { padding-inline: 14px; }
+  .title { font-size: 30px; }
 }

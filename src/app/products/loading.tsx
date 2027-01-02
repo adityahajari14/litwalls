@@ -1,5 +1,6 @@
 import { ProductGridSkeleton } from "@/components/product-grid";
 import { Container } from "@/components/ui/container";
+import { StartAtTop } from "@/components/ui/start-at-top";
 
 /**
  * Held while the catalogue query runs. Without it, tapping "All posters" left
@@ -9,12 +10,15 @@ import { Container } from "@/components/ui/container";
  */
 export default function Loading() {
   return (
-    <Container className="py-12 lg:py-16">
+    <Container className="pt-5 pb-12 sm:py-12 lg:py-16">
+      <StartAtTop />
       <div className="max-w-2xl">
-        <div className="h-12 w-64 animate-pulse rounded-card bg-ink-100 sm:h-14" />
+        <div className="h-10 w-48 animate-pulse rounded-card bg-ink-100 sm:h-14 sm:w-64" />
         <div className="mt-4 h-4 w-80 max-w-full animate-pulse rounded-full bg-ink-100" />
       </div>
-      <div className="mt-10">
+      <div className="mt-4 h-11 animate-pulse rounded-full bg-ink-100 sm:hidden" />
+      <div className="mt-2 h-11 animate-pulse rounded-full bg-ink-100 sm:hidden" />
+      <div className="mt-4 sm:mt-10">
         <ProductGridSkeleton count={8} />
       </div>
     </Container>

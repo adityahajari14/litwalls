@@ -3,6 +3,7 @@
 import { withGaLinker } from "@/lib/analytics/ga-linker";
 import { trackGaBeginCheckout } from "@/lib/analytics/google-analytics";
 import { trackMetaInitiateCheckout } from "@/lib/analytics/meta-pixel";
+import { setCheckoutOpening } from "@/lib/checkout/opening";
 import { openRazorpayCheckout } from "@/lib/checkout/razorpay-checkout";
 import { isRazorpayConfigured, isRazorpayReady } from "@/lib/checkout/razorpay-config";
 import type { Cart } from "@/lib/shopify/types";
@@ -82,6 +83,9 @@ export async function startCheckout(
   // with the checkout.
   trackMetaInitiateCheckout(cart);
   trackGaBeginCheckout(cart);
+
+  // Stays up through the move to Shopify. Razorpay takes it down once open.
+  setCheckoutOpening(true);
 
   if (!isRazorpayConfigured()) return goToShopify(cart, "not-configured");
   if (!isRazorpayReady()) return goToShopify(cart, "sdk-not-loaded");

@@ -1,4 +1,5 @@
 import { Container } from "@/components/ui/container";
+import { StartAtTop } from "@/components/ui/start-at-top";
 
 /**
  * Two columns matching the real product page — gallery left, buy rail right —
@@ -8,6 +9,7 @@ import { Container } from "@/components/ui/container";
 export default function Loading() {
   return (
     <Container className="py-8 lg:py-12">
+      <StartAtTop />
       <div className="mb-6 hidden h-4 w-72 animate-pulse rounded-full bg-ink-100 lg:block" />
 
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-2 lg:gap-12 xl:gap-20">

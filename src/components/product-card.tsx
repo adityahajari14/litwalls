@@ -12,10 +12,10 @@ import { Price } from "@/components/ui/price";
 import { trackGaAddToCart } from "@/lib/analytics/google-analytics";
 import { trackAddToCart } from "@/lib/analytics/shopify";
 import { trackMetaAddToCart } from "@/lib/analytics/meta-pixel";
+import { addItem } from "@/lib/cart-changes";
 import { discountPercent } from "@/lib/money";
 import { IMAGE_PLACEHOLDER } from "@/lib/image-placeholder";
 import { isCustomProduct } from "@/lib/product";
-import { addItem } from "@/lib/shopify/actions";
 import { cn } from "@/lib/cn";
 import styles from "./product-card.module.css";
 import {
@@ -57,15 +57,18 @@ function startingVariant(product: Product): ProductVariant | null {
 export function ProductCard({
   product,
   eager = false,
+  priority = false,
   className,
   compactSizeSelector = false,
-  imageSizes = "(min-width: 2000px) 340px, (min-width: 1408px) 320px, (min-width: 1024px) 25vw, (min-width: 768px) 33vw, 50vw",
+  imageSizes = "(min-width: 2000px) 340px, (min-width: 1408px) 320px, (min-width: 1024px) 25vw, (min-width: 768px) 33vw, calc(50vw - 24px)",
 }: {
   product: Product;
   /** Load immediately instead of lazily — for cards above the fold. Not
    *  `preload`: a row of four cards is four LCP candidates, and preloading all
    *  of them just splits the same bandwidth four ways. */
   eager?: boolean;
+  /** Ahead of everything else, for the first posters a listing opens on. */
+  priority?: boolean;
   className?: string;
   compactSizeSelector?: boolean;
   /** Match the shelf's column count so phones do not download desktop images. */
@@ -154,6 +157,7 @@ export function ProductCard({
               alt={featuredImage.altText ?? product.title}
               fill
               loading={eager ? "eager" : "lazy"}
+              fetchPriority={priority ? "high" : undefined}
               placeholder={IMAGE_PLACEHOLDER}
               sizes={imageSizes}
               className={cn(

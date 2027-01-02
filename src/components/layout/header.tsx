@@ -148,7 +148,8 @@ export function Header({
   // shopper isn't already typing into a field.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      const key = event.key.toLowerCase();
+      // Autofill and some in-app browsers send key events with no key.
+      const key = event.key?.toLowerCase();
       const target = event.target as HTMLElement | null;
       const typing =
         target?.tagName === "INPUT" ||

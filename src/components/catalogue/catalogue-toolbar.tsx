@@ -5,7 +5,9 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useTransition } from "react";
 
 import { CloseIcon } from "@/components/icons";
-import { DEFAULT_SORT, SORT_OPTIONS, sortOption } from "@/lib/catalogue";
+import { SortSelect } from "@/components/catalogue/sort-select";
+import { SwipeRow } from "@/components/catalogue/swipe-row";
+import { DEFAULT_SORT, sortOption } from "@/lib/catalogue";
 import type { CollectionFacet } from "@/lib/collection-filters";
 import { cn } from "@/lib/cn";
 import styles from "./collection-toolbar.module.css";
@@ -70,6 +72,7 @@ export function CatalogueToolbar({
         key={value ?? "all"}
         type="button"
         aria-pressed={active}
+        data-chosen={(active && value !== null) || undefined}
         disabled={pending || (count === 0 && !active)}
         onClick={() => apply(key, value)}
         className={styles.chip}
@@ -81,75 +84,74 @@ export function CatalogueToolbar({
   }
 
   return (
-    <section
+    <div
+      role="group"
       className={cn(styles.toolbar, pending && styles.pending)}
       aria-label="Filter posters"
       aria-busy={pending}
     >
-      <div className={styles.header}>
-        <div className={styles.resultCount}>
-          <p aria-live="polite">
-            Showing <strong>{showing}</strong> of <strong>{total}</strong> print
-            {total === 1 ? "" : "s"}
-          </p>
-          {activeFormat || activeCollection ? (
-            <Link href={clearHref} scroll={false} className={styles.clear}>
-              <CloseIcon className="size-3.5" aria-hidden="true" />
-              Clear filters
-            </Link>
-          ) : null}
-        </div>
-        <label className={styles.sort}>
-          Sort
-          <select
-            aria-label="Sort"
+      <SwipeRow className={styles.row}>
+        <div className={styles.header}>
+          <div className={styles.resultCount}>
+            <p aria-live="polite">
+              Showing <strong>{showing}</strong> of <strong>{total}</strong> print
+              {total === 1 ? "" : "s"}
+            </p>
+            {activeFormat || activeCollection ? (
+              <Link href={clearHref} scroll={false} className={styles.clear}>
+                <CloseIcon className="size-3.5" aria-hidden="true" />
+                Clear filters
+              </Link>
+            ) : null}
+          </div>
+          <SortSelect
             value={activeSort}
             disabled={pending}
-            onChange={(event) => apply("sort", event.target.value)}
-          >
-            {SORT_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
+            onChange={(value) => apply("sort", value)}
+          />
+        </div>
 
-      <div className={styles.groups}>
-        <fieldset className={styles.group}>
-          <legend>Print type</legend>
-          <div className={styles.chips}>
-            {chip("format", null, "All types", !activeFormat, formatTotal)}
-            {formats.map((facet) =>
-              chip(
-                "format",
-                facet.value,
-                facet.label,
-                activeFormat === facet.value,
-                facet.count,
-              ),
-            )}
-          </div>
-        </fieldset>
-
-        {collections.length > 0 ? (
+        <div className={styles.groups}>
           <fieldset className={styles.group}>
-            <legend>Collection</legend>
+            <legend>Print type</legend>
             <div className={styles.chips}>
-              {chip("collection", null, "All collections", !activeCollection)}
-              {collections.map((entry) =>
+              {chip("format", null, "All types", !activeFormat, formatTotal)}
+              {formats.map((facet) =>
                 chip(
-                  "collection",
-                  entry.handle,
-                  entry.title,
-                  activeCollection === entry.handle,
+                  "format",
+                  facet.value,
+                  facet.label,
+                  activeFormat === facet.value,
+                  facet.count,
                 ),
               )}
             </div>
           </fieldset>
-        ) : null}
-      </div>
-    </section>
+        </div>
+      </SwipeRow>
+
+      {/* A row of its own on a phone: at the end of the one above, the
+          collections were off screen and easy to miss. */}
+      {collections.length > 0 ? (
+        <SwipeRow className={styles.row}>
+          <div className={styles.groups}>
+            <fieldset className={styles.group}>
+              <legend>Collection</legend>
+              <div className={styles.chips}>
+                {chip("collection", null, "All collections", !activeCollection)}
+                {collections.map((entry) =>
+                  chip(
+                    "collection",
+                    entry.handle,
+                    entry.title,
+                    activeCollection === entry.handle,
+                  ),
+                )}
+              </div>
+            </fieldset>
+          </div>
+        </SwipeRow>
+      ) : null}
+    </div>
   );
 }

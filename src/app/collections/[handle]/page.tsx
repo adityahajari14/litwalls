@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Suspense } from "react";
 
 import { CollectionViewTracker } from "@/components/analytics/collection-view";
 import { CollectionBanner } from "@/components/catalogue/collection-banner";
 import { CollectionToolbar } from "@/components/catalogue/collection-toolbar";
+import { SwipeRow } from "@/components/catalogue/swipe-row";
 import { ProductFeed } from "@/components/catalogue/product-feed";
 import { ArrowRightIcon } from "@/components/icons";
 import { JsonLd } from "@/components/json-ld";
@@ -104,7 +104,7 @@ function Breadcrumb({ title }: { title: string }) {
 
       <Link
         href="/collections"
-        className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-ink-600 transition-colors hover:text-ink-900 lg:hidden"
+        className="mb-2.5 inline-flex sm:mb-4 items-center gap-1.5 text-sm font-medium text-ink-600 transition-colors hover:text-ink-900 lg:hidden"
       >
         <ArrowRightIcon className="size-4 shrink-0 rotate-180" />
         All collections
@@ -204,7 +204,7 @@ export default async function CollectionPage({
   };
 
   return (
-    <Container className="py-8 lg:py-12">
+    <Container className="pt-4 pb-8 sm:py-8 lg:py-12">
       <CollectionViewTracker collection={collection} products={visible} />
 
       <JsonLd data={breadcrumbSchema} />
@@ -223,9 +223,10 @@ export default async function CollectionPage({
 
       {/* Sideways between collections without going back up to the menu. */}
       {collections.length > 1 ? (
-        <nav
+        <SwipeRow
+          role="navigation"
           aria-label="Collections"
-          className="no-scrollbar -mx-4 mt-6 overflow-x-auto px-4 sm:mx-0 sm:px-0"
+          className="no-scrollbar -mx-4 mt-3 overflow-x-auto px-4 sm:mx-0 sm:mt-6 sm:px-0"
         >
           <ul className="flex w-max items-center gap-2">
             <li>
@@ -243,6 +244,7 @@ export default async function CollectionPage({
                   <Link
                     href={`/collections/${entry.handle}`}
                     aria-current={active ? "page" : undefined}
+                    data-chosen={active || undefined}
                     className={cn(
                       "inline-flex min-h-9 items-center rounded-full border px-4 text-[13px] font-medium transition-colors",
                       active
@@ -256,7 +258,7 @@ export default async function CollectionPage({
               );
             })}
           </ul>
-        </nav>
+        </SwipeRow>
       ) : null}
 
       {products.length === 0 ? (
@@ -267,8 +269,9 @@ export default async function CollectionPage({
           </ButtonLink>
         </div>
       ) : (
-        <Suspense fallback={<div className="mt-6 h-32" />}>
-          <div className="mt-6">
+        // No Suspense boundary here; see products/page.tsx.
+        <>
+          <div className="mt-1 sm:mt-6">
             <CollectionToolbar
               key={handle}
               count={result.total}
@@ -282,7 +285,7 @@ export default async function CollectionPage({
             />
           </div>
 
-          <div className="mt-10">
+          <div className="mt-3 sm:mt-10">
             {visible.length === 0 ? (
               <div className="py-4">
                 <p className="text-ink-900">
@@ -307,7 +310,7 @@ export default async function CollectionPage({
               />
             )}
           </div>
-        </Suspense>
+        </>
       )}
 
       {/* The words a search for "marvel posters" matches on. It sits under

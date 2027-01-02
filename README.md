@@ -629,7 +629,10 @@ Magic endpoints answer 200 since 2026-12-22).
 
 Flow (code in `src/lib/checkout/razorpay-*`, `components/checkout/razorpay-*`):
 
-1. `createRazorpayCheckout` (server action) syncs discounts, drops a gift with
+1. While the cart is open, `POST /api/checkout/prepare` registers it (the first
+   call below), which makes no order. On the tap, `createRazorpayCheckout`
+   (server action) makes the order, doing every step itself if the cart was not
+   registered or has changed: it syncs discounts, drops a gift with
    no photos, then `POST /v1/magic/checkout/shopify` (cart token + numeric ids
    + line properties) and `POST /v1/magic/order/shopify` (with `ga_id`,
    `fb_analytics`, `utm_parameters`, `analytics`) → a Razorpay `order_id`.

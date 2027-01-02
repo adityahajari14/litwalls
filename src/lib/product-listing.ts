@@ -34,7 +34,12 @@ export async function getProductListing({
   pageSize: number;
 }) {
   const option = sortOption(sort);
-  const collections = (await getCollections(50)).map(({ handle, title }) => ({
+  const [allCollections, wholeIndex] = await Promise.all([
+    getCollections(50),
+    // Needed unless a collection is picked, which the list above must confirm.
+    collection ? null : getProductIndex(option.product),
+  ]);
+  const collections = allCollections.map(({ handle, title }) => ({
     handle,
     title,
   }));
@@ -46,11 +51,13 @@ export async function getProductListing({
   const activeFormat =
     format === "single" || format === "split" ? format : undefined;
 
-  const index = await getProductIndex(
-    activeCollection
-      ? { collection: activeCollection, ...option.collection }
-      : option.product,
-  );
+  const index =
+    wholeIndex ??
+    (await getProductIndex(
+      activeCollection
+        ? { collection: activeCollection, ...option.collection }
+        : option.product,
+    ));
   const standard = (index ?? []).filter((entry) => !isCustomProduct(entry));
   const split = standard.filter(isSplitProduct).length;
 
